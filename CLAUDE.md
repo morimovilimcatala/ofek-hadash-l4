@@ -70,7 +70,12 @@ reason when work stops, and nothing open written in a markdown file.
 Every section of a document is encoded — eligibility, definitions,
 procedures, obligations and prohibitions, cross-references — not just the
 arithmetic. Obligations are regulative rules (`PARTY … MUST/MAY/SHANT …`
-with `HENCE`/`LEST`), not booleans standing in for them.
+with `HENCE`/`LEST`), not booleans standing in for them. A `LEST` comes
+with the `WITHIN` or `BEFORE` the text states: where the text gives no
+time, or ties it to an event with no length, the rule has no `LEST` and
+the breach the text names is a comment beside it (the client, 2026-12-06,
+MMS-810: l4-ide 2dfaca0 warns that such a LEST can never be reached,
+`lint/lest-without-deadline`; `tools/deadlines.py` holds the count at zero).
 
 - **Law-only reading.** A rule comes from the words of the section and the
   sections it cites. Never import a rate, a threshold or a reading from a
@@ -290,8 +295,11 @@ all the files to give one answer", and disagreements raised as errors.
   A root imports whole families of instruments, the heaviest check there
   is; `make l4` checks it and does not render it (`tools/l4run.py`
   `is_a_root`). A check's memory grows with the source it imports (under
-  1.5 GB per MB at l4-ide unstable; the root ~1.5 GB, about a minute):
-  `make l4` reserves each check's estimate out of the machine's memory.
+  1.5 GB per MB at c9a3fe3, the root ~1.5 GB, about a minute; at 2dfaca0,
+  on GitHub's runner, the root peaks at 8.7 GB in about 7 minutes, against
+  8.1 GB and 6 at 9d26421, MMS-810's measure-compiler run): `make l4`
+  reserves each check's estimate out of the machine's memory. An 8 GB
+  container cannot hold the roots' tests at 2dfaca0; CI checks them.
   (At the old pin the root took ~21 GB and 25 minutes, and was checked on
   demand only; MMS-551.)
 - Traces and the calculator run l4.wasm, built from
