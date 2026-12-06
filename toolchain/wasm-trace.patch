@@ -1,5 +1,5 @@
 diff --git a/jl4-core/src/L4/API.hs b/jl4-core/src/L4/API.hs
-index 811528c12..793084bd9 100644
+index 811528c12..e0c1384ed 100644
 --- a/jl4-core/src/L4/API.hs
 +++ b/jl4-core/src/L4/API.hs
 @@ -19,6 +19,8 @@ module L4.API
@@ -28,16 +28,17 @@ index 811528c12..793084bd9 100644
  import L4.Syntax (Info(..), Type'(..), Resolved, OptionallyNamedType(..), TopDecl(..), Module(..), Section(..), directiveLabel)
  import L4.Diagnostic (evalResultSeverity)
  import qualified L4.Diagnostic as Diagnostic
-@@ -52,6 +55,8 @@ import L4.Annotation (emptyAnno)
+@@ -52,6 +55,9 @@ import L4.Annotation (emptyAnno)
  import qualified L4.Utils.IntervalMap as IV
  import qualified L4.EvaluateLazy as EL
  import L4.EvaluateLazy.Machine (prettyEvalException, prettyRefusal)
 +import L4.EvaluateLazy.Trace (EvalTrace(..), printExceptionOrNF, presumedName)
 +import System.IO.Unsafe (unsafePerformIO)
++import Control.Exception (bracket_)
  
  import L4.TracePolicy (lspDefaultPolicy)
  import L4.EvaluateLazy.GraphVizOptions (defaultGraphVizOptions)
-@@ -61,7 +66,7 @@ import L4.FindDefinition (findDefinition)
+@@ -61,7 +67,7 @@ import L4.FindDefinition (findDefinition)
  import L4.FindReferences (findReferences)
  
  -- Import resolution (VFS + embedded libs)
@@ -46,7 +47,7 @@ index 811528c12..793084bd9 100644
  import qualified L4.Export as Export
  import qualified L4.Export.Shape as Shape
  import qualified L4.Evaluate.ValueLazy as ValLazy
-@@ -242,14 +247,64 @@ l4SemanticTokens source =
+@@ -242,14 +248,68 @@ l4SemanticTokens source =
  --
  -- If there are parse or type errors, returns diagnostics instead.
  l4Eval :: Text -> IO Text
@@ -91,7 +92,11 @@ index 811528c12..793084bd9 100644
 +    Right r | isNothing same, null (filter (\e -> severity e == SError) (concatMap (\ri -> ri.riTypeChecked.errors) r.tcdResolvedImports)) ->
 +      writeIORef importCache (Just (ImportCache files names r.tcdResolvedImports Nothing))
 +    _ -> pure ()
-+  (json, evaluated) <- l4EvalChecked (if keep then same >>= snd else Nothing) (either (\e -> Left (Nothing, e)) Right checked)
++  -- a keeping call shares the imports' heap across its directives and with
++  -- the next keeping call ('EL.shareImportsHeap'), so the kept evaluation is
++  -- a forced one; every other call copies it per directive, as upstream does
++  (json, evaluated) <- bracket_ (writeIORef EL.shareImportsHeap keep) (writeIORef EL.shareImportsHeap False) $
++    l4EvalChecked (if keep then same >>= snd else Nothing) (either (\e -> Left (Nothing, e)) Right checked)
 +  -- keep the evaluation only under the imports and sources it was made for
 +  when keep $ forM_ evaluated $ \env -> modifyIORef' importCache $ \case
 +    Just (ImportCache cFiles cNames cResolved _) | cNames == names && cFiles == files ->
@@ -115,7 +120,7 @@ index 811528c12..793084bd9 100644
      Right result ->
        -- Only fail on actual errors: SInfo items (e.g. #CHECK type annotations)
        -- are informational, and SWarn items (exhaustiveness, the ASSUME
-@@ -260,10 +315,10 @@ l4Eval source =
+@@ -260,10 +320,10 @@ l4Eval source =
        in if not (null actualErrors)
          then
            -- Return type check errors as diagnostics
@@ -128,7 +133,7 @@ index 811528c12..793084bd9 100644
          else do
            -- First, evaluate all imported modules to build up the evaluation environment
            -- safe mode = True; the counted budgets, as in every editor
-@@ -273,17 +328,17 @@ l4Eval source =
+@@ -273,17 +333,17 @@ l4Eval source =
            -- does not force the rows for display. Assumed, not ruled.
            let evalConfig = evalConfig0 { EL.ledgerDisplay = EL.LedgerNotShown }
            
@@ -151,7 +156,7 @@ index 811528c12..793084bd9 100644
  
  -- | Evaluate a specific directive at a given source position.
  --
-@@ -376,14 +431,29 @@ l4EvalDirective source line col directiveType =
+@@ -376,14 +436,29 @@ l4EvalDirective source line col directiveType =
  evaluateImports :: EL.EvalConfig -> [ResolvedImport] -> IO ValLazy.Environment
  evaluateImports _evalConfig [] = pure mempty
  evaluateImports evalConfig imports = do
@@ -189,7 +194,7 @@ index 811528c12..793084bd9 100644
  
  -- ----------------------------------------------------------------------------
  -- JavaScript FFI Exports (WASM backend only)
-@@ -428,6 +498,28 @@ js_l4_eval source = do
+@@ -428,6 +503,28 @@ js_l4_eval source = do
    result <- l4Eval $ Text.pack $ fromJSString source
    pure $ toJSString $ Text.unpack result
  
@@ -218,7 +223,7 @@ index 811528c12..793084bd9 100644
  -- | Evaluate a specific directive at a position.
  foreign export javascript "l4_eval_directive"
    js_l4_eval_directive :: JSString -> Int -> Int -> JSString -> IO JSString
-@@ -634,9 +726,13 @@ evalResultToJson fields edr = Aeson.object $
+@@ -634,9 +731,13 @@ evalResultToJson fields edr = Aeson.object $
    , "success" .= isSuccess edr.result
    , "severity" .= Diagnostic.severityToInt (evalResultSeverity edr.result)
    ] ++
@@ -234,7 +239,7 @@ index 811528c12..793084bd9 100644
    -- the run's notes (an early act, R-X6; an empty window) and the TYPICALLY
    -- defaults it took (W11), only when there are any, so a directive with none is
    -- unchanged; the same lines @l4 run --json@ carries under the same key
-@@ -669,6 +765,29 @@ evalResultToJson fields edr = Aeson.object $
+@@ -669,6 +770,29 @@ evalResultToJson fields edr = Aeson.object $
      isSuccess (EL.Assertion (EL.Undetermined _)) = Aeson.Null
      isSuccess (EL.Reduction (EL.ReducedUndetermined _)) = Aeson.Null
  
@@ -289,6 +294,49 @@ index bbd2f09e5..7df4aeb1e 100644
    , TypeCheckWithDepsResult(..)
    , ResolvedImport(..)
    )
+diff --git a/jl4-core/src/L4/EvaluateLazy.hs b/jl4-core/src/L4/EvaluateLazy.hs
+index fec440b33..2a1563a18 100644
+--- a/jl4-core/src/L4/EvaluateLazy.hs
++++ b/jl4-core/src/L4/EvaluateLazy.hs
+@@ -1,6 +1,7 @@
+ {-# LANGUAGE GADTs #-}
+ module L4.EvaluateLazy
+ ( EvalConfig(..)
++, shareImportsHeap
+ , NormLogMutant(..)
+ , AllocationLimit(..)
+ , resolveEvalConfig
+@@ -112,6 +113,7 @@ import Control.Exception (throwIO, try, evaluate, finally, catch, ErrorCall)
+ import GHC.IO.Exception (AllocationLimitExceeded (..))
+ import Data.Int (Int64)
+ import System.Mem.StableName (StableName, hashStableName, makeStableName)
++import System.IO.Unsafe (unsafePerformIO)
+ import GHC.Conc (setAllocationCounter, enableAllocationLimit, disableAllocationLimit)
+ import Data.Time (UTCTime, getCurrentTime)
+ import qualified Data.Time as Time
+@@ -2181,10 +2183,21 @@ forEachDirectiveFreshHeap prepare runDirective importsEnv baseEnv m n =
+ -- Ruled by Meng 2026-11-26 (CLEANSLATE): every @#EVAL@, @#TRACE@ and
+ -- jl4-service request reads an imported rule afresh, as it reads the file's
+ -- own, with no opt-out for the service (smucclaw/l4-ide#1116).
++-- | wasm-trace.patch: when set, 'freshImportsHeap' hands every directive the
++-- imports' heap itself rather than a copy, as before smucclaw/l4-ide#1116, so
++-- what one evaluation forced in an import is a value for the next. The salary
++-- calculator sets it for a keeping call ('L4.API.l4EvalWithFilesKeeping'): one
++-- page, many clicks, over a law that reads no ledger.
++shareImportsHeap :: IORef Bool
++shareImportsHeap = unsafePerformIO (newIORef False)
++{-# NOINLINE shareImportsHeap #-}
++
+ freshImportsHeap :: Environment -> Eval Environment
+ freshImportsHeap imports
+   | Map.null imports = pure imports
+-  | otherwise = liftIO do
++  | otherwise = liftIO (readIORef shareImportsHeap) >>= \ case
++   True -> pure imports
++   False -> liftIO do
+       -- first, the cells: nothing is written to an original, and every copy
+       -- exists before any of them is closed over the others
+       cells <- for (Map.toList imports) \ (u, rf) -> do
 diff --git a/jl4-core/src/L4/Import/Resolution.hs b/jl4-core/src/L4/Import/Resolution.hs
 index 6f65b5cce..d33c8150e 100644
 --- a/jl4-core/src/L4/Import/Resolution.hs
