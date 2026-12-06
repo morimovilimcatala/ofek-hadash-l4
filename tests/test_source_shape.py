@@ -75,20 +75,23 @@ class Layout(unittest.TestCase):
 
 
 # `MUST … LEST` with no WITHIN and no BEFORE (tools/deadlines.py): the
-# breach the rule names is never reached. What is left is where the text
-# ties the time to an event with no length, holds a lead time before an
-# event in a PROVIDED, or names no time at all (MMS-765). Raising it is a
-# deadline lost. It is lowered by the commit that gives one a WITHIN, or by
-# one that takes out a LEST that held a further duty or right, which can
-# then never arise; that clause, still undated, moves to the count below.
-UNDATED_OBLIGATIONS = 323
+# breach the rule names is never reached. Since l4-ide 2dfaca0 the compiler
+# warns on every such LEST (lint/lest-without-deadline), and a warning fails
+# the build: where the text ties the time to an event with no length, or
+# names no time at all, the rule has no LEST, and the breach the text names
+# stays beside it as a comment (the client, 2026-12-06, MMS-810; MMS-765 had
+# left these 323 for that decision). It stays at zero: a LEST comes with
+# the WITHIN or BEFORE the text states.
+UNDATED_OBLIGATIONS = 0
 
 # `MUST` with no WITHIN, no BEFORE and no LEST (`deadlines.sites_without_lest`):
-# a duty with no time and no breach the text names. Most are where the text
-# gives neither; the count is exact so that a clause leaving the count above
-# without gaining a deadline is seen here (MMS-797). Raising it is a duty
-# that lost its time or its breach; lowering it is one that gained either.
-UNDATED_DUTIES_WITHOUT_LEST = 1131
+# a duty with no time and no breach the text names, or whose breach no time
+# can reach (above). The count is exact so that a duty that loses its time
+# is seen (MMS-797). Raising it is a duty that lost its time or its breach;
+# lowering it is one that gained a deadline. A LEST taken out with a further
+# duty in it (takanon 3.1.4א's payment under 4ב.2) takes that duty with it,
+# since it could never arise.
+UNDATED_DUTIES_WITHOUT_LEST = 1452
 
 
 class Deadlines(unittest.TestCase):

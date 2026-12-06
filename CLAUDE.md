@@ -70,7 +70,12 @@ reason when work stops, and nothing open written in a markdown file.
 Every section of a document is encoded — eligibility, definitions,
 procedures, obligations and prohibitions, cross-references — not just the
 arithmetic. Obligations are regulative rules (`PARTY … MUST/MAY/SHANT …`
-with `HENCE`/`LEST`), not booleans standing in for them.
+with `HENCE`/`LEST`), not booleans standing in for them. A `LEST` comes
+with the `WITHIN` or `BEFORE` the text states: where the text gives no
+time, or ties it to an event with no length, the rule has no `LEST` and
+the breach the text names is a comment beside it (the client, 2026-12-06,
+MMS-810: l4-ide 2dfaca0 warns that such a LEST can never be reached,
+`lint/lest-without-deadline`; `tools/deadlines.py` holds the count at zero).
 
 - **Law-only reading.** A rule comes from the words of the section and the
   sections it cites. Never import a rate, a threshold or a reading from a
@@ -290,8 +295,11 @@ all the files to give one answer", and disagreements raised as errors.
   A root imports whole families of instruments, the heaviest check there
   is; `make l4` checks it and does not render it (`tools/l4run.py`
   `is_a_root`). A check's memory grows with the source it imports (under
-  1.5 GB per MB at l4-ide unstable; the root ~1.5 GB, about a minute):
-  `make l4` reserves each check's estimate out of the machine's memory.
+  1.5 GB per MB at c9a3fe3, the root ~1.5 GB, about a minute; at 2dfaca0,
+  on GitHub's runner, the root peaks at 8.7 GB in about 7 minutes, against
+  8.1 GB and 6 at 9d26421, MMS-810's measure-compiler run): `make l4`
+  reserves each check's estimate out of the machine's memory. An 8 GB
+  container cannot hold the roots' tests at 2dfaca0; CI checks them.
   (At the old pin the root took ~21 GB and 25 minutes, and was checked on
   demand only; MMS-551.)
 - Traces and the calculator run l4.wasm, built from
@@ -301,7 +309,11 @@ all the files to give one answer", and disagreements raised as errors.
   other bytes, so a rebuild does not add 21 MB to history (MMS-776). It loads a module
   two importers share, so it loads the root, and a second call on the same
   imports reuses the first call's type-checked modules: a page pays for
-  checking the root once, not per click. Each call still evaluates the
+  checking the root once, not per click. Since l4-ide #1116 (in 2dfaca0) every
+  directive copies the imports' heap and leaves the original unforced; the
+  patch's `shareImportsHeap` turns that off for a keeping call, so a click
+  reuses what the last one forced (MMS-810: later cases ~120 s each
+  without it, 5–22 s with it). The law reads no ledger, so no answer changes. Each call still evaluates the
   imports afresh, so a trace through them is the same on every call. The
   patch also merges each module's imports once (MMS-622), and
   `calc-core.mjs` starts the runtime with `-c -A64m` (`RTS_OPTIONS`): with

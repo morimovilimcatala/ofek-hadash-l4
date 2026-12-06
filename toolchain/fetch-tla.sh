@@ -5,12 +5,18 @@
 # runs it with `java` on the models `l4 explore --emit` writes, and leaves
 # the hunter out where the jar or java is missing.
 #
+# The pin is v1.7.4, tlaplus's newest stable release, whose jar does not
+# change. v1.8.0, pinned first, is a pre-release whose jar is rebuilt from
+# master (6.12.2026: built that morning), so its pinned sha256 failed every
+# hunt once it moved (MMS-810). TLC gave the same verdicts under both on the
+# 17 models of a takanon sample.
+#
 #   toolchain/fetch-tla.sh          # prints the path of the checked jar
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
-version="v1.8.0"
-want="67f9575c3b9ef7a0787b1bded34812862ffe79d711298e5a75b1a77720b19928"
+version="v1.7.4"
+want="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 dest="${TLA2TOOLS:-$root/build/tla2tools.jar}"
 
 sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }

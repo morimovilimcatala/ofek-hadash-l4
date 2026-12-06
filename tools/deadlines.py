@@ -1,13 +1,16 @@
-"""Obligations whose breach no time can reach (MMS-765).
+"""Obligations whose breach no time can reach (MMS-765, MMS-810).
 
 `PARTY p MUST a LEST BREACH …` with no `WITHIN` and no `BEFORE` has no
 deadline, so the LEST branch can never be taken: the obligation is owed for
 ever and the breach the text names is unreachable. Where the cited text
 states a date or a period, the rule carries it as a `WITHIN` (a fixed date
-as `WITHIN 0 OF (days from …)`, the way takanon 5.4 does); where it ties the
-time to an event with no length, or gives no time at all, the rule stays as
-it is, and this module counts what is left so the count moves only down
-(tests/test_source_shape.py, `Deadlines`).
+as `WITHIN 0 OF (days from …)`, the way takanon 5.4 does). Where it ties the
+time to an event with no length, or gives no time at all, the rule has no
+LEST (MMS-810: l4-ide 2dfaca0 warns on such a LEST, lint/lest-without-deadline,
+and a warning fails the build); the breach the text names is kept beside the
+rule as a comment, which this module does not read. `sites()` is a ratchet at
+zero and `sites_without_lest()` an exact count (tests/test_source_shape.py,
+`Deadlines`).
 
 A clause is read off the layout, the way the compiler groups it: its
 keywords (`WITHIN`, `BEFORE`, `LEST`) are on the MUST's own line or begin a
