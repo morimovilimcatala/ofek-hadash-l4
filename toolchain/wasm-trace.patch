@@ -1,5 +1,5 @@
 diff --git a/jl4-core/src/L4/API.hs b/jl4-core/src/L4/API.hs
-index 811528c12..c76cb80ad 100644
+index 811528c12..793084bd9 100644
 --- a/jl4-core/src/L4/API.hs
 +++ b/jl4-core/src/L4/API.hs
 @@ -19,6 +19,8 @@ module L4.API
@@ -32,7 +32,7 @@ index 811528c12..c76cb80ad 100644
  import qualified L4.Utils.IntervalMap as IV
  import qualified L4.EvaluateLazy as EL
  import L4.EvaluateLazy.Machine (prettyEvalException, prettyRefusal)
-+import L4.EvaluateLazy.Trace (EvalTrace(..), printExceptionOrNF)
++import L4.EvaluateLazy.Trace (EvalTrace(..), printExceptionOrNF, presumedName)
 +import System.IO.Unsafe (unsafePerformIO)
  
  import L4.TracePolicy (lspDefaultPolicy)
@@ -224,17 +224,17 @@ index 811528c12..c76cb80ad 100644
    ] ++
 -  case edr.range of
 +  (case edr.range of
-+    Nothing -> []
+     Nothing -> []
+-    Just r -> ["range" .= rangeToJson r]
 +    Just r -> ["range" .= rangeToJson r])
 +  -- #EVALTRACE: the trace `l4 run` prints, as text and as a tree
 +  ++ (case edr.trace of
-     Nothing -> []
--    Just r -> ["range" .= rangeToJson r]
++    Nothing -> []
 +    Just tr -> ["traceText" .= prettyLayout tr, "trace" .= traceToJson tr])
    -- the run's notes (an early act, R-X6; an empty window) and the TYPICALLY
    -- defaults it took (W11), only when there are any, so a directive with none is
    -- unchanged; the same lines @l4 run --json@ carries under the same key
-@@ -669,6 +765,18 @@ evalResultToJson fields edr = Aeson.object $
+@@ -669,6 +765,29 @@ evalResultToJson fields edr = Aeson.object $
      isSuccess (EL.Assertion (EL.Undetermined _)) = Aeson.Null
      isSuccess (EL.Reduction (EL.ReducedUndetermined _)) = Aeson.Null
  
@@ -244,6 +244,17 @@ index 811528c12..c76cb80ad 100644
 +traceToJson :: EvalTrace -> Aeson.Value
 +traceToJson (Trace mlabel steps v) = Aeson.object
 +  [ "label" .= fmap prettyLayout mlabel
++  , "steps" .= [ Aeson.object ["expr" .= prettyLayout e, "subs" .= map traceToJson subs]
++               | (e, subs) <- steps ]
++  , "value" .= docText (printExceptionOrNF v)
++  , "error" .= either (const True) (const False) v
++  ]
++-- a TYPICALLY default that took effect (upstream's W8): a node like any other,
++-- labelled with the input it filled and marked as a default; its steps are the
++-- default's own evaluation, empty for a literal
++traceToJson (TraceDefault p steps v) = Aeson.object
++  [ "label" .= Just ("default: " <> presumedName id p)
++  , "default" .= True
 +  , "steps" .= [ Aeson.object ["expr" .= prettyLayout e, "subs" .= map traceToJson subs]
 +               | (e, subs) <- steps ]
 +  , "value" .= docText (printExceptionOrNF v)
