@@ -15,7 +15,10 @@
 # next call on the same imports. It also merges each module's imports once
 # (MMS-622): an import that an import already merged brings nothing new, so
 # it is skipped, and a module's entity info is resolved once rather than once
-# per module above it, so they all share one copy. The answers are the same;
+# per module above it, so they all share one copy. And a keeping call shares
+# the imports' heap across directives and calls (`shareImportsHeap`), which
+# l4-ide #1116 copies per directive: without it each click re-forces the law
+# (MMS-810). The answers are the same;
 # checking the salary calculator's law leaves 550 MB live where it left
 # 785 MB, and allocates 52 GB on the way where it allocated 59 GB.
 #
