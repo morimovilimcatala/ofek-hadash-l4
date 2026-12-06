@@ -1,5 +1,5 @@
 diff --git a/jl4-core/src/L4/API.hs b/jl4-core/src/L4/API.hs
-index 22752027c..c7411cb02 100644
+index 811528c12..c76cb80ad 100644
 --- a/jl4-core/src/L4/API.hs
 +++ b/jl4-core/src/L4/API.hs
 @@ -19,6 +19,8 @@ module L4.API
@@ -43,10 +43,10 @@ index 22752027c..c7411cb02 100644
  -- Import resolution (VFS + embedded libs)
 -import L4.API.VirtualFS (checkWithImports, checkWithImportsLocated, emptyVFS, TypeCheckWithDepsResult(..), ResolvedImport(..))
 +import L4.API.VirtualFS (checkWithImports, checkWithImportsLocated, emptyVFS, vfsFromList, extractImportNames, apiModuleLookup, moduleNameToProjectUri, typecheckWithDependenciesReusing, importNamesOf, outermostImports, TypeCheckWithDepsResult(..), ResolvedImport(..))
+ import qualified L4.Export as Export
+ import qualified L4.Export.Shape as Shape
  import qualified L4.Evaluate.ValueLazy as ValLazy
- 
- 
-@@ -237,14 +242,64 @@ l4SemanticTokens source =
+@@ -242,14 +247,64 @@ l4SemanticTokens source =
  --
  -- If there are parse or type errors, returns diagnostics instead.
  l4Eval :: Text -> IO Text
@@ -115,7 +115,7 @@ index 22752027c..c7411cb02 100644
      Right result ->
        -- Only fail on actual errors: SInfo items (e.g. #CHECK type annotations)
        -- are informational, and SWarn items (exhaustiveness, the ASSUME
-@@ -255,27 +310,27 @@ l4Eval source =
+@@ -260,10 +315,10 @@ l4Eval source =
        in if not (null actualErrors)
          then
            -- Return type check errors as diagnostics
@@ -128,8 +128,9 @@ index 22752027c..c7411cb02 100644
          else do
            -- First, evaluate all imported modules to build up the evaluation environment
            -- safe mode = True; the counted budgets, as in every editor
-           -- (smucclaw/l4-ide#1075, ruling L2)
-           evalConfig <- EL.withCountedBudgets <$> EL.resolveEvalConfigWithSafeMode Nothing (lspDefaultPolicy defaultGraphVizOptions) True
+@@ -273,17 +328,17 @@ l4Eval source =
+           -- does not force the rows for display. Assumed, not ruled.
+           let evalConfig = evalConfig0 { EL.ledgerDisplay = EL.LedgerNotShown }
            
 -          -- Evaluate each import and collect their environments
 -          -- We evaluate in order (dependencies first)
@@ -150,7 +151,7 @@ index 22752027c..c7411cb02 100644
  
  -- | Evaluate a specific directive at a given source position.
  --
-@@ -365,14 +420,29 @@ l4EvalDirective source line col directiveType =
+@@ -376,14 +431,29 @@ l4EvalDirective source line col directiveType =
  evaluateImports :: EL.EvalConfig -> [ResolvedImport] -> IO ValLazy.Environment
  evaluateImports _evalConfig [] = pure mempty
  evaluateImports evalConfig imports = do
@@ -188,7 +189,7 @@ index 22752027c..c7411cb02 100644
  
  -- ----------------------------------------------------------------------------
  -- JavaScript FFI Exports (WASM backend only)
-@@ -417,6 +487,28 @@ js_l4_eval source = do
+@@ -428,6 +498,28 @@ js_l4_eval source = do
    result <- l4Eval $ Text.pack $ fromJSString source
    pure $ toJSString $ Text.unpack result
  
@@ -217,7 +218,7 @@ index 22752027c..c7411cb02 100644
  -- | Evaluate a specific directive at a position.
  foreign export javascript "l4_eval_directive"
    js_l4_eval_directive :: JSString -> Int -> Int -> JSString -> IO JSString
-@@ -600,9 +692,13 @@ evalResultToJson fields edr = Aeson.object $
+@@ -634,9 +726,13 @@ evalResultToJson fields edr = Aeson.object $
    , "success" .= isSuccess edr.result
    , "severity" .= Diagnostic.severityToInt (evalResultSeverity edr.result)
    ] ++
@@ -230,10 +231,10 @@ index 22752027c..c7411cb02 100644
      Nothing -> []
 -    Just r -> ["range" .= rangeToJson r]
 +    Just tr -> ["traceText" .= prettyLayout tr, "trace" .= traceToJson tr])
-   -- the run's notes (an early act, R-X6; an empty window), only when there
-   -- are any, so a directive with none is unchanged
-   ++ [ "notes" .= edr.notes | not (null edr.notes) ]
-@@ -634,6 +730,18 @@ evalResultToJson fields edr = Aeson.object $
+   -- the run's notes (an early act, R-X6; an empty window) and the TYPICALLY
+   -- defaults it took (W11), only when there are any, so a directive with none is
+   -- unchanged; the same lines @l4 run --json@ carries under the same key
+@@ -669,6 +765,18 @@ evalResultToJson fields edr = Aeson.object $
      isSuccess (EL.Assertion (EL.Undetermined _)) = Aeson.Null
      isSuccess (EL.Reduction (EL.ReducedUndetermined _)) = Aeson.Null
  
@@ -278,7 +279,7 @@ index bbd2f09e5..7df4aeb1e 100644
    , ResolvedImport(..)
    )
 diff --git a/jl4-core/src/L4/Import/Resolution.hs b/jl4-core/src/L4/Import/Resolution.hs
-index 13a2468f2..9f93a3a15 100644
+index 6f65b5cce..d33c8150e 100644
 --- a/jl4-core/src/L4/Import/Resolution.hs
 +++ b/jl4-core/src/L4/Import/Resolution.hs
 @@ -51,6 +51,9 @@ module L4.Import.Resolution
@@ -382,7 +383,7 @@ index 13a2468f2..9f93a3a15 100644
                          }
                    
                    -- This module is now fully resolved.
-@@ -368,16 +403,47 @@ typecheckWithDependenciesKnowingLocated
+@@ -371,16 +406,47 @@ typecheckWithDependenciesKnowingLocated
    -> NormalizedUri      -- ^ URI of the main module
    -> Text               -- ^ Source code of the main module
    -> m (Either (Maybe SrcRange, [Text]) TypeCheckWithDepsResult)
@@ -437,7 +438,7 @@ index 13a2468f2..9f93a3a15 100644
            importRange = \case
              Import _ (MkImport a n _) -> [(rawNameToText (rawName n), rangeOf a)]
              _ -> []
-@@ -385,7 +451,9 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
+@@ -388,7 +454,9 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
              r : _ -> Just r
              [] -> Nothing
        
@@ -448,7 +449,7 @@ index 13a2468f2..9f93a3a15 100644
        
        case importResult of
          Left (ModuleNotFound modName searched importing) ->
-@@ -402,9 +470,11 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
+@@ -405,9 +473,11 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
          Left (CyclicImport cycleModules) ->
            pure $ Left (rangeOfImportOf cycleModules, ["Cyclic import detected: " <> Text.intercalate " -> " cycleModules])
          
@@ -462,7 +463,7 @@ index 13a2468f2..9f93a3a15 100644
                updatedParsed = updateModuleImports resolvedImports parsed
                result = doCheckProgramWithDependencies initState initEnv updatedParsed
            
-@@ -440,6 +510,22 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
+@@ -444,6 +514,22 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
  -- Internal Helpers
  -- ----------------------------------------------------------------------------
  
@@ -485,7 +486,7 @@ index 13a2468f2..9f93a3a15 100644
  -- | Combine resolved imports into initial CheckState and CheckEnv.
  combineResolvedImports :: NormalizedUri -> [ResolvedImport] -> (TypeCheck.CheckState, TypeCheck.CheckEnv)
  combineResolvedImports uri imports =
-@@ -479,7 +565,8 @@ combineResolvedImports uri imports =
+@@ -484,7 +570,8 @@ combineResolvedImports uri imports =
            -- actual types (e.g., NUMBER). This matches what the native LSP does in
            -- LSP.L4.Rules when combining TypeCheckResult dependencies (there the
            -- entityInfo is already zonked when stored into the TypeCheckResult).
