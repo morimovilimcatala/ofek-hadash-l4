@@ -118,6 +118,15 @@ function literal(field, raw) {
   throw new Error("a field of an unknown type: " + field.type);
 }
 
+// A number a case field may not go below (tools/calculator.py CASE_MINIMA),
+// where the case's other fields say the law reads it: the form's value is
+// refused, as a number that is not one is, before anything is asked.
+function atLeast(field, raw, kase) {
+  if (field.min === undefined) return;
+  if (Object.entries(field.when || {}).some(([k, v]) => (kase[k] ?? false) !== v)) return;
+  if (Number(raw) < field.min) throw new InputError(`${field.label}: ${field.why}`);
+}
+
 // a field the month supplies (`the case of the month` replaces it): any
 // value of its type will do
 const placeholder = { DATE: "DATE_FROM_DMY 1 1 2000", BOOLEAN: "FALSE", NUMBER: "0" };
@@ -144,7 +153,11 @@ export function program(spec, input) {
   L.push(`-- the month supplies ${law.fromMonth.map((f) => tick(f.name)).join(", ")} (${tick(law.caseOfMonth)})`);
   L.push(`GIVETH A ${tick(law.caseRecord)}`, `DECIDE ${tick(CALC_CASE)} IS`, `    ${tick(law.caseRecord)} WITH`);
   for (const f of law.fromMonth) L.push(`        ${tick(f.name)} IS ${placeholder[f.type]}`);
-  for (const f of law.fields) L.push(`        ${tick(f.name)} IS ${literal(f, (input.case || {})[f.name])}`);
+  for (const f of law.fields) {
+    const v = literal(f, (input.case || {})[f.name]);
+    atLeast(f, v, input.case || {});
+    L.push(`        ${tick(f.name)} IS ${v}`);
+  }
   const held = (input.allowances || []).map((h, i) => {
     if (!kinds.has(h.kind)) throw new InputError("תוספת שאינה ברשימה.");
     const rate = number(h.percent, `שיעור התוספת ה־${i + 1}`) + "%";

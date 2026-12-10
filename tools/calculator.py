@@ -209,6 +209,22 @@ CASE_HINTS = {
     "the seniority the tables count": "הסכם ההשלמה מיום 29.2.2012 (סעיף 23(א)) מונה מורה חדש בוותק 1. בטבלאות 1.12.2008, שמודפסות מ־0, הוא נקרא בשורה שמתחתיו.",
     "the grade in the tables": "1 עד 9, או דרגת ביניים (4.5). למנהל/ת ולסגן/ית: א 1, א+ 1.5, ב 2, ב+ 2.5, ג 3, ג+ 3.5, ד 4.",
 }
+# The least a number field may be, where the case the other fields describe
+# reads it: a teacher on the reform's teachers' tables is counted from
+# seniority 1 (convention thresholds.seniority-row, put to the lawyer as
+# MMS-486), and below 1 the tables have no row. The form refused nothing
+# there, and at seniority 0 the month fell back to the combined salary as
+# typed and added the Ofek 2022 supplement alone, so grade 1 came out above
+# grade 2 (MMS-799's calculator reversal). A principal or a first deputy is
+# placed by the school's complexity level, not by seniority.
+CASE_MINIMA = {
+    "the seniority the tables count": {
+        "min": 1,
+        "when": {"paid by the Ofek Hadash tables": True, "the post in the reform": "a teacher in the tables"},
+        "why": "בטבלאות המורים של אופק חדש מורה חדש נמנה בוותק 1, ובוותק נמוך מזה אין בהן שורה "
+               "(המוסכמה thresholds.seniority-row).",
+    },
+}
 # each choice of an enum field, in Hebrew
 CHOICES_HE: dict[str, dict[str, str]] = {
     "the teacher's employer": {
@@ -367,8 +383,12 @@ def law(components: list[dict]) -> dict:
     from_month = [f["name"] for f in fields if not set_by[f["name"]].startswith("c's ")]
     asked = [f for f in fields if f["name"] not in from_month]
     assert set(CASE_FIELDS_HE) == {f["name"] for f in asked}, "CASE_FIELDS_HE does not match the L4 record"
+    assert set(CASE_MINIMA) <= {f["name"] for f in asked}, "CASE_MINIMA names a field the form does not ask"
     for f in asked:
         f.update(label=CASE_FIELDS_HE[f["name"]], hint=CASE_HINTS.get(f["name"], ""))
+        if f["name"] in CASE_MINIMA:
+            f.update(CASE_MINIMA[f["name"]])
+            assert set(f["when"]) <= {g["name"] for g in asked}, "CASE_MINIMA's condition names a field the form does not ask"
         if f["type"] not in ("NUMBER", "BOOLEAN", "DATE"):
             ctors, _ = enum_ctors(vocab, f["type"])
             assert set(CHOICES_HE[f["type"]]) == set(ctors), f"CHOICES_HE does not match {f['type']}"

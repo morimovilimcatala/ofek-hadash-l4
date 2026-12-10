@@ -248,6 +248,44 @@ class SharedImport(unittest.TestCase):
         self.assertEqual(self.value(3), "2")
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node")
+class Minima(unittest.TestCase):
+    """MMS-799's calculator reversal: a teacher on the reform's teachers'
+    tables is counted from seniority 1 (convention thresholds.seniority-row),
+    so the form refuses seniority 0 for him, before L4 is asked, and only
+    for him: the example's case, off the tables, and a principal on them,
+    placed by complexity level, keep any seniority."""
+
+    def outcomes(self, cases: list[dict]) -> list[str]:
+        script = ("import fs from 'node:fs'; import { pathToFileURL } from 'node:url';"
+                  f"const core = await import(pathToFileURL({json.dumps(str(ROOT / 'tools/assets/calc-core.mjs'))}));"
+                  "const [spec, cases] = JSON.parse(fs.readFileSync(0, 'utf8'));"
+                  "for (const c of cases) { try { core.program(spec, c); console.log(JSON.stringify('ok')); }"
+                  " catch (e) { if (!(e instanceof core.InputError)) throw e; console.log(JSON.stringify(e.message)); } }")
+        p = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps([spec(), cases]),
+                           capture_output=True, text=True, timeout=120)
+        if p.returncode:
+            raise AssertionError(p.stderr)
+        return [json.loads(l) for l in p.stdout.splitlines()]
+
+    def test_the_tables_count_a_teacher_from_seniority_1(self):
+        ex = spec()["example"]
+        def case(**kw):
+            return {"fields": ex["fields"], "case": {**ex["case"], **kw}, "allowances": []}
+        on = {"paid by the Ofek Hadash tables": True, "the post in the reform": "a teacher in the tables"}
+        out = self.outcomes([
+            case(**on, **{"the seniority the tables count": "0"}),
+            case(**on, **{"the seniority the tables count": "0.5"}),
+            case(**on, **{"the seniority the tables count": "1"}),
+            case(**{"the seniority the tables count": "0"}),
+            case(**{**on, "the post in the reform": "a principal in the tables"}, **{"the seniority the tables count": "0"}),
+        ])
+        self.assertIn("thresholds.seniority-row", out[0])
+        self.assertTrue(out[0].startswith(calculator.CASE_FIELDS_HE["the seniority the tables count"]))
+        self.assertEqual(out[1], out[0])
+        self.assertEqual(out[2:], ["ok", "ok", "ok"])
+
+
 UPPER = {"in post-primary education": True, "in the upper division": True,
          "represented by the secondary teachers' organisation": True}
 # A State teacher of Ofek Hadash with a second degree, seniority 10, grade 5
