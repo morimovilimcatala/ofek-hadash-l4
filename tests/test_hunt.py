@@ -63,7 +63,7 @@ HUNT_COUNTS: dict[str, int] = {
     "tla: models TLC finds an error in": 0,
     "tla: timeouts or errors": 8,
     "verify: dead-branch": 4,
-    "verify: decisions analysed": 6804,
+    "verify: decisions analysed": 6805,
     "verify: files": 799,
     "verify: timeouts or errors": 1,
     "verify: unreachable-outcome": 40,
