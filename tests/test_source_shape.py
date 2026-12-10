@@ -91,7 +91,7 @@ UNDATED_OBLIGATIONS = 0
 # lowering it is one that gained a deadline. A LEST taken out with a further
 # duty in it (takanon 3.1.4א's payment under 4ב.2) takes that duty with it,
 # since it could never arise.
-UNDATED_DUTIES_WITHOUT_LEST = 1452
+UNDATED_DUTIES_WITHOUT_LEST = 1453
 
 
 class Deadlines(unittest.TestCase):

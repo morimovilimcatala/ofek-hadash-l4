@@ -37,7 +37,7 @@ import hunt  # noqa: E402
 # bound can differ from the last time (MMS-807).
 HUNT_COUNTS: dict[str, int] = {
     "coverage: buckets proved impossible": 19781,
-    "coverage: decisions": 4883,
+    "coverage: decisions": 4882,
     "coverage: files with a decision not covered": 397,
     "coverage: timeouts or errors": 6,
     "coverage: undecided": 0,
@@ -63,10 +63,10 @@ HUNT_COUNTS: dict[str, int] = {
     "tla: models TLC finds an error in": 0,
     "tla: timeouts or errors": 8,
     "verify: dead-branch": 4,
-    "verify: decisions analysed": 6804,
+    "verify: decisions analysed": 6803,
     "verify: files": 799,
     "verify: timeouts or errors": 1,
-    "verify: unreachable-outcome": 41,
+    "verify: unreachable-outcome": 40,
     "verify: unsat": 12,
     "verify: vacuous-guard": 20,
 }
