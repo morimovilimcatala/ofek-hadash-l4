@@ -88,10 +88,11 @@ UNDATED_OBLIGATIONS = 0
 # a duty with no time and no breach the text names, or whose breach no time
 # can reach (above). The count is exact so that a duty that loses its time
 # is seen (MMS-797). Raising it is a duty that lost its time or its breach;
-# lowering it is one that gained a deadline. A LEST taken out with a further
-# duty in it (takanon 3.1.4א's payment under 4ב.2) takes that duty with it,
-# since it could never arise.
-UNDATED_DUTIES_WITHOUT_LEST = 1453
+# lowering it is one that gained a deadline. A further duty that a LEST taken
+# out held stands as its own rule, opening on a named input (MMS-800): takanon
+# 3.1.4א's payment under 4ב.2 and 6.20.8.3's third of a position are two such
+# duties, with no time of their own.
+UNDATED_DUTIES_WITHOUT_LEST = 1455
 
 
 class Deadlines(unittest.TestCase):
