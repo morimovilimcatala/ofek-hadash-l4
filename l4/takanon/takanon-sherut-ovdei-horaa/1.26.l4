@@ -54,6 +54,7 @@ DECLARE `training action` IS ONE OF
     `apply to the exceptions committee` HAS `exceptions application month` IS A NUMBER
     `pay into the training fund` HAS `fund payment month` IS A NUMBER
     `leave the teaching service` HAS `months after the leave` IS A NUMBER
+    `move from the last employer` HAS `months with the last employer after the leave` IS A NUMBER
     `repay the fund`
     `appeal the repayment`
 
@@ -2494,24 +2495,44 @@ GIVETH A NUMBER
 DECIDE `the fund completes the severance by` `severance received` `severance had the training year counted` IS
     max 0 (`severance had the training year counted` MINUS `severance received`)
 
--- 8: before leaving, a written undertaking to keep working 3 years after the
--- leave (2 of them with the last employer); breaking it, the teacher repays
--- what was received less his own savings, with interest and indexation,
--- less expenses; he may appeal the duty to repay. Time in months from the
--- end of the leave. 8ב's appeal is against the duty to repay, so it opens
--- with that duty, beside it, and appealing does not discharge it; the text
--- sets no time for either.
+-- 8: before leaving, a written undertaking to keep working at least 3 years
+-- from the end of the leave, and at least 2 years with the last employer
+-- before it; breaking it, the teacher repays what was received less his own
+-- savings, with interest and indexation, less expenses; he may appeal the
+-- duty to repay. Time in months from the end of the leave. "At least" takes
+-- the 36th and the 24th month in: one who leaves after 36 months, or moves
+-- after 24, has kept it (MMS-800). Leaving the service is the first part;
+-- moving to another employer while teaching on, the second, which the fund's
+-- secretariat may release one from who stays 3 years at an institution of
+-- another owner (the helper below; a named input here). 8ב's appeal is
+-- against the duty to repay, so it opens with that duty, beside it, and
+-- appealing does not discharge it; the text sets no time for either.
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_3/p24 akn:chp_1ב__sec_1_26__ssec_1_26_3/p25 akn:chp_1ב__sec_1_26__ssec_1_26_3/p26
+GIVEN `released from the last employer by the fund's secretariat` IS A BOOLEAN
 GIVETH A DEONTIC `1.26 party` `training action`
-DECIDE `working on after the training` IS
-    PARTY `the teacher of takanon §1.26`
-    SHANT `leave the teaching service` n
-    WITHIN 36
-    LEST  ((PARTY `the teacher of takanon §1.26`
-            MUST  `repay the fund`)
-           RAND
-           (PARTY `the teacher of takanon §1.26`
-            MAY   `appeal the repayment`))
+DECIDE `working on after the training` `released from the last employer by the fund's secretariat` IS
+    (PARTY `the teacher of takanon §1.26`
+     SHANT `leave the teaching service` n
+           PROVIDED n LESS THAN 36
+     WITHIN 36
+     LEST  `repaying the training fund`)
+    RAND
+    (IF `released from the last employer by the fund's secretariat`
+     THEN FULFILLED
+     ELSE PARTY `the teacher of takanon §1.26`
+          SHANT `move from the last employer` m
+                PROVIDED m LESS THAN 24
+          WITHIN 24
+          LEST  `repaying the training fund`)
+
+-- 8א(2)-8ב: the duty to repay and, beside it, the appeal against it.
+GIVETH A DEONTIC `1.26 party` `training action`
+DECIDE `repaying the training fund` IS
+    (PARTY `the teacher of takanon §1.26`
+     MUST  `repay the fund`)
+    RAND
+    (PARTY `the teacher of takanon §1.26`
+     MAY   `appeal the repayment`)
 
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_3/p25
 GIVEN `received in the training` IS A NUMBER, `own savings` IS A NUMBER, `interest and indexation` IS A NUMBER, `expenses` IS A NUMBER
@@ -2679,18 +2700,28 @@ DECIDE `a short-track saver may withdraw` `years saved on the short track` IS
 
 -- The training-leave undertaking: still teaching 36 months on, kept;
 -- leaving after 20 months, the duty to repay arises.
-#TRACE `working on after the training` AT 0 WITH
+#TRACE `working on after the training` FALSE AT 0 WITH
     PARTY `the teacher of takanon §1.26` DOES `appeal the repayment` AT 40
-#TRACE `working on after the training` AT 0 WITH
+-- 8א(1): "at least 3 years" and "at least two years" take the 36th and the
+-- 24th month in; one month short of either breaks the undertaking, and the
+-- secretariat's release lifts the second. A later step (an appeal at month
+-- 40) closes the windows.
+#ASSERT EVALTRACE (`working on after the training` FALSE) 0 (LIST EVENT `the teacher of takanon §1.26` (`leave the teaching service` 36) 36, EVENT `the teacher of takanon §1.26` `appeal the repayment` 40) EQUALS FULFILLED
+#ASSERT EVALTRACE (`working on after the training` FALSE) 0 (LIST EVENT `the teacher of takanon §1.26` (`move from the last employer` 24) 24, EVENT `the teacher of takanon §1.26` `appeal the repayment` 40) EQUALS FULFILLED
+#ASSERT EVALTRACE (`working on after the training` TRUE) 0 (LIST EVENT `the teacher of takanon §1.26` (`move from the last employer` 10) 10, EVENT `the teacher of takanon §1.26` `appeal the repayment` 40) EQUALS FULFILLED
+#ASSERT EVALTRACE (`working on after the training` FALSE) 0 (LIST EVENT `the teacher of takanon §1.26` (`move from the last employer` 10) 10, EVENT `the teacher of takanon §1.26` `repay the fund` 12, EVENT `the teacher of takanon §1.26` `appeal the repayment` 40) EQUALS FULFILLED
+#TRACE `working on after the training` FALSE AT 0 WITH
+    PARTY `the teacher of takanon §1.26` DOES `move from the last employer` 10 AT 10
+#TRACE `working on after the training` FALSE AT 0 WITH
     PARTY `the teacher of takanon §1.26` DOES `leave the teaching service` 20 AT 20
 -- 8ב: having left, the teacher appeals the duty to repay; the appeal is
 -- heard and the duty still stands until he repays.
-#TRACE `working on after the training` AT 0 WITH
+#TRACE `working on after the training` FALSE AT 0 WITH
     PARTY `the teacher of takanon §1.26` DOES `leave the teaching service` 20 AT 20
     PARTY `the teacher of takanon §1.26` DOES `appeal the repayment` AT 22
 -- Repaying without appealing discharges the duty; the right to appeal,
 -- for which the text sets no time, stays open.
-#TRACE `working on after the training` AT 0 WITH
+#TRACE `working on after the training` FALSE AT 0 WITH
     PARTY `the teacher of takanon §1.26` DOES `leave the teaching service` 20 AT 20
     PARTY `the teacher of takanon §1.26` DOES `repay the fund` AT 30
 
