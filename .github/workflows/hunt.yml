@@ -42,25 +42,28 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y z3 default-jre-headless
 
       # the obligations hunter compares `l4 lts` with `make l4`'s results
+      # the keys site.yml uses (one per run, kept even when a step fails)
       - name: Restore the previous run's L4 results
+        id: restore-l4
         uses: actions/cache/restore@v4
         with:
           path: build/l4
-          key: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}
-          restore-keys: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-
+          key: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-
+            l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-
 
       - name: Check every encoding
         id: l4
         run: L4=~/.local/bin/l4 make l4
 
-      # site.yml saves under the same key; whichever finishes first keeps it
       - name: Keep the L4 results
-        if: steps.l4.outcome == 'success'
+        if: always() && steps.restore-l4.outcome == 'success'
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
           path: build/l4
-          key: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}
+          key: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-hunt
 
       # each file's result is kept under the key make l4 uses for it, so a
       # push re-runs only what it touched. Saved even when the step fails or

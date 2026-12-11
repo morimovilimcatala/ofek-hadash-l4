@@ -46,8 +46,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
-from concurrent.futures import ThreadPoolExecutor
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -274,6 +275,120 @@ def rendered(path: Path) -> bool:
     return not is_a_root(path) and path.parent != TESTS
 
 
+# IMPORTS WITHOUT THEIR TESTS (2026-12-11, MMS-812). `l4 run` reports the
+# #ASSERTs and #EVALs of the file it is given and of none it imports, yet it
+# type-checks and evaluates every directive of every module the file
+# imports; `l4 render` and `l4 state-graph` type-check them too, and render
+# spends about half as long again on them (it does not evaluate them). Each
+# module's directives are reported by its own run, so no other file's
+# outputs depend on them. So each file is compiled against build/l4-lean/:
+# l4/ with every directive of every module blanked, with the lines it runs
+# on to and the annotations (`@ref`) right above it, which would otherwise
+# be left attached to nothing; no line moves. The file itself is copied in
+# whole. Measured 2026-12-11 at 17d951a, outputs byte for byte the same:
+# circular תשפ"ג/4 (2,509 imported directives) run 213 s to 107, render 187
+# to 107; root-tests (11,206) run 666 s to 378. A file whose lean run does
+# not pass is run again against l4/, so a failure is reported as the real
+# tree has it. What a lean run cannot see is an error in an import's own
+# directive: that one fails the import's own run. L4_LEAN=off runs every
+# file against l4/ alone.
+LEAN = ROOT / "build" / "l4-lean"
+DIRECTIVE = re.compile(r"^(\s*)#(ASSERT|EVAL|EVALTRACE|TRACE|CHECK)\b")
+
+
+def lean_text(text: str) -> str:
+    """`text` with each directive blanked, with the lines it runs on to
+    (indented deeper than it, up to the next line that is not; a comment
+    among them is kept) and the annotation lines right above it. Line
+    numbers do not move."""
+    out: list[str] = []
+    depth = None
+    for line in text.split("\n"):
+        m = DIRECTIVE.match(line)
+        if m:
+            depth = len(m.group(1))
+            i = len(out) - 1
+            while i >= 0 and out[i].lstrip().startswith("@"):
+                out[i] = ""
+                i -= 1
+            out.append("")
+            continue
+        if depth is not None:
+            stripped = line.strip()
+            if not stripped:
+                out.append(line)
+                continue
+            if len(line) - len(line.lstrip()) > depth:
+                out.append(line if stripped.startswith("--") else "")
+                continue
+            depth = None
+        out.append(line)
+    return "\n".join(out)
+
+
+def lean_on() -> bool:
+    return os.environ.get("L4_LEAN") != "off"
+
+
+def write_lean() -> None:
+    """build/l4-lean/: every real .l4 file under l4/ in lean form, and
+    l4/modules/'s links as they are (each points into the lean tree beside
+    it). A file is rewritten only when its lean form changed."""
+    for f in L4_DIR.rglob("*.l4"):
+        dest = LEAN / f.relative_to(L4_DIR)
+        if f.is_symlink():
+            target = os.readlink(f)
+            if dest.is_symlink() and os.readlink(dest) == target:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if dest.exists() or dest.is_symlink():
+                dest.unlink()
+            dest.symlink_to(target)
+            continue
+        text = lean_text(f.read_text(encoding="utf-8"))
+        if dest.is_file() and not dest.is_symlink() and dest.read_text(encoding="utf-8") == text:
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(text, encoding="utf-8")
+    real = {f.relative_to(L4_DIR) for f in L4_DIR.rglob("*.l4")}
+    for f in list(LEAN.rglob("*.l4")):
+        rel = f.relative_to(LEAN)
+        if rel.parts[0] != "runs" and rel not in real:
+            f.unlink()
+
+
+class Compile:
+    """Where one file's commands run: in l4/ (lean=False), or in a directory
+    of its own under build/l4-lean/runs/ holding the file itself, whole,
+    with build/l4-lean/modules/ on the library path. The compiler looks for
+    an import beside the file, then on the library path, and every module is
+    there under its one name (tools/modules.py), so it finds the same
+    module either way, read lean."""
+
+    def __init__(self, path: Path, exe: str, lean: bool):
+        self.path, self.exe, self.lean, self.dir = path, exe, lean, None
+
+    def __enter__(self):
+        if self.lean:
+            (LEAN / "runs").mkdir(parents=True, exist_ok=True)
+            self.dir = Path(tempfile.mkdtemp(dir=LEAN / "runs"))
+            shutil.copyfile(self.path, self.dir / self.path.name)
+        return self
+
+    def __exit__(self, *exc):
+        if self.dir:
+            shutil.rmtree(self.dir, ignore_errors=True)
+
+    def __call__(self, *args: str) -> subprocess.CompletedProcess:
+        cwd = self.dir if self.lean else self.path.parent
+        env = {**os.environ, "JL4_LIBRARY_PATH": str(LEAN / "modules")} if self.lean else modules.env()
+        return subprocess.run([self.exe, *args, self.path.name], cwd=cwd,
+                              capture_output=True, text=True, env=env)
+
+
+REGULATIVE = re.compile(r"\b(PARTY|MUST|MAY|SHANT|DO|HENCE|LEST|BREACH|FULFILLED)\b")
+
+
 def run_one(path: Path, exe: str, cid: str) -> tuple[Path, bool, bool]:
     out = outputs(path)
     k = key(path, cid)
@@ -284,63 +399,37 @@ def run_one(path: Path, exe: str, cid: str) -> tuple[Path, bool, bool]:
             if not rendered(path):
                 out["graph"].write_text("", encoding="utf-8")
             else:
-                clean = write_graph(path, exe, out["graph"])
+                with Compile(path, exe, lean_on()) as c:
+                    text, clean = graph(path, c)
+                out["graph"].write_text(text, encoding="utf-8")
         if clean:
             publish(out, k)
         return path, ok, False
     if fetch(out, k):
         return path, verdict(json.loads(out["run"].read_text()), path.name), False
     out["run"].parent.mkdir(parents=True, exist_ok=True)
-    cwd = path.parent
-    r = subprocess.run([exe, "run", "--json", f"--fixed-now={FIXED_NOW}",
-                        path.name], cwd=cwd, capture_output=True, text=True, env=modules.env())
-    killed_by = -r.returncode if r.returncode < 0 else 0
-    try:
-        data = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        killed = f"killed by signal {killed_by}" if killed_by else ""
-        data = {"file": path.name, "ok": False, "results": [],
-                "diagnostics": [{"severity": "error",
-                                 "message": (r.stdout + r.stderr).strip() or killed}]}
-    data["diagnostics"] = diagnostics(data.get("diagnostics"))
-    # each result keeps the line it came from, so a reader can find it by
-    # its text when a later edit has moved it (the roots are checked on
-    # demand, and their results outlive edits to their tests files)
-    src = path.read_text(encoding="utf-8").splitlines()
-    for r in data.get("results", []):
-        m = re.match(rf"{re.escape(path.name)}:(\d+):", str(r.get("range", "")))
-        if m and 0 < int(m.group(1)) <= len(src):
-            r["line"] = src[int(m.group(1)) - 1].strip()
-    # l4's own `ok` stays true when an #ASSERT comes back FALSE or the
-    # compiler warns; the gate here is all three (`verdict`)
-    data["l4_ok"] = bool(data.get("ok"))
-    data["ok"] = verdict(data, path.name)
-    if killed_by:
-        data["ok"] = False
-        data["diagnostics"] = list(data.get("diagnostics") or []) + [
-            {"severity": "error", "message": f"killed by signal {killed_by}"}]
+    data, killed_by, render, graph_text, failed = compile_one(path, exe, lean_on())
+    if lean_on() and not data["ok"] and not killed_by:
+        # a failure is reported as the real tree has it (a kill is no
+        # verdict, and the real tree would only need more memory)
+        data, killed_by, render, graph_text, failed = compile_one(path, exe, False)
+        if data["ok"]:
+            # the lean tree broke what the real one holds: a fault in
+            # lean_text, never in the file; say so, the result stands
+            print(f"note: {path.relative_to(ROOT)} failed against build/l4-lean "
+                  f"and passed against l4/", file=sys.stderr, flush=True)
     out["run"].write_text(json.dumps(data, ensure_ascii=False, indent=1),
                           encoding="utf-8")
-    if not rendered(path):
-        out["render"].write_text("", encoding="utf-8")
-        out["graph"].write_text("", encoding="utf-8")
-    else:
-        rr = subprocess.run([exe, "render", "--format", "html",
-                             f"--fixed-now={FIXED_NOW}", path.name],
-                            cwd=cwd, capture_output=True, text=True, env=modules.env())
-        out["render"].write_text(rr.stdout if rr.returncode == 0 else "",
-                                 encoding="utf-8")
-        graphed = write_graph(path, exe, out["graph"])
-        if rr.returncode != 0 or not graphed:
-            # a render or a state graph that failed or was killed is no
-            # output of the file: its verdict stands, but the empty page is
-            # neither kept nor published, so the next run makes it again
-            # rather than replaying it (MMS-795)
-            failed = "render" if rr.returncode != 0 else "state-graph"
-            print(f"{path}: l4 {failed} failed; not kept",
-                  file=sys.stderr)
-            out["key"].unlink(missing_ok=True)
-            return path, bool(data.get("ok")), True
+    out["render"].write_text(render, encoding="utf-8")
+    out["graph"].write_text(graph_text, encoding="utf-8")
+    if failed and not killed_by:
+        # a render or a state graph that failed or was killed is no
+        # output of the file: its verdict stands, but the empty page is
+        # neither kept nor published, so the next run makes it again
+        # rather than replaying it (MMS-795)
+        print(f"{path}: l4 {failed} failed; not kept", file=sys.stderr)
+        out["key"].unlink(missing_ok=True)
+        return path, bool(data.get("ok")), True
     if killed_by:
         # killed by a signal (the out-of-memory killer, 2026-11-12): not a
         # verdict on the file, so it is neither kept nor published, and the
@@ -352,38 +441,88 @@ def run_one(path: Path, exe: str, cid: str) -> tuple[Path, bool, bool]:
     return path, bool(data.get("ok")), True
 
 
+def compile_one(path: Path, exe: str, lean: bool) -> tuple[dict, int, str, str, str]:
+    """`l4 run`, `l4 render` and `l4 state-graph` on one file: its run's
+    record, the signal that killed the run (0 if none), the render, the
+    graph, and which of render and state-graph failed ("" if neither)."""
+    with Compile(path, exe, lean) as c:
+        r = c("run", "--json", f"--fixed-now={FIXED_NOW}")
+        killed_by = -r.returncode if r.returncode < 0 else 0
+        try:
+            data = json.loads(r.stdout)
+        except json.JSONDecodeError:
+            killed = f"killed by signal {killed_by}" if killed_by else ""
+            data = {"file": path.name, "ok": False, "results": [],
+                    "diagnostics": [{"severity": "error",
+                                     "message": (r.stdout + r.stderr).strip() or killed}]}
+        data["diagnostics"] = diagnostics(data.get("diagnostics"))
+        # each result keeps the line it came from, so a reader can find it by
+        # its text when a later edit has moved it (the roots are checked on
+        # demand, and their results outlive edits to their tests files)
+        src = path.read_text(encoding="utf-8").splitlines()
+        for res in data.get("results", []):
+            m = re.match(rf"{re.escape(path.name)}:(\d+):", str(res.get("range", "")))
+            if m and 0 < int(m.group(1)) <= len(src):
+                res["line"] = src[int(m.group(1)) - 1].strip()
+        # l4's own `ok` stays true when an #ASSERT comes back FALSE or the
+        # compiler warns; the gate here is all three (`verdict`)
+        data["l4_ok"] = bool(data.get("ok"))
+        data["ok"] = verdict(data, path.name)
+        if killed_by:
+            data["ok"] = False
+            data["diagnostics"] = list(data.get("diagnostics") or []) + [
+                {"severity": "error", "message": f"killed by signal {killed_by}"}]
+        if not rendered(path):
+            return data, killed_by, "", "", ""
+        rr = c("render", "--format", "html", f"--fixed-now={FIXED_NOW}")
+        text, graphed = graph(path, c)
+        failed = "render" if rr.returncode != 0 else "" if graphed else "state-graph"
+        return data, killed_by, rr.stdout if rr.returncode == 0 else "", text, failed
+
+
 NO_RULES = "No regulative rules found"
 
 
-def write_graph(path: Path, exe: str, dest: Path) -> bool:
-    """Every MUST/MAY/SHANT the file declares, as L4's own state diagram.
-    True when `l4 state-graph` answered: with a graph, or with its exit 1
+def graph(path: Path, c: Compile) -> tuple[str, bool]:
+    """Every MUST/MAY/SHANT the file declares, as L4's own state diagram,
+    and whether `l4 state-graph` answered: with a graph, or with its exit 1
     and "No regulative rules found in module", which is an empty graph and
-    no failure; False when it failed or was killed."""
-    g = subprocess.run([exe, "state-graph", path.name], cwd=path.parent,
-                       capture_output=True, text=True, env=modules.env())
-    dest.write_text(g.stdout if g.returncode == 0 else "", encoding="utf-8")
-    return g.returncode == 0 or (g.returncode > 0 and NO_RULES in g.stdout + g.stderr)
+    no failure (MMS-795). A file with no word of a regulative rule in it
+    declares none, so it is not asked: 331 of the 766 rendered files at
+    21d89ed, each a full type-check of the file and its imports."""
+    if not REGULATIVE.search(path.read_text(encoding="utf-8")):
+        return "", True
+    g = c("state-graph")
+    answered = g.returncode == 0 or (g.returncode > 0 and NO_RULES in g.stdout + g.stderr)
+    return (g.stdout if g.returncode == 0 else ""), answered
 
 
 # What a check costs is the source it compiles: the file and everything it
-# imports. Measured at l4-ide unstable (c9a3fe3), 2026-10-22, as Linux's peak
-# resident memory:
-#   the completion agreement of 2012 (0.26 MB imported)   0.62 GB
-#   circular תש"ף/1 (0.38 MB)                              0.76 GB
-#   the agreement of 19.3.2017 (0.74 MB)                   1.46 GB
-#   the root (2.03 MB)                                    ≤1.53 GB
-# under 1.5 GB per MB. (At the old pin it was ~10 GB per MB, the root 21 GB,
-# and a fixed number of checks at once stopped GitHub's 16 GB runner twice.)
+# imports. Measured at l4-ide unstable (17d951a), 2026-12-11, against the lean
+# imports (build/l4-lean), as Linux's peak resident memory of `l4 run`:
+#   the follow-up committee's annex (0.51 MB imported)     0.22 GB
+#   the salary tables of 2015 (2.05 MB)                     2.22 GB
+#   circular תשפ"ג/4 (3.67 MB)                               3.39 GB
+#   ofek-hadash-root-tests (4.39 MB)                        3.79 GB
+#   agreements-root-tests (7.60 MB)                         5.30 GB
+#   circulars-root-tests (10.09 MB)                         5.26 GB
+#   root-tests (16.49 MB)                                  8.03 GB (9.4 with its imports' tests)
+# About 1 GB per MB up to 4 MB and well under half that above, so the
+# estimate below sits over every point. The old flat 1.5 GB per MB put the
+# root's tests at 25 GB, past the whole 16 GB runner, so it ran alone and
+# held the other three cores idle (MMS-812).
 # Each check still reserves what it is estimated to need out of the
 # machine's memory, and one that needs more than all of it runs alone.
-GB_PER_MB_IMPORTED = 1.5
 GB_BASE = 0.5
+GB_PER_MB_FIRST = 1.0
+GB_PER_MB_AFTER = 0.4
+FIRST_MB = 4.0
 
 
 def estimated_gb(path: Path) -> float:
-    size = sum(f.stat().st_size for f in imported(path) | {path.resolve()})
-    return GB_BASE + GB_PER_MB_IMPORTED * size / 1e6
+    mb = sum(f.stat().st_size for f in imported(path) | {path.resolve()}) / 1e6
+    return (GB_BASE + GB_PER_MB_FIRST * min(mb, FIRST_MB)
+            + GB_PER_MB_AFTER * max(mb - FIRST_MB, 0.0))
 
 
 def memory_gb() -> float:
@@ -401,6 +540,20 @@ def recorded_key(path: Path, cid: str) -> str:
     return key(path, cid) + ("+" + key(t, cid) if t else "")
 
 
+def unreported(path: Path, tests: Path) -> list[dict]:
+    """A directive in a module checked through its tests file is evaluated
+    and never reported: `l4 run` reports the #ASSERTs of the file it is
+    given and of none it imports, and a FALSE one there exits 0 (checked
+    at l4-ide 17d951a, 2026-12-11). So each is an error here; it
+    belongs in the tests file."""
+    return [{"file": path.name, "range": f"{n}:1-{n}:1", "severity": "error",
+             "message": f"#{m.group(2)} in a module checked through "
+                        f"{tests.relative_to(ROOT)}: its result is never reported, "
+                        f"so it belongs in the tests file"}
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+            if (m := DIRECTIVE.match(line))]
+
+
 def record_through(path: Path, tests: Path, cid: str) -> tuple[Path, bool, bool]:
     """A module checked through its tests file: the compiler checked it when
     the tests file imported it, so its outputs are what that check said of
@@ -414,6 +567,7 @@ def record_through(path: Path, tests: Path, cid: str) -> tuple[Path, bool, bool]
         return path, verdict(json.loads(out["run"].read_text()), path.name), False
     t = json.loads(outputs(tests)["run"].read_text())
     own = [d for d in t.get("diagnostics", []) if str(d.get("file", "")).endswith(path.name)]
+    own += unreported(path, tests)
     data = {"file": path.name, "checked through": str(tests.relative_to(ROOT)),
             "l4_ok": bool(t.get("l4_ok")) and not any(d.get("severity") == "error" for d in own),
             "results": [], "diagnostics": own}
@@ -438,6 +592,8 @@ def is_kept(path: Path, cid: str) -> bool:
 def main(argv: list[str]) -> int:
     exe = compiler()
     cid = compiler_id(exe)
+    if lean_on():
+        write_lean()
     targets = [Path(a).resolve() for a in argv] or files()
     if not argv and not roots_checked():
         skipped = [p for p in targets if is_a_root_or_its_tests(p)]
@@ -455,40 +611,78 @@ def main(argv: list[str]) -> int:
             targets.append(t.resolve())
     order = sorted((p for p in targets if p not in through),
                    key=lambda p: (is_a_root(p), -estimated_gb(p)))
-    lock = threading.Condition()
-    # what the running checks hold, and how many run: a check larger than
-    # the budget waits until none runs. Counted, not compared to 0.0 — the
-    # sum of fractional reservations does not return to exactly 0, and a
-    # root waited on 2e-15 GB forever (2026-10-22)
-    held = {"gb": 0.0, "running": 0}
 
-    def check(p: Path):
-        if is_kept(p, cid):
-            return run_one(p, exe, cid)
-        need = min(estimated_gb(p), budget)
-        with lock:
-            lock.wait_for(lambda: held["running"] == 0 or held["gb"] + need <= budget + 1e-9)
-            held["gb"] += need
-            held["running"] += 1
-        try:
-            return run_one(p, exe, cid)
-        finally:
-            with lock:
-                held["gb"] -= need
-                held["running"] -= 1
-                if held["running"] == 0:
-                    held["gb"] = 0.0
-                lock.notify_all()
-
-    def report(path, ok, fresh):
+    def report(path, ok, fresh, seconds=None):
         rel = path.relative_to(ROOT)
-        print(f"{'ok ' if ok else 'ERR'} {'ran ' if fresh else 'kept'} {rel}", flush=True)
+        took = f" {seconds:.0f}s" if seconds is not None else ""
+        print(f"{'ok ' if ok else 'ERR'} {'ran ' if fresh else 'kept'} {rel}{took}", flush=True)
         if not ok:
             bad.append(rel)
 
-    with ThreadPoolExecutor(jobs) as pool:
-        for path, ok, fresh in pool.map(check, order):
-            report(path, ok, fresh)
+    # SCHEDULING (2026-12-11). Each worker takes the heaviest check still
+    # waiting that fits the memory the running checks leave. Before, each
+    # worker took the next check in order and then waited for it to fit, so
+    # the three tests files that import the whole law (each estimated above
+    # the budget) held three workers idle while the first ran: a cold run
+    # began with about an hour on one core (MMS-812). A check estimated at
+    # the whole budget still runs alone: while it is first in line, nothing
+    # new starts. The checks already kept are read off first, in no turn.
+    # Each line is printed when its check ends, with the seconds it took.
+    lock = threading.Condition()
+    # what the running checks hold, and how many run. Counted, not compared
+    # to 0.0: the sum of fractional reservations does not return to exactly
+    # 0, and a root waited on 2e-15 GB forever (2026-10-22)
+    held = {"gb": 0.0, "running": 0}
+    waiting: list[tuple[Path, float]] = []
+    for p in order:
+        if is_kept(p, cid):
+            report(*run_one(p, exe, cid))
+        else:
+            waiting.append((p, min(estimated_gb(p), budget)))
+
+    def take():
+        with lock:
+            while True:
+                if not waiting:
+                    return None
+                if held["running"] == 0:
+                    pick = 0
+                elif waiting[0][1] >= budget:
+                    pick = None   # the whole budget is next: let the rest drain
+                else:
+                    pick = next((i for i, (_, need) in enumerate(waiting)
+                                 if held["gb"] + need <= budget + 1e-9), None)
+                if pick is not None:
+                    p, need = waiting.pop(pick)
+                    held["gb"] += need
+                    held["running"] += 1
+                    return p, need
+                lock.wait()
+
+    def worker():
+        while (job := take()) is not None:
+            p, need = job
+            t = time.monotonic()
+            try:
+                result = run_one(p, exe, cid)
+            except Exception as e:  # noqa: BLE001 - the file's failure, not the run's
+                print(f"{p.relative_to(ROOT)}: {e!r}", file=sys.stderr, flush=True)
+                result = (p, False, True)
+            finally:
+                with lock:
+                    held["gb"] -= need
+                    held["running"] -= 1
+                    if held["running"] == 0:
+                        held["gb"] = 0.0
+                    lock.notify_all()
+            with lock:
+                report(*result, time.monotonic() - t)
+
+    threads = [threading.Thread(target=worker) for _ in range(max(1, jobs))]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
     for p, t in through.items():
         report(*record_through(p, t, cid))
     if bad:

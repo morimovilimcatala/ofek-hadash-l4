@@ -464,6 +464,17 @@ make test      # tools/run_tests.py: the suite, a test class per process
 make roots     # only the roots and their tests
 ```
 
+`make l4` compiles each file against build/l4-lean/, its imports with their
+`#ASSERT`/`#EVAL`/`#TRACE` lines blanked (`tools/l4run.py`'s LEAN,
+2026-12-11, MMS-812): `l4 run` reports only the directives of the file it
+is given, but evaluates every import's, and each module's own run reports
+them. The outputs are the same byte for byte, in about half the time on the
+heavy files (root-tests 666 s to 378). A file that fails there is run again
+against l4/, so a failure reads as the real tree has it; `L4_LEAN=off`
+turns it off. A module checked through its tests file (`tested_through`)
+carries no directive of its own: its tests file's run would evaluate it
+and report nothing, a FALSE one included, so `make l4` refuses one.
+
 `make l4` and the deploy check the roots and their tests with every other
 file (since the pin moved to l4-ide unstable, 2026-10-22; they were checked
 on demand while a root cost ~21 GB and 25 minutes). `L4_ROOTS=skip make l4`

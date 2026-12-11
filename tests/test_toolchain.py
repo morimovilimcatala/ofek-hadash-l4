@@ -66,6 +66,64 @@ class Toolchain(unittest.TestCase):
                 self.assertFalse(stale, "build/l4 is stale for this file: run `make l4`")
 
 
+class LeanImports(unittest.TestCase):
+    """Each file is compiled against its imports with their directives
+    blanked (tools/l4run.py's LEAN, MMS-812): `l4 run` never reports an
+    import's directive, and each module's own run does."""
+
+    def test_a_directive_its_lines_and_its_annotation_are_blanked_and_no_line_moves(self):
+        import l4run
+        src = ("IMPORT prelude\n"
+               "@ref akn:x\n"
+               "#ASSERT `f` 1\n"
+               "  EQUALS\n"
+               "\n"
+               "    -- a comment inside\n"
+               "    2\n"
+               "-- after\n"
+               "  #EVAL `g`\n"
+               "DECIDE `h` IS 1\n"
+               "#TRACE `f` 3\n")
+        lean = l4run.lean_text(src)
+        self.assertEqual(lean.split("\n"), [
+            "IMPORT prelude", "", "", "", "",
+            "    -- a comment inside", "", "-- after", "",
+            "DECIDE `h` IS 1", "", ""])
+        self.assertEqual(len(lean.split("\n")), len(src.split("\n")))
+        self.assertEqual(l4run.lean_text("DECIDE `a` IS 1\n"), "DECIDE `a` IS 1\n")
+
+    def test_a_module_checked_through_its_tests_file_carries_no_directive(self):
+        """Its tests file's run evaluates its directives and reports none of
+        them: a FALSE #ASSERT there exits 0 (checked at l4-ide 17d951a)."""
+        import l4run
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d) / "m.l4"
+            m.write_text("IMPORT prelude\nDECIDE `a` IS 1\n#ASSERT `a` EQUALS 2\n", encoding="utf-8")
+            found = l4run.unreported(m, l4run.ROOT / "l4/tests/x-tests.l4")
+            self.assertEqual([x["range"] for x in found], ["3:1-3:1"])
+            self.assertEqual(found[0]["severity"], "error")
+            m.write_text("IMPORT prelude\nDECIDE `a` IS 1\n", encoding="utf-8")
+            self.assertEqual(l4run.unreported(m, l4run.ROOT / "l4/tests/x-tests.l4"), [])
+        for f in l4run.files():
+            t = l4run.tested_through(f)
+            if t:
+                with self.subTest(module=str(f.relative_to(ROOT))):
+                    self.assertEqual(l4run.unreported(f, t), [])
+
+    def test_a_file_with_no_regulative_word_is_not_graphed(self):
+        import l4run
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "f.l4"
+            f.write_text("IMPORT prelude\nDECIDE `a` IS 1\n", encoding="utf-8")
+            self.assertEqual(l4run.graph(f, None), ("", True))
+            f.write_text("IMPORT prelude\nPARTY `x` MUST `y`\n", encoding="utf-8")
+            called = []
+            self.assertEqual(
+                l4run.graph(f, lambda *a: called.append(a) or subprocess.CompletedProcess([], 0, "g", "")),
+                ("g", True))
+            self.assertEqual(called, [("state-graph",)])
+
+
 class SharedStore(unittest.TestCase):
     """tools/l4run.py's store shared by every worktree (MMS-617): a run
     publishes its outputs under their key, whole, and another worktree's run
@@ -142,7 +200,8 @@ class SharedStore(unittest.TestCase):
         from unittest import mock
         d = Path(self.enterContext(tempfile.TemporaryDirectory()))
         src = d / "x.l4"
-        src.write_text("IMPORT prelude\n", encoding="utf-8")
+        # a regulative word, or the state graph is not asked (`l4run.graph`)
+        src.write_text("IMPORT prelude\n-- PARTY `p` MUST `act`\n", encoding="utf-8")
         outs = {p: d / "out" / f"x.{p}" for p in (*l4run.PARTS, "key")}
         saved = l4run.STORE
         l4run.STORE = d / "store"

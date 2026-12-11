@@ -57,15 +57,35 @@ jobs:
       # every file took 13 of a deploy's 19 minutes (2026-10-21). The edge
       # cases' traces are kept here too (build/l4/traces, tools/edge_traces.py):
       # run afresh, the site and the tests took 25 of 28 minutes (2026-10-22).
+      #
+      # Saved by this run under a key of its own, after the check and again
+      # at the end, whether or not a step failed or the run was cancelled
+      # (MMS-812): every result is keyed by what decides it, so a partial
+      # set is safe to keep, and a cancelled cold run used to throw away
+      # hours of checks. One key per run, because hunt.yml saves the same
+      # results and a key can be saved once (a deploy on 10.12.2026 lost its
+      # save to the hunt that way). A restore takes the newest set for this
+      # commit, else the newest for this pin.
       - name: Restore the previous run's L4 results
-        uses: actions/cache@v4
+        id: restore-l4
+        uses: actions/cache/restore@v4
         with:
           path: build/l4
-          key: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}
-          restore-keys: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-
+          key: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-
+            l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-
 
       - name: Check every encoding (l4 run + l4 render)
         run: L4=~/.local/bin/l4 make l4
+
+      - name: Keep the L4 results
+        if: always() && steps.restore-l4.outcome == 'success'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: build/l4
+          key: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-checked
 
       # GraphViz draws `l4 state-graph`'s diagrams of each obligation
       - name: Install GraphViz
@@ -87,6 +107,15 @@ jobs:
 
       - name: Tests
         run: make test
+
+      # the edge cases' traces (build/l4/traces) are made by `make site`
+      - name: Keep the L4 results and the traces
+        if: always() && steps.restore-l4.outcome == 'success'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: build/l4
+          key: l4-run-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-built
 
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
