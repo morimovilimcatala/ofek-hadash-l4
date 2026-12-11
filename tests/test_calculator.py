@@ -293,6 +293,10 @@ UPPER = {"in post-primary education": True, "in the upper division": True,
 OFEK = {"paid by the Ofek Hadash tables": True, "the post in the reform": "a teacher in the tables",
         "the education": "with a second degree", "the seniority the tables count": "10",
         "the grade in the tables": "5"}
+# A new teacher of the reform: a first degree, seniority 1, grade 1, whose
+# class education at 10% is below the agreement of 19.10.2022's ₪1,000.
+OFEK_NEW = {**OFEK, "the education": "with a first degree", "the seniority the tables count": "1",
+            "the grade in the tables": "1"}
 # The same teacher holding three roles (MMS-555): pedagogical coordinator,
 # mentor of one intern and head of the junior division, with no approval
 # for a third role allowance.
@@ -372,7 +376,12 @@ class WorkedExample(unittest.TestCase):
                   "case": {**ex["case"], **OFEK}, "allowances": []},
                  {"fields": {**ex["fields"], "month": "2011-01-01",
                              "in a population whose 5% step was postponed": True},
-                  "case": ex["case"], "allowances": []}]
+                  "case": ex["case"], "allowances": []},
+                 {"fields": {**ex["fields"], "month": "2023-10-01"}, "case": {**ex["case"], **OFEK_NEW},
+                  "allowances": [{"kind": "class education", "percent": "10"}]},
+                 {"fields": ex["fields"], "case": ex["case"],
+                  "allowances": [{"kind": "class education", "percent": "10"},
+                                 {"kind": "subject and qualifications", "percent": "6"}]}]
         with tempfile.TemporaryDirectory() as d:
             s = calculator.ship(s, Path(d))
             (Path(d) / "spec.json").write_text(json.dumps(s), encoding="utf-8")
@@ -384,7 +393,7 @@ class WorkedExample(unittest.TestCase):
         # root imports its whole collection (MMS-538), the calculator ships
         # salary-root's closure of 716 modules (14.8 MB): on an idle
         # four-core container Node 22 loads the law and answers the first
-        # case in ~810 s and all nine in ~1230 s, at a peak of ~3.9 GiB.
+        # case in ~810 s and all nine in ~1230 s (eleven since MMS-777/779), at a peak of ~3.9 GiB.
         # The limit was 900 s for the 172-module closure before it (~455 s);
         # the client raised it to 1800 s on 2026-11-16 to keep that headroom.
         if p.returncode:
@@ -414,6 +423,27 @@ class WorkedExample(unittest.TestCase):
         r = self.runs[2]
         self.assertEqual([a["value"] for a in r["allowances"]], ["1142.6176", "714.136"])
         self.assertEqual(r["total"]["value"], "7569.8416")
+
+    def test_class_education_is_never_below_the_shekel_minimum(self):
+        """MMS-779: in October 2023 a new teacher of the reform's base is
+        7,885.54, so class education at 10% is 788.554 by its rate; the
+        agreement of 19.10.2022 (§10.1) pays ₪1,000, and the row says so."""
+        r = self.runs[9]
+        self.assertTrue(r["ok"] and not r["failed"], r)
+        self.assertEqual([(a["value"], a["minimum"]) for a in r["allowances"]], [("1000", True)])
+        self.assertEqual(r["total"]["value"], "8885.54")
+        self.assertFalse(self.runs[4]["allowances"][0]["minimum"])
+
+    def test_class_education_and_subject_and_qualifications_are_not_paid_together(self):
+        """MMS-777: takanon §1.12 pays one of the two, and ¶39 says
+        subject and qualifications is not paid beside class education: the
+        month is class education's alone, and its row says the other is not
+        paid."""
+        r = self.runs[10]
+        self.assertTrue(r["ok"] and not r["failed"], r)
+        self.assertEqual([(a["value"], a["paid"]) for a in r["allowances"]],
+                         [("1142.6176", True), ("0", False)])
+        self.assertEqual(r["total"]["value"], "12568.7936")
 
     def test_the_trace_is_l4s(self):
         t = self.runs[1]["total"]

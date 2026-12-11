@@ -102,7 +102,12 @@ MONTH_RULES = {
 }
 # the month §1.1 computes on, with the law's amounts for a full position
 MONTH_BY_LAW = "the month by the law"
-ALLOWANCE_BY_LAW = "the percentage allowance by the law"
+ALLOWANCE_BY_LAW = "the percentage allowance paid by the law"
+# whether an allowance held is paid beside the others (takanon §1.12,
+# MMS-777), and whether the agreement of 19.10.2022's shekel minimum sets it
+# (§10, MMS-779: the page marks the row when the allowance is that minimum)
+ALLOWANCE_BESIDE = "paid beside the allowances held"
+ALLOWANCE_MINIMUM = "the shekel minimum of the allowance"
 ALLOWANCES_BY_LAW = "the percentage allowances by the law"
 ALLOWANCE_RULE = "percentage allowance amount"
 MONTH_RECORD = "salary month"
@@ -418,6 +423,7 @@ def law(components: list[dict]) -> dict:
         "roleItems": roles, "roleRules": ROLE_RULES,
         "monthItems": month_items, "monthRules": MONTH_RULES,
         "monthByLaw": MONTH_BY_LAW, "allowanceRule": ALLOWANCE_BY_LAW, "allowancesRule": ALLOWANCES_BY_LAW,
+        "allowanceBeside": ALLOWANCE_BESIDE, "allowanceMinimum": ALLOWANCE_MINIMUM,
         "example": {k: v for k, v in ex.items() if k not in from_month},
     }
 
@@ -713,6 +719,9 @@ def body(s: dict, section_link: str, findings: list[dict], findings_href: str,
         'מתחתיו, בלחיצה, המסמך שגובר ולפי איזה כלל, ומה אומר כל מסמך אחר שמדבר על הרכיב.</li>'
         '<li><strong>רכיב ששורש הדין עוד אינו עונה עליו מסומן.</strong> הסכום שלו הוא של סעיף 1.1 בלבד, '
         'בלי מה שמסמכים מאוחרים אומרים עליו.</li>'
+        '<li><strong>התוספות האחוזיות לפי הדין.</strong> גמול חינוך כיתה וגמול מקצוע והכשרות אינם משולמים יחד, '
+        'ולמי שמחזיק בשניהם משולם גמול חינוך כיתה (סעיף 1.12). למורה באופק חדש, מיום 1.9.2023, '
+        'גמול חינוך כיתה אינו פוחת מ־1,000 ₪ (הסכם השכר מיום 19.10.2022, סעיף 10).</li>'
         '<li><strong>השכר המשולב של מורה באופק חדש נלקח מטבלאות השכר של הרפורמה</strong>, לפי התפקיד, ההשכלה, הוותק והדרגה. '
         'היכן שהקורפוס אינו מחזיק את הטבלה, ולכל מורה אחר, הוא מוזן ביד, והעמוד אומר למה. '
         'כך גם תוספת "הסכם הוראה 94" ושיעור כל תוספת אחוזית: הטקסט קובע אותם במקום אחר, והמחשבון אינו ממציא אותם.</li>'

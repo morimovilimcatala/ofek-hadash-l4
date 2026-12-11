@@ -37,6 +37,7 @@
 IMPORT prelude
 IMPORT `root`
 IMPORT `takanon-1-1`
+IMPORT `takanon-1-12`
 IMPORT `tables-in-force-common`
 IMPORT `2022-10-19_ofek-hadash_wage-agreement`
 
@@ -244,17 +245,76 @@ DECIDE `the base of the percentage allowances by the law` c m IS
         PLUS sum (map (GIVEN i YIELD `the item in the month` i c (`the same month at position` m 1)) `the items the month adds to §1.1ו's base`)
 
 -- One percentage allowance on that base, scaled to the position as §1.1ו
--- scales it (`percentage allowance amount`'s arithmetic on the law's base).
+-- scales it (`percentage allowance amount`'s arithmetic on the law's base),
+-- and never below the shekel minimum the law sets for it (MMS-779).
 GIVEN a IS A `percentage allowance`, rate IS A NUMBER, c IS A `teaching case`, m IS A `salary month`
 GIVETH A NUMBER
 DECIDE `the percentage allowance by the law` a rate c m IS
-    rate TIMES `the base of the percentage allowances by the law` c m
-         TIMES (`position factor of` a `at` (m's `position fraction of the month`))
+    max (rate TIMES `the base of the percentage allowances by the law` c m
+              TIMES (`position factor of` a `at` (m's `position fraction of the month`)))
+        (`the shekel minimum of the allowance` a c m)
+
+-- The shekel minimum (MMS-779): from 1.9.2023 the agreement of 19.10.2022
+-- (§10.1) makes class education the higher of its rate and ₪1,000, for a
+-- teacher of the reform only (§10.6: not one employed off Ofek Hadash
+-- terms). It is the agreement's own rule, `the role allowance under §10`,
+-- asked on a combined salary of 0, so that it gives the minimum alone: 0
+-- before 1.9.2023, and scaled to the position as the agreement's reading
+-- scales it (finding F-ofek-hadash-wage-2022-c, convention
+-- position.fixed-sum). §10.1 sets one minimum, for the first grade's class
+-- (11.5%) and any other alike. It is a floor under the allowance §1.1ו
+-- pays, so where §1.1ו pays none (below a third of a position) it adds
+-- none. §10's other roles are §1.1ו allowances the form cannot tell apart
+-- (grade coordination among the coordinations, a deputy or a kindergarten
+-- head among the managements); the junior-division head's is the root's
+-- role item, whose claim applies §10 itself.
+GIVEN a IS A `percentage allowance`, c IS A `teaching case`, m IS A `salary month`
+GIVETH A NUMBER
+DECIDE `the shekel minimum of the allowance` a c m IS
+    IF     a EQUALS `class education`
+       AND c's `paid by the Ofek Hadash tables`
+       AND `position factor of` a `at` (m's `position fraction of the month`) GREATER THAN 0
+    THEN `the role allowance under §10` `class education in the agreement of 19.10.2022` 0
+             (m's `position fraction of the month`) (m's `month`)
+    ELSE 0
+
+-- Takanon §1.12 (MMS-777): class education and subject and qualifications
+-- are not paid together (¶37, and ¶43 in the same words), and ¶39 says which
+-- goes: subject and qualifications is every teaching employee's but those
+-- entitled to class education (`entitled to subject and qualifications`).
+-- So beside class education it is not paid. §1.1ו's allowances are not
+-- §1.12's type; these two are the same allowances by name.
+GIVEN a IS A `percentage allowance`
+GIVETH A MAYBE `role allowance`
+DECIDE `the role allowance of takanon §1.12 that is` a IS
+    CONSIDER a
+    WHEN `class education`             THEN JUST `class education in takanon §1.12`
+    WHEN `subject and qualifications`  THEN JUST `subject and qualifications in takanon §1.12`
+    OTHERWISE NOTHING
+
+GIVEN `the allowances held` IS A LIST OF `allowance held`
+GIVETH A LIST OF `role allowance`
+DECIDE `the role allowances of takanon §1.12 held` `the allowances held` IS
+    catMaybes (map (GIVEN h YIELD `the role allowance of takanon §1.12 that is` (h's `allowance held is`)) `the allowances held`)
+
+GIVEN a IS A `percentage allowance`, `the allowances held` IS A LIST OF `allowance held`
+GIVETH A BOOLEAN
+DECIDE `paid beside the allowances held` a `the allowances held` IF
+       NOT (a EQUALS `subject and qualifications`)
+    OR `class education and subject and qualifications are not held together` (`the role allowances of takanon §1.12 held` `the allowances held`)
+
+-- One allowance held, as the month pays it beside the others held.
+GIVEN a IS A `percentage allowance`, rate IS A NUMBER, c IS A `teaching case`, m IS A `salary month`, `the allowances held` IS A LIST OF `allowance held`
+GIVETH A NUMBER
+DECIDE `the percentage allowance paid by the law` a rate c m `the allowances held` IS
+    IF `paid beside the allowances held` a `the allowances held`
+    THEN `the percentage allowance by the law` a rate c m
+    ELSE 0
 
 GIVEN c IS A `teaching case`, m IS A `salary month`, `the allowances held` IS A LIST OF `allowance held`
 GIVETH A NUMBER
 DECIDE `the percentage allowances by the law` c m `the allowances held` IS
-    sum (map (GIVEN h YIELD `the percentage allowance by the law` (h's `allowance held is`) (h's `allowance held rate`) c m) `the allowances held`)
+    sum (map (GIVEN h YIELD `the percentage allowance paid by the law` (h's `allowance held is`) (h's `allowance held rate`) c m `the allowances held`) `the allowances held`)
 
 §§ `מה שהחודש מוסיף על רכיבי סעיף 1.1`
 

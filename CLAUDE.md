@@ -281,6 +281,10 @@ all the files to give one answer", and disagreements raised as errors.
   the root's answer where a pay item stands for the component (`the pay
   item of`), §1.1's own figure, marked as such on the page, where none does
   yet — and why: the instrument that governs, the rule, what each one says.
+  §1.1ו's percentage allowances are paid as the law pays them beside each
+  other: subject and qualifications not beside class education (takanon
+  §1.12, MMS-777), and class education never below the agreement of
+  19.10.2022's ₪1,000 (§10, MMS-779).
   A new pay item for a §1.1 component is one line in `the pay item of`. Its
   tests, `l4/tests/salary-root-tests.l4`, hold §1.1's worked example and a
   case the agreement of 24.1.2008 governs. The page ships it and every

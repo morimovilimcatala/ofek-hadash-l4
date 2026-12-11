@@ -187,9 +187,17 @@ export function program(spec, input) {
     else directive("component", `#EVAL ${tick(c.name)} ${args(c.params, values)}`, { name: c.name });
     if (c.item) directive("figure", `#EVAL ${tick(law.figure)} ${tick(c.ctor)} ${tick(CALC_MONTH)}`, { name: c.name });
   }
+  // each allowance as the month pays it beside the others held (takanon
+  // §1.12: not class education and subject and qualifications together),
+  // whether it is paid at all, and whether a shekel minimum sets it (the
+  // agreement of 19.10.2022, §10; MMS-777, MMS-779)
   held.forEach((h, i) => {
-    directive("allowance", `#EVAL ${tick(law.allowanceRule)} ${tick(h.kind)} (${h.rate}) ${cm}`,
+    directive("allowance", `#EVAL ${tick(law.allowanceRule)} ${tick(h.kind)} (${h.rate}) ${cm} ${tick(CALC_ALLOWANCES)}`,
       { index: i, allowance: h.kind, rate: h.rate });
+    directive("allowanceWhy", `#EVAL ${tick(law.allowanceBeside)} ${tick(h.kind)} ${tick(CALC_ALLOWANCES)}`,
+      { index: i, key: "paid" });
+    directive("allowanceWhy", `#EVAL ${tick(law.allowanceMinimum)} ${tick(h.kind)} ${cm}`,
+      { index: i, key: "minimum" });
   });
   for (const it of law.items) {
     // a role's allowance is also asked whether the case holds the role and
@@ -261,6 +269,14 @@ export function results(spec, prog, answer) {
     } else if (d.kind === "allowance") {
       const k = spec.allowance.kinds.find((k) => k.name === d.allowance);
       out.allowances.push({ ...k, rate: d.rate, ...r });
+    } else if (d.kind === "allowanceWhy") {
+      const a = out.allowances[d.index];
+      const v = r.failed ? null : value(r.value);
+      // the minimum is a row's mark only where it is what the row pays
+      a[d.key] = d.key === "minimum"
+        ? v !== null && Number(v) > 0 && Math.abs(Number(v) - Number(a.value)) < 1e-6
+        : v;
+      if (r.failed) Object.assign(a, { failed: true, message: r.message });
     } else if (d.kind === "item") {
       const it = (out.items[d.item] ||= { failed: false, message: "" });
       it[d.key] = r.failed ? null : value(r.value);
