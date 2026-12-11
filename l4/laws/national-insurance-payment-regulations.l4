@@ -1,0 +1,90 @@
+-- תקנות הביטוח הלאומי (תשלום ופטור מתשלום דמי ביטוח), התשנ"ה-1995 —
+-- regulation 1: the regular monthly wage and an additional payment; and
+-- regulation 5: to which months an additional payment is attributed. The
+-- text is laws/national-insurance-payment-regulations.toml, pinned from the
+-- live page of ספר החוקים הפתוח; the corpus holds no copy (MMS-781).
+--
+-- Why it is here: maternity pay is the regular wage of National Insurance
+-- Law §54, the income "from which insurance contributions are due" in the
+-- quarter or the six months before the determining day, and reg. 5 says in
+-- which months a payment beyond the monthly wage is such income. A teacher's
+-- clothing allowance, paid once with July's salary, is one.
+--
+-- The monthly minimum wage the threshold is a share of is an input, as in
+-- minimum-wage-law. Of reg. 5(1), only its first clause is encoded: a
+-- payment to an employee who worked for the employer in each of the eleven
+-- months before the month it was paid. Its second clause, for one who
+-- worked fewer, is pinned and not encoded.
+
+IMPORT prelude
+
+§ `תקנות הביטוח הלאומי — תשלום נוסף`
+
+§§ `1`
+
+-- "שכר חודשי רגיל": pay usually paid to the employee every month;
+-- "תשלום נוסף": pay given in addition to it, including a bonus or a share in
+-- the employer's profits, and not including arrears (reg. 4 counts arrears
+-- for the months they were paid for). ”הפקודה“ and ”שכר“ name the Income
+-- Tax Ordinance and the income of its §2(2), and need no rule here.
+@ref law:1
+DECLARE `pay under regulation 1` IS ONE OF
+    `the regular monthly wage, under regulation 1`
+    `an additional payment, under regulation 1`
+    `arrears, under regulation 1`
+
+§§ `5`
+
+-- (1): an additional payment of 25% of the minimum wage or more is divided
+-- by twelve, and a twelfth is added to the wage of the month it was paid and
+-- of each of the eleven months before it. (2): one below 25% of the minimum
+-- wage is added to the regular monthly wage of the month it was paid. A
+-- month is named by how many months before the month of payment it is (0 is
+-- that month); a month after it gets nothing.
+@ref law:5
+`the share of the minimum wage from which an additional payment is spread under regulation 5` MEANS 25%
+
+@ref law:5
+GIVEN `the additional payment` IS A NUMBER
+      `the monthly minimum wage` IS A NUMBER @desc as the Minister publishes it under section 6 of the Minimum Wage Law; an input
+GIVETH A BOOLEAN
+DECIDE `the additional payment is spread over twelve months under regulation 5(1)` `the additional payment` `the monthly minimum wage` IF
+    `the additional payment` AT LEAST
+        `the monthly minimum wage` TIMES `the share of the minimum wage from which an additional payment is spread under regulation 5`
+
+@ref law:5
+GIVEN `the additional payment` IS A NUMBER
+      `the monthly minimum wage` IS A NUMBER
+      `months before the month it was paid` IS A NUMBER @desc 0 for the month it was paid, 1 for the month before; negative for a later month
+GIVETH A NUMBER
+DECIDE `the part of an additional payment counted in a month under regulation 5` `the additional payment` `the monthly minimum wage` `months before the month it was paid` IS
+    IF `the additional payment is spread over twelve months under regulation 5(1)` `the additional payment` `the monthly minimum wage`
+    THEN IF `months before the month it was paid` AT LEAST 0 AND `months before the month it was paid` AT MOST 11
+         THEN `the additional payment` DIVIDED BY 12
+         ELSE 0
+    ELSE IF `months before the month it was paid` EQUALS 0
+         THEN `the additional payment`
+         ELSE 0
+
+-- What of a payment counts in a run of months: the months from `nearest`
+-- to `farthest` before the month it was paid.
+GIVEN `the additional payment` IS A NUMBER
+      `the monthly minimum wage` IS A NUMBER
+      nearest IS A NUMBER
+      farthest IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the part of an additional payment counted in months under regulation 5` `the additional payment` `the monthly minimum wage` nearest farthest IS
+    sum (map (GIVEN k YIELD `the part of an additional payment counted in a month under regulation 5` `the additional payment` `the monthly minimum wage` k)
+             (range nearest farthest))
+
+-- At a minimum wage of 6,000 the line is 1,500: 1,500 is spread, a twelfth
+-- a month for twelve months; 1,499 stays whole in its month.
+#ASSERT `the additional payment is spread over twelve months under regulation 5(1)` 1500 6000
+#ASSERT NOT `the additional payment is spread over twelve months under regulation 5(1)` 1499 6000
+#ASSERT `the part of an additional payment counted in a month under regulation 5` 1500 6000 11 EQUALS 125
+#ASSERT `the part of an additional payment counted in a month under regulation 5` 1500 6000 12 EQUALS 0
+#ASSERT `the part of an additional payment counted in a month under regulation 5` 1500 6000 (0 MINUS 1) EQUALS 0
+#ASSERT `the part of an additional payment counted in a month under regulation 5` 1499 6000 0 EQUALS 1499
+#ASSERT `the part of an additional payment counted in a month under regulation 5` 1499 6000 1 EQUALS 0
+#ASSERT `the part of an additional payment counted in months under regulation 5` 1500 6000 0 11 EQUALS 1500
+#ASSERT `the part of an additional payment counted in months under regulation 5` 1499 6000 0 11 EQUALS 1499

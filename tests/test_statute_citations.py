@@ -32,9 +32,12 @@ CITED_NOT_PINNED: set[str] = set()
 # the Advance Notice Law. The Contracts Law is not a floor: it is the law of
 # reading every agreement, and §61(ב) brings a circular under it (MMS-529);
 # its §25(ד) brings seven sections of the Interpretation Law (MMS-689).
+# The National Insurance regulations on additional payments are pinned for
+# how circular תשפ"ו/8's clothing allowance, paid in July, reaches maternity
+# pay (MMS-781); the corpus does not cite them.
 # A link the corpus adds moves a law out of this set.
 PINNED_NOT_LINKED = {"sick-pay-law", "equal-pay-law", "advance-notice-law", "contracts-law",
-                     "interpretation-law"}
+                     "interpretation-law", "national-insurance-payment-regulations"}
 
 
 class TheInventoryIsTheCorpus(unittest.TestCase):
