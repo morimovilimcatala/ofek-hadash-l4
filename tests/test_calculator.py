@@ -388,7 +388,7 @@ class WorkedExample(unittest.TestCase):
             (Path(d) / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
             p = subprocess.run(["node", str(ROOT / "tests/calc_node.mjs"), f"{d}/spec.json",
                                 f"{d}/{s['modules']}", f"{d}/cases.json"],
-                               capture_output=True, text=True, timeout=1800)
+                               capture_output=True, text=True, timeout=3600)
         # A process limit, not a measure of the page. Since every collection
         # root imports its whole collection (MMS-538), the calculator ships
         # salary-root's closure of 716 modules (14.8 MB): on an idle
@@ -396,6 +396,9 @@ class WorkedExample(unittest.TestCase):
         # case in ~810 s and all nine in ~1230 s (eleven since MMS-777/779), at a peak of ~3.9 GiB.
         # The limit was 900 s for the 172-module closure before it (~455 s);
         # the client raised it to 1800 s on 2026-11-16 to keep that headroom.
+        # On GitHub's runners the nine cases took 1266 s (run of 66b866e) and
+        # the eleven ran past 1800 s (run of 5701038), so the limit is 3600 s
+        # to keep the same headroom (MMS-812).
         if p.returncode:
             raise AssertionError(p.stderr)
         cls.runs = [json.loads(l) for l in p.stdout.splitlines()]
