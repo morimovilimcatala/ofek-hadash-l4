@@ -206,5 +206,24 @@ class SharedStore(unittest.TestCase):
                 self.assertNotEqual(l4run.key(src, "cid"), before)
 
 
+class Workflows(unittest.TestCase):
+    def test_no_input_is_spliced_into_a_script(self):
+        """An expression in a step's `run:` is pasted into the script before
+        the shell reads it, so a dispatch input or event text there is code.
+        Such values reach a script through `env:` (MMS-795)."""
+        risky = re.compile(r"\$\{\{[^}]*\b(inputs\.|github\.event\.|github\.head_ref)")
+        for wf in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            run_indent = None
+            for n, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), 1):
+                indent = len(line) - len(line.lstrip())
+                if run_indent is not None and line.strip() and indent <= run_indent:
+                    run_indent = None
+                m = re.match(r"^(\s*)(?:-\s+)?run:", line)
+                if m:
+                    run_indent = len(m.group(1))
+                if run_indent is not None:
+                    with self.subTest(workflow=wf.name, line=n):
+                        self.assertIsNone(risky.search(line), line.strip())
+
 if __name__ == "__main__":
     unittest.main()

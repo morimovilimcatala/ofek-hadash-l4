@@ -287,14 +287,16 @@ def record_fields(lines: list[str], name: str) -> list[dict]:
 
 
 def enum_ctors(lines: list[str], name: str) -> tuple[list[str], list[str]]:
-    """`DECLARE <name> IS ONE OF` → (constructors, the akn keys of its @ref)."""
+    """`DECLARE <name> IS ONE OF` → (constructors, the akn keys of its @ref
+    lines, all of them in their order: a declaration may carry several)."""
     i, body = _block(lines, re.compile(rf"^DECLARE\s+`{re.escape(name)}`\s+IS\s+ONE\s+OF\b"))
-    refs = []
+    ref_lines: list[str] = []
     for l in reversed(lines[:i]):
         if not l.startswith("@"):
             break
         if l.startswith("@ref"):
-            refs = rule_graph.REF.findall(l)
+            ref_lines.insert(0, l)
+    refs = list(dict.fromkeys(r for l in ref_lines for r in rule_graph.REF.findall(l)))
     out = []
     for l in body:
         m = CTOR_LINE.match(l)
@@ -571,7 +573,11 @@ def without_tests(text: str) -> str:
         if DIRECTIVE.match(line):
             inside = True
             out.append("")
-        elif inside and line[:1].isspace() and line.strip() and not DECL_START.match(line):
+        elif inside and not line.strip():
+            # a blank line inside a test does not end it: an indented line
+            # after it still continues the test (MMS-795)
+            out.append("")
+        elif inside and line[:1].isspace() and not DECL_START.match(line):
             out.append("")
         else:
             inside = False

@@ -24,6 +24,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # the commit reaches the scripts below by env:, never spliced into
+      # one, and only as a full commit id (MMS-795)
+      - name: Check the commit to compare
+        env:
+          CANDIDATE: ${{ inputs.l4_commit }}
+        run: |
+          [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ ]] || { echo "l4_commit must be a full 40-character commit id"; exit 1; }
+
       - name: Read the toolchain pins
         id: pin
         run: |
@@ -49,10 +57,12 @@ jobs:
           restore-keys: cabal-${{ runner.os }}-ghc${{ steps.pin.outputs.ghc }}-
 
       - name: Build l4 at the commit to compare
+        env:
+          CANDIDATE: ${{ inputs.l4_commit }}
         run: |
           sudo apt-get update && sudo apt-get install -y pkg-config liblzma-dev libgmp-dev
           mkdir -p ~/candidate/data
-          XDG_DATA_HOME=~/candidate/data L4_COMMIT=${{ inputs.l4_commit }} toolchain/build-l4.sh ~/candidate/l4
+          XDG_DATA_HOME=~/candidate/data L4_COMMIT="$CANDIDATE" toolchain/build-l4.sh ~/candidate/l4
 
       # the pinned compiler cannot hold the root in 16 GB; swap lets it
       # finish, and the sampler below says how much of it was used
@@ -65,6 +75,8 @@ jobs:
           sudo swapon /mnt/l4.swap
 
       - name: Measure
+        env:
+          CANDIDATE: ${{ inputs.l4_commit }}
         run: |
           set -u
           python3 tools/modules.py --write > /dev/null
@@ -74,7 +86,7 @@ jobs:
           l4/roots/ofek-hadash-root.l4
           l4/roots/root.l4"
           out="$GITHUB_STEP_SUMMARY"
-          echo "Pin \`${{ steps.pin.outputs.l4 }}\` against \`${{ inputs.l4_commit }}\`" >> "$out"
+          echo "Pin \`${{ steps.pin.outputs.l4 }}\` against \`$CANDIDATE\`" >> "$out"
           echo "" >> "$out"
           echo "| compiler | file | seconds | peak RSS GB | peak swap GB | l4 ok | asserts false | errors |" >> "$out"
           echo "|---|---|---|---|---|---|---|---|" >> "$out"

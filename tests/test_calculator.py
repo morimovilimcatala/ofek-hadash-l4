@@ -301,6 +301,42 @@ ROLES = {"holds the pedagogical coordinator's role": True, "the interns the teac
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node")
+class Shipped(unittest.TestCase):
+    """What the page ships, read off a module's text (MMS-795)."""
+
+    def test_a_test_is_left_out_across_a_blank_line(self):
+        src = "\n".join([
+            "DECIDE `x` IS 1",
+            "#ASSERT `x`",
+            "    EQUALS",
+            "",
+            "    1",
+            "",
+            "DECIDE `y` IS 2",
+            "#EVAL `y`",
+            "",
+            "-- a comment",
+        ])
+        out = calculator.without_tests(src).split("\n")
+        self.assertEqual(len(out), len(src.split("\n")), "every line keeps its number")
+        self.assertEqual(out, ["DECIDE `x` IS 1", "", "", "", "", "", "DECIDE `y` IS 2", "", "",
+                               "-- a comment"])
+
+    def test_every_ref_of_an_enum_is_kept(self):
+        lines = [
+            "@ref akn:art_1/p1",
+            "@desc the kinds",
+            "@ref akn:art_2/p3 akn:art_1/p1",
+            "DECLARE `kind` IS ONE OF",
+            "    `a`",
+            "    `b`",
+        ]
+        ctors, refs = calculator.enum_ctors(lines, "kind")
+        self.assertEqual(ctors, ["a", "b"])
+        self.assertEqual(refs, [r for l in ("@ref akn:art_1/p1", "@ref akn:art_2/p3")
+                                for r in calculator.rule_graph.REF.findall(l)])
+
+
 class WorkedExample(unittest.TestCase):
     """1.1.l4's own example: a full-time teacher in March 2012, combined
     salary 10,000 and a 1994 supplement of 200, is paid 11,432 by §1.1, and
