@@ -135,6 +135,76 @@ class SharedStore(unittest.TestCase):
             self.assertFalse((d / "store").exists(), "a killed run is not published")
             self.assertFalse(json.loads(outs["run"].read_text(encoding="utf-8"))["ok"])
 
+    def run_with(self, answers: dict[str, subprocess.CompletedProcess]):
+        """run_one on a scratch file, each `l4` step answering as `answers`
+        says (by its first argument: run, render, state-graph)."""
+        import l4run
+        from unittest import mock
+        d = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        src = d / "x.l4"
+        src.write_text("IMPORT prelude\n", encoding="utf-8")
+        outs = {p: d / "out" / f"x.{p}" for p in (*l4run.PARTS, "key")}
+        saved = l4run.STORE
+        l4run.STORE = d / "store"
+        try:
+            with mock.patch.object(l4run, "outputs", return_value=outs), \
+                 mock.patch.object(l4run, "key", return_value="ef" + "0" * 62), \
+                 mock.patch.object(l4run, "rendered", return_value=True), \
+                 mock.patch.object(l4run.subprocess, "run",
+                                   side_effect=lambda cmd, **_: answers[cmd[1]]):
+                _, ok, ran = l4run.run_one(src, "l4", "cid")
+        finally:
+            l4run.STORE = saved
+        return ok, ran, outs, d / "store"
+
+    CHECKED = subprocess.CompletedProcess([], 0, json.dumps({"ok": True, "results": [],
+                                                             "diagnostics": []}), "")
+    RENDERED = subprocess.CompletedProcess([], 0, "<html>the rules</html>", "")
+    GRAPHED = subprocess.CompletedProcess([], 0, "digraph {}", "")
+
+    def test_a_failed_render_is_neither_kept_nor_published(self):
+        """A render that failed or was killed wrote an empty page, and that
+        page was stored and published like a good one, so the site showed
+        no rendering until the store was cleared (MMS-795). The file's
+        verdict stands; its outputs are made again on the next run."""
+        for step, failed in (("render", subprocess.CompletedProcess([], -9, "", "")),
+                             ("state-graph", subprocess.CompletedProcess([], 1, "", "out of memory"))):
+            with self.subTest(step=step):
+                answers = {"run": self.CHECKED, "render": self.RENDERED,
+                           "state-graph": self.GRAPHED, step: failed}
+                ok, ran, outs, store = self.run_with(answers)
+                self.assertTrue(ok, "the run's verdict is not the render's")
+                self.assertTrue(ran)
+                self.assertFalse(outs["key"].exists(), "a failed render is not kept")
+                self.assertFalse(store.exists(), "a failed render is not published")
+
+    def test_a_file_with_no_obligations_is_kept_with_an_empty_graph(self):
+        """`l4 state-graph` exits 1 with "No regulative rules found in
+        module" for a file that declares no MUST, MAY or SHANT: that is an
+        empty graph, not a failure."""
+        none = subprocess.CompletedProcess([], 1, "", "No regulative rules found in module")
+        ok, ran, outs, store = self.run_with({"run": self.CHECKED, "render": self.RENDERED,
+                                              "state-graph": none})
+        self.assertTrue(ok)
+        self.assertTrue(outs["key"].exists())
+        self.assertEqual(outs["graph"].read_text(encoding="utf-8"), "")
+        self.assertEqual(outs["render"].read_text(encoding="utf-8"), "<html>the rules</html>")
+        self.assertTrue((store / "ef" / ("ef" + "0" * 62)).is_dir())
+
+    def test_the_reference_date_is_in_the_key(self):
+        """Every run is made at FIXED_NOW, so a run made at another date is
+        another run: left out of the key, a change of date replayed the
+        old date's results (MMS-795)."""
+        import l4run
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "x.l4"
+            src.write_text("IMPORT prelude\n", encoding="utf-8")
+            before = l4run.key(src, "cid")
+            self.assertEqual(l4run.key(src, "cid"), before)
+            with mock.patch.object(l4run, "FIXED_NOW", "2027-06-01T00:00:00Z"):
+                self.assertNotEqual(l4run.key(src, "cid"), before)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -102,7 +102,12 @@ def imported(path: Path) -> set[Path]:
 
 
 def key(path: Path, cid: str) -> str:
+    """The compiler, the reference date every run is made at, and the bytes
+    of the file and all it imports: a change to any one is a new key, so a
+    stored result is never replayed for a run it was not made by (MMS-795:
+    the reference date was once left out)."""
     h = hashlib.sha256(cid.encode())
+    h.update(b"fixed-now\0" + FIXED_NOW.encode() + b"\0")
     for f in sorted({path.resolve()} | imported(path)):
         h.update(f.name.encode() + b"\0" + f.read_bytes() + b"\0")
     h.update(path.name.encode())
@@ -274,12 +279,14 @@ def run_one(path: Path, exe: str, cid: str) -> tuple[Path, bool, bool]:
     k = key(path, cid)
     if out["key"].exists() and out["key"].read_text() == k:
         ok = verdict(json.loads(out["run"].read_text()), path.name)
+        clean = True
         if not out["graph"].exists():
             if not rendered(path):
                 out["graph"].write_text("", encoding="utf-8")
             else:
-                write_graph(path, exe, out["graph"])
-        publish(out, k)
+                clean = write_graph(path, exe, out["graph"])
+        if clean:
+            publish(out, k)
         return path, ok, False
     if fetch(out, k):
         return path, verdict(json.loads(out["run"].read_text()), path.name), False
@@ -323,7 +330,17 @@ def run_one(path: Path, exe: str, cid: str) -> tuple[Path, bool, bool]:
                             cwd=cwd, capture_output=True, text=True, env=modules.env())
         out["render"].write_text(rr.stdout if rr.returncode == 0 else "",
                                  encoding="utf-8")
-        write_graph(path, exe, out["graph"])
+        graphed = write_graph(path, exe, out["graph"])
+        if rr.returncode != 0 or not graphed:
+            # a render or a state graph that failed or was killed is no
+            # output of the file: its verdict stands, but the empty page is
+            # neither kept nor published, so the next run makes it again
+            # rather than replaying it (MMS-795)
+            failed = "render" if rr.returncode != 0 else "state-graph"
+            print(f"{path}: l4 {failed} failed; not kept",
+                  file=sys.stderr)
+            out["key"].unlink(missing_ok=True)
+            return path, bool(data.get("ok")), True
     if killed_by:
         # killed by a signal (the out-of-memory killer, 2026-11-12): not a
         # verdict on the file, so it is neither kept nor published, and the
@@ -335,11 +352,18 @@ def run_one(path: Path, exe: str, cid: str) -> tuple[Path, bool, bool]:
     return path, bool(data.get("ok")), True
 
 
-def write_graph(path: Path, exe: str, dest: Path) -> None:
-    """Every MUST/MAY/SHANT the file declares, as L4's own state diagram."""
+NO_RULES = "No regulative rules found"
+
+
+def write_graph(path: Path, exe: str, dest: Path) -> bool:
+    """Every MUST/MAY/SHANT the file declares, as L4's own state diagram.
+    True when `l4 state-graph` answered: with a graph, or with its exit 1
+    and "No regulative rules found in module", which is an empty graph and
+    no failure; False when it failed or was killed."""
     g = subprocess.run([exe, "state-graph", path.name], cwd=path.parent,
                        capture_output=True, text=True, env=modules.env())
     dest.write_text(g.stdout if g.returncode == 0 else "", encoding="utf-8")
+    return g.returncode == 0 or (g.returncode > 0 and NO_RULES in g.stdout + g.stderr)
 
 
 # What a check costs is the source it compiles: the file and everything it
