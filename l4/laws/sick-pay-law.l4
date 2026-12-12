@@ -118,6 +118,35 @@ DECIDE `days of sick pay section 2 gives for an absence of` `days of the absence
 @ref law:4
 `most days of sick pay section 4 lets accrue` MEANS 90
 
+-- "No more than 90 days, less the days already paid" leaves open whether
+-- the ceiling is on the balance at every point or on all the days accrued
+-- since the work began: read literally, an employee who once used 90 days
+-- never accrues again. The reading taken is a running balance (convention
+-- amounts.sick-pay-running-balance, a pick for the lawyer, MMS-801): each
+-- month adds its day and a half, the balance never passes 90, and the days
+-- paid come off it, so it fills again after it is used. §4א's "הצבורה לו"
+-- and the family-absence laws' "על חשבון תקופת המחלה הצבורה" speak of a
+-- balance; §4's own words do not say so.
+@desc A month counted under §4: the share of a full month it counts as (§4(ב)) and the days of sick pay paid in it.
+DECLARE `a month under section 4` HAS
+    `its share of a full month`   IS A NUMBER
+    `days of sick pay paid in it` IS A NUMBER
+
+@ref law:4
+GIVEN `the months worked, in order` IS A LIST OF `a month under section 4`
+GIVETH A NUMBER
+DECIDE `days of sick pay section 4 leaves him, month by month` `the months worked, in order` IS
+    foldl (GIVEN balance, m YIELD `the balance after a month` balance m) 0 `the months worked, in order`
+
+@ref law:4
+GIVEN balance IS A NUMBER, m IS A `a month under section 4`
+GIVETH A NUMBER
+DECIDE `the balance after a month` balance m IS
+    max 0 ((min `most days of sick pay section 4 lets accrue` (balance PLUS (m's `its share of a full month` TIMES `days of sick pay a full month of work accrues under section 4`))) MINUS (m's `days of sick pay paid in it`))
+
+-- The balance from totals: what the running balance leaves where the days
+-- paid were all taken after the months counted (for a balance never yet
+-- used, as §4א asks, the two always agree).
 @ref law:4
 GIVEN `full months worked for the employer` IS A NUMBER
       `days of sick pay already paid under the law` IS A NUMBER
@@ -145,6 +174,28 @@ DECIDE `the share of a full month section 4(ב) counts` `working days he worked 
 #ASSERT `days of sick pay a year of work accrues under section 4` EQUALS 18
 #ASSERT `days of sick pay section 4 leaves him` 100 0 EQUALS 90
 #ASSERT `days of sick pay section 4 leaves him` 10 3 EQUALS 12
+
+`a full month under section 4 with no sick pay` MEANS
+    `a month under section 4` WITH
+        `its share of a full month`   IS 1
+        `days of sick pay paid in it` IS 0
+
+GIVEN days IS A NUMBER
+GIVETH A `a month under section 4`
+DECIDE `a month under section 4 with no work and sick pay of` days IS
+    `a month under section 4` WITH
+        `its share of a full month`   IS 0
+        `days of sick pay paid in it` IS days
+
+-- Days paid after the months counted: the two forms agree.
+#ASSERT `days of sick pay section 4 leaves him, month by month` (concat (LIST (replicate 10 `a full month under section 4 with no sick pay`), (LIST (`a month under section 4 with no work and sick pay of` 3)))) EQUALS `days of sick pay section 4 leaves him` 10 3
+#ASSERT `days of sick pay section 4 leaves him, month by month` (replicate 100 `a full month under section 4 with no sick pay`) EQUALS 90
+-- Five years, 90 days used, then a year's work: the balance fills again to
+-- 18, where the reading from totals leaves nothing.
+`five years, 90 days of sick pay, then a year` MEANS
+    concat (LIST (replicate 60 `a full month under section 4 with no sick pay`), (LIST (`a month under section 4 with no work and sick pay of` 90)), (replicate 12 `a full month under section 4 with no sick pay`))
+#ASSERT `days of sick pay section 4 leaves him, month by month` `five years, 90 days of sick pay, then a year` EQUALS 18
+#ASSERT `days of sick pay section 4 leaves him` 72 90 EQUALS 0
 #ASSERT `the share of a full month section 4(ב) counts` 13 FALSE EQUALS 13 DIVIDED BY 25
 
 §§ `4א`
