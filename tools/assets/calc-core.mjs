@@ -196,7 +196,7 @@ export function program(spec, input) {
       { index: i, allowance: h.kind, rate: h.rate });
     directive("allowanceWhy", `#EVAL ${tick(law.allowanceBeside)} ${tick(h.kind)} ${tick(CALC_ALLOWANCES)}`,
       { index: i, key: "paid" });
-    directive("allowanceWhy", `#EVAL ${tick(law.allowanceMinimum)} ${tick(h.kind)} ${cm}`,
+    directive("allowanceWhy", `#EVAL ${tick(law.allowanceMinimum)} ${tick(h.kind)} (${h.rate}) ${cm}`,
       { index: i, key: "minimum" });
   });
   for (const it of law.items) {

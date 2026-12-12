@@ -381,7 +381,10 @@ class WorkedExample(unittest.TestCase):
                   "allowances": [{"kind": "class education", "percent": "10"}]},
                  {"fields": ex["fields"], "case": ex["case"],
                   "allowances": [{"kind": "class education", "percent": "10"},
-                                 {"kind": "subject and qualifications", "percent": "6"}]}]
+                                 {"kind": "subject and qualifications", "percent": "6"}]},
+                 {"fields": {**ex["fields"], "month": "2023-10-01"},
+                  "case": {**ex["case"], **OFEK_NEW, "coordinates a grade": True, "the classes in each grade": "4"},
+                  "allowances": [{"kind": "subject, laboratory, grade-level and social coordination", "percent": "7"}]}]
         with tempfile.TemporaryDirectory() as d:
             s = calculator.ship(s, Path(d))
             (Path(d) / "spec.json").write_text(json.dumps(s), encoding="utf-8")
@@ -393,7 +396,7 @@ class WorkedExample(unittest.TestCase):
         # root imports its whole collection (MMS-538), the calculator ships
         # salary-root's closure of 716 modules (14.8 MB): on an idle
         # four-core container Node 22 loads the law and answers the first
-        # case in ~810 s and all nine in ~1230 s (eleven since MMS-777/779), at a peak of ~3.9 GiB.
+        # case in ~810 s and all nine in ~1230 s (eleven since MMS-777/779, twelve since §10's other roles), at a peak of ~3.9 GiB.
         # The limit was 900 s for the 172-module closure before it (~455 s);
         # the client raised it to 1800 s on 2026-11-16 to keep that headroom.
         # On GitHub's runners the nine cases took 1266 s (run of 66b866e) and
@@ -436,6 +439,15 @@ class WorkedExample(unittest.TestCase):
         self.assertEqual([(a["value"], a["minimum"]) for a in r["allowances"]], [("1000", True)])
         self.assertEqual(r["total"]["value"], "8885.54")
         self.assertFalse(self.runs[4]["allowances"][0]["minimum"])
+
+    def test_a_grade_coordinators_allowance_is_never_below_its_shekel_minimum(self):
+        """MMS-779, §10's other roles: the same new teacher coordinating a
+        grade of 4 classes; the coordination allowance at 7% is 551.9878 by
+        its rate, and the agreement of 19.10.2022 (§10.2) pays ₪1,100."""
+        r = self.runs[11]
+        self.assertTrue(r["ok"] and not r["failed"], r)
+        self.assertEqual([(a["value"], a["minimum"]) for a in r["allowances"]], [("1100", True)])
+        self.assertEqual(r["total"]["value"], "8985.54")
 
     def test_class_education_and_subject_and_qualifications_are_not_paid_together(self):
         """MMS-777: takanon §1.12 pays one of the two, and ¶39 says
