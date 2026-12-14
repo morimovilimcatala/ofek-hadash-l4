@@ -61,6 +61,14 @@ DECIDE `a name that reads like the rule` … IS/IF …
   named input. A MUST with no deadline and no LEST is counted too, and held
   exactly, so a clause that leaves the first count without gaining a
   deadline is seen in the second (MMS-797).
+- **A rule that limits what a case holds is applied where the case is
+  used** (MMS-777): an `#ASSERT` tests a limit alone and cannot say that
+  the sum taking the same inputs ignores it. `tools/unapplied.py` lists the
+  boolean rules over a list that no rule applies, and
+  `data/unapplied-predicates.toml` says of each whether it is a property of
+  the encoding's own tables, the answer to the text's own question, or a
+  limit still to be applied (with the issue that will); the suite holds the
+  record to the sweep both ways and each kind's count exactly.
 - **A note is for a paragraph with no rule in it**: an אסמכתא list, "סעיף זה
   תוקן ב…", a heading-only row, a pure pointer ("ראה סעיף 3.9.4") to a rule
   encoded in another section. A paragraph that SAYS something — even
