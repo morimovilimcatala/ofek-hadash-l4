@@ -40,9 +40,9 @@ import hunt  # noqa: E402
 # past the bound and their decisions and buckets drop out of the coverage
 # totals; the results of the calls that finish are unchanged.
 HUNT_COUNTS: dict[str, int] = {
-    "coverage: buckets proved impossible": 15570,
-    "coverage: decisions": 4562,
-    "coverage: files with a decision not covered": 391,
+    "coverage: buckets proved impossible": 15818,
+    "coverage: decisions": 4573,
+    "coverage: files with a decision not covered": 392,
     "coverage: timeouts or errors": 13,
     "coverage: undecided": 0,
     "explore: breach unreachable": 243,
@@ -67,8 +67,8 @@ HUNT_COUNTS: dict[str, int] = {
     "tla: models TLC finds an error in": 0,
     "tla: timeouts or errors": 10,
     "verify: dead-branch": 4,
-    "verify: decisions analysed": 6823,
-    "verify: files": 800,
+    "verify: decisions analysed": 6851,
+    "verify: files": 801,
     "verify: timeouts or errors": 1,
     "verify: unreachable-outcome": 40,
     "verify: unsat": 12,
