@@ -188,7 +188,7 @@ export function program(spec, input) {
     if (c.item) directive("figure", `#EVAL ${tick(law.figure)} ${tick(c.ctor)} ${tick(CALC_MONTH)}`, { name: c.name });
   }
   // each allowance as the month pays it beside the others held (takanon
-  // §1.12: not class education and subject and qualifications together),
+  // §1.12: subject and qualifications not beside class education or management),
   // whether it is paid at all, and whether a shekel minimum sets it (the
   // agreement of 19.10.2022, §10; MMS-777, MMS-779)
   held.forEach((h, i) => {

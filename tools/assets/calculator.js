@@ -232,7 +232,7 @@ function show(r, prog) {
           el("td", {}, el("span", { class: "cl", text: a.label }), " ", ltr(a.rate, "rate"), " ", cite(a.cite, a.href)),
           el("td", {},
             a.paid === false
-              ? el("span", { class: "badge law", text: "לא ביחד עם חינוך כיתה (סעיף 1.12)" })
+              ? el("span", { class: "badge law", text: "לא ביחד עם חינוך כיתה או ניהול (סעיף 1.12)" })
               : a.minimum === true
                 ? el("span", { class: "badge law", text: "הסכום המינימלי (הסכם 19.10.2022, סעיף 10)" })
                 : el("span", { class: "badge only", text: "לפי סעיף 1.1 בלבד" })),

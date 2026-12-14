@@ -282,8 +282,8 @@ all the files to give one answer", and disagreements raised as errors.
   item of`), §1.1's own figure, marked as such on the page, where none does
   yet — and why: the instrument that governs, the rule, what each one says.
   §1.1ו's percentage allowances are paid as the law pays them beside each
-  other: subject and qualifications not beside class education (takanon
-  §1.12, MMS-777), and class education, a grade coordinator's, a deputy's
+  other: subject and qualifications not beside class education or
+  management (takanon §1.12, MMS-777), and class education, a grade coordinator's, a deputy's
   and a kindergarten head's allowance never below the shekel minimum of the
   agreement of 19.10.2022 (§10, MMS-779); the case says which roles it
   holds.
