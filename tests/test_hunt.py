@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import hunt  # noqa: E402
 
 # Read off `make hunt` on the GitHub runner (.github/workflows/hunt.yml, two
-# cores) at l4-ide 2dfaca0 (MMS-810), at the default timeout (HUNT_TIMEOUT,
+# cores) at l4-ide 7c8a28c (main 721c6d4), at the default timeout (HUNT_TIMEOUT,
 # 240 s a call; TLC's three times that), with TLC from tlaplus v1.7.4. Each key
 # is a line of `python3 tools/hunt.py`'s output. Two are tool defects rather
 # than findings, filed on MMS-803: the one `explore: deadlocks` is the
@@ -35,36 +35,40 @@ import hunt  # noqa: E402
 # the record is stable until a file or the compiler changes; a change to a
 # file many modules import re-hunts them all, and which of them runs past the
 # bound can differ from the last time (MMS-807).
+# Since l4-ide 2b3f583 (11 December 2026) `l4 coverage` takes about 2.2
+# times as long on the largest files as at 17d951a, so seven more of them run
+# past the bound and their decisions and buckets drop out of the coverage
+# totals; the results of the calls that finish are unchanged.
 HUNT_COUNTS: dict[str, int] = {
-    "coverage: buckets proved impossible": 19781,
-    "coverage: decisions": 4884,
-    "coverage: files with a decision not covered": 397,
-    "coverage: timeouts or errors": 6,
+    "coverage: buckets proved impossible": 15570,
+    "coverage: decisions": 4562,
+    "coverage: files with a decision not covered": 391,
+    "coverage: timeouts or errors": 13,
     "coverage: undecided": 0,
-    "explore: breach unreachable": 234,
-    "explore: contracts": 564,
+    "explore: breach unreachable": 243,
+    "explore: contracts": 573,
     "explore: deadlocks": 1,
     "explore: explored completely": 70,
     "explore: fulfilment unreachable": 53,
     "explore: refused or stopped at a bound": 330,
     "explore: timeouts or errors": 1,
-    "obligations: files": 293,
+    "obligations: files": 296,
     "obligations: lts disagrees with run": 0,
     "obligations: timeouts or errors": 0,
-    "obligations: traces": 717,
+    "obligations: traces": 728,
     "prove: obligations": 0,
     "prove: proved": 0,
     "prove: refuted": 0,
-    "prove: timeouts or errors": 3,
+    "prove: timeouts or errors": 1,
     "prove: unknown": 0,
     "tla: contracts": 692,
-    "tla: models": 643,
+    "tla: models": 634,
     "tla: models TLC did not finish": 0,
     "tla: models TLC finds an error in": 0,
-    "tla: timeouts or errors": 8,
+    "tla: timeouts or errors": 10,
     "verify: dead-branch": 4,
-    "verify: decisions analysed": 6807,
-    "verify: files": 799,
+    "verify: decisions analysed": 6823,
+    "verify: files": 800,
     "verify: timeouts or errors": 1,
     "verify: unreachable-outcome": 40,
     "verify: unsat": 12,
