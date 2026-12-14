@@ -21,37 +21,34 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import hunt  # noqa: E402
 
-# Read off `make hunt` on the GitHub runner (.github/workflows/hunt.yml, two
-# cores) at l4-ide 7c8a28c (main 721c6d4), at the default timeout (HUNT_TIMEOUT,
-# 240 s a call; TLC's three times that), with TLC from tlaplus v1.7.4. Each key
-# is a line of `python3 tools/hunt.py`'s output. Two are tool defects rather
-# than findings, filed on MMS-803: the one `explore: deadlocks` is the
-# takanon §3.5 hearing, where `l4 explore` stops on an internal error; and
-# the timeouts are calls that ran past the bound, whose counts drop out of
-# the totals. At 9d26421 a four-core container ran past the bound less often
-# than the runner and kept a record of its own; at 2dfaca0 only the runner's
-# has been read, and a container's run may differ from it in the timeouts and
-# the totals they leave out (MMS-811). A cached result is kept per file, so
-# the record is stable until a file or the compiler changes; a change to a
-# file many modules import re-hunts them all, and which of them runs past the
-# bound can differ from the last time (MMS-807).
+# Read off `make hunt` on a four-core container (15 GB) at l4-ide 7c8a28c
+# (main 1209ff7), at the default timeout (HUNT_TIMEOUT, 240 s a call; TLC's
+# three times that), with TLC from tlaplus v1.7.4 and z3 4.13.3. Each key is a
+# line of `python3 tools/hunt.py`'s output. Two are tool defects rather than
+# findings, filed on MMS-803: the one `explore: deadlocks` is the takanon §3.5
+# hearing, where `l4 explore` stops on an internal error; and the timeouts are
+# calls that ran past the bound, whose counts drop out of the totals. A cached
+# result is kept per file, so the record is stable until a file or the
+# compiler changes; a change to a file many modules import re-hunts them all,
+# and which of them runs past the bound can differ from the last time
+# (MMS-807).
 # Since l4-ide 2b3f583 (11 December 2026) `l4 coverage` takes about 2.2
-# times as long on the largest files as at 17d951a, so seven more of them run
-# past the bound and their decisions and buckets drop out of the coverage
-# totals; the results of the calls that finish are unchanged.
+# times as long on the largest files as at 17d951a, so more of them run past
+# the bound and their decisions and buckets drop out of the coverage totals;
+# the results of the calls that finish are unchanged.
 HUNT_COUNTS: dict[str, int] = {
-    "coverage: buckets proved impossible": 15818,
-    "coverage: decisions": 4573,
-    "coverage: files with a decision not covered": 392,
-    "coverage: timeouts or errors": 13,
+    "coverage: buckets proved impossible": 20019,
+    "coverage: decisions": 4866,
+    "coverage: files with a decision not covered": 399,
+    "coverage: timeouts or errors": 7,
     "coverage: undecided": 0,
     "explore: breach unreachable": 243,
-    "explore: contracts": 573,
+    "explore: contracts": 578,
     "explore: deadlocks": 1,
     "explore: explored completely": 70,
     "explore: fulfilment unreachable": 53,
-    "explore: refused or stopped at a bound": 330,
-    "explore: timeouts or errors": 1,
+    "explore: refused or stopped at a bound": 335,
+    "explore: timeouts or errors": 0,
     "obligations: files": 296,
     "obligations: lts disagrees with run": 0,
     "obligations: timeouts or errors": 0,
@@ -62,23 +59,36 @@ HUNT_COUNTS: dict[str, int] = {
     "prove: timeouts or errors": 1,
     "prove: unknown": 0,
     "tla: contracts": 692,
-    "tla: models": 634,
+    "tla: models": 643,
     "tla: models TLC did not finish": 0,
     "tla: models TLC finds an error in": 0,
-    "tla: timeouts or errors": 10,
+    "tla: timeouts or errors": 8,
     "verify: dead-branch": 4,
-    "verify: decisions analysed": 6852,
-    "verify: files": 802,
-    "verify: timeouts or errors": 1,
+    "verify: decisions analysed": 6874,
+    "verify: files": 803,
+    "verify: timeouts or errors": 0,
     "verify: unreachable-outcome": 40,
     "verify: unsat": 12,
     "verify: vacuous-guard": 20,
 }
 
-# The runner's record; the same as the one above until a container's is read
-# again (MMS-811).
-HUNT_COUNTS_CI: dict[str, int] = dict(HUNT_COUNTS)
-
+# The GitHub runner (.github/workflows/hunt.yml, two cores) at the same commit
+# (run 49357707389) differs only in the lines below: it runs past the bound on
+# more calls, and the totals those calls would add drop out (MMS-811).
+HUNT_COUNTS_CI: dict[str, int] = {
+    **HUNT_COUNTS,
+    "coverage: buckets proved impossible": 14465,
+    "coverage: decisions": 4464,
+    "coverage: files with a decision not covered": 390,
+    "coverage: timeouts or errors": 16,
+    "explore: contracts": 573,
+    "explore: refused or stopped at a bound": 330,
+    "explore: timeouts or errors": 1,
+    "tla: models": 628,
+    "tla: timeouts or errors": 11,
+    "verify: decisions analysed": 6871,
+    "verify: timeouts or errors": 1,
+}
 
 def expected_counts() -> dict[str, int]:
     return HUNT_COUNTS_CI if os.environ.get("GITHUB_ACTIONS") == "true" else HUNT_COUNTS
