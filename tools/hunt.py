@@ -288,7 +288,11 @@ def hunt_tla(path: Path, exe: str) -> dict:
             cfg = tla.with_suffix(".cfg")
             if not cfg.exists():
                 continue
-            c, o, e = run(["java", "-XX:+UseParallelGC", "-cp", str(TLA2TOOLS), "tlc2.TLC",
+            # TLC unpacks its standard modules (Naturals.tla) into java.io.tmpdir;
+            # a shared /tmp lets parallel runs read one another's half-written
+            # copy, which TLC reports as "Parsing or semantic analysis failed"
+            c, o, e = run(["java", "-XX:+UseParallelGC", f"-Djava.io.tmpdir={d}",
+                           "-cp", str(TLA2TOOLS), "tlc2.TLC",
                            "-deadlock", "-workers", "1", "-config", cfg.name, tla.name], Path(d))
             text = o + e
             models.append({

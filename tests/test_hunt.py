@@ -145,6 +145,35 @@ class TheReadings(unittest.TestCase):
             f.write_text(text, encoding="utf-8")
             self.assertEqual(hunt.input_free_contracts(f), ["free"])
 
+    def test_each_tlc_unpacks_its_modules_in_its_own_directory(self):
+        """TLC writes Naturals.tla into java.io.tmpdir before it parses it, so
+        runs side by side on a shared /tmp read one another's half-written
+        copy and report "Parsing or semantic analysis failed", which the
+        record would count as a model TLC finds an error in (7 of 96 runs,
+        sixteen at a time, on a four-core container; 0 of 96 with a directory
+        each)."""
+        from unittest import mock
+        calls = []
+
+        def fake_run(args, cwd, timeout=hunt.TIMEOUT):
+            calls.append((args, cwd))
+            if args[1] == "explore":
+                d = Path(args[args.index("--emit") + 1])
+                (d / "m_1.tla").write_text("", encoding="utf-8")
+                (d / "m_1.cfg").write_text("", encoding="utf-8")
+                return 0, "", ""
+            return 0, "Model checking completed. No error has been found.", ""
+
+        with mock.patch.object(hunt, "input_free_contracts", return_value=["c"]), \
+                mock.patch.object(hunt, "tlc_available", return_value=True), \
+                mock.patch.object(hunt, "run", fake_run):
+            result = hunt.hunt_tla(Path("x.l4"), "l4")
+        java = [(args, cwd) for args, cwd in calls if args[0] == "java"]
+        self.assertEqual(len(java), 1)
+        args, cwd = java[0]
+        self.assertIn(f"-Djava.io.tmpdir={cwd}", args)
+        self.assertFalse(result["models"][0]["error"])
+
 
 if __name__ == "__main__":
     unittest.main()
