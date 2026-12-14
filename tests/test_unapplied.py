@@ -19,7 +19,7 @@ import unapplied  # noqa: E402
 
 # What raising one of these would mean: a new rule over a list that no rule
 # applies. LIMITS above all: a limit on what a case holds, left unapplied.
-LIMITS = 4
+LIMITS = 0
 ANSWERS = 26
 INVARIANTS = 33
 

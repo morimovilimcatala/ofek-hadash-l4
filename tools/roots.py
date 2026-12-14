@@ -402,7 +402,7 @@ CIRCULAR_ANSWER_ITEMS = {
 }
 # a note said above an item's claims
 CIRCULAR_ITEM_NOTES = {
-    "the role allowances counted": "only תשפ\"ו/1's \"at most two\" is encoded as a rule so far (MMS-552)",
+    "the role allowances counted": "each circular that limits the roles paid a bonus to two (MMS-552, MMS-887)",
 }
 
 _INSTRUMENT = re.compile(r"^(`circular [^`]+`) MEANS\n\s+`instrument` WITH", re.M)
