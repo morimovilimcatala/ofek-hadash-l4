@@ -19,7 +19,16 @@
 //   not, and compacting costs them nothing measurable.
 // - `-A64m`, a 64 MB allocation area in place of 4 MB: a sixteenth of the
 //   minor collections.
-export const RTS_OPTIONS = ["-c", "-A64m"];
+// - `-F1.5`, a full collection once the old generation is half again its
+//   live data, in place of twice it (MMS-888). A wasm memory never shrinks
+//   and stops at 4 GiB, so what the heap grows to between collections is
+//   what the evaluator holds from then on, and a keeping call adds to it
+//   click after click. tests/test_calculator's twelve cases peaked near the
+//   ceiling at the default (~4.2 GB of the process's ~4.5) and one more
+//   answer in the circulars stalled the seventh; at 1.5 they peak at
+//   ~3.6 GB in the same time (846 s against 840), and at 1.2 at ~3.0 GB
+//   with each later click about twice as slow.
+export const RTS_OPTIONS = ["-c", "-A64m", "-F1.5"];
 
 // GHC's WASM backend builds a WASI "reactor". The evaluator needs no files,
 // clock or environment of its own, so WASI is a set of stubs; the clock is

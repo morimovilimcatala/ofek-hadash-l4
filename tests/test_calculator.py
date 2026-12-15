@@ -396,7 +396,9 @@ class WorkedExample(unittest.TestCase):
         # root imports its whole collection (MMS-538), the calculator ships
         # salary-root's closure of 716 modules (14.8 MB): on an idle
         # four-core container Node 22 loads the law and answers the first
-        # case in ~810 s and all nine in ~1230 s (eleven since MMS-777/779, twelve since §10's other roles), at a peak of ~3.9 GiB.
+        # case in ~810 s and all nine in ~1230 s (eleven since MMS-777/779, twelve since §10's other roles), at a peak of ~3.9 GiB
+        # (~3.6 GB of process memory since MMS-888's `-F1.5`, against a wasm
+        # memory that stops at 4 GiB).
         # The limit was 900 s for the 172-module closure before it (~455 s);
         # the client raised it to 1800 s on 2026-11-16 to keep that headroom.
         # On GitHub's runners the nine cases took 1266 s (run of 66b866e) and

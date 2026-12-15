@@ -322,9 +322,11 @@ all the files to give one answer", and disagreements raised as errors.
   without it, 5–22 s with it). The law reads no ledger, so no answer changes. Each call still evaluates the
   imports afresh, so a trace through them is the same on every call. The
   patch also merges each module's imports once (MMS-622), and
-  `calc-core.mjs` starts the runtime with `-c -A64m` (`RTS_OPTIONS`): with
-  a copying collector the heap passed 1 GB, where Node 22 runs a full
-  collection of its own at every 64 KB the wasm memory grows.
+  `calc-core.mjs` starts the runtime with `-c -A64m -F1.5` (`RTS_OPTIONS`):
+  with a copying collector the heap passed 1 GB, where Node 22 runs a full
+  collection of its own at every 64 KB the wasm memory grows; and a wasm
+  memory never shrinks and stops at 4 GiB, so the old generation is
+  collected at half again its live data rather than twice it (MMS-888).
 
 ## Findings: errors the encoding exposes in the text
 
