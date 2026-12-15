@@ -39,7 +39,7 @@ DECLARE `circular 8 employee` HAS
     `jubilee seniority completed by 1 June 2023` IS A NUMBER @desc the cumulative teaching seniority (with military service) completed by 1 June 2023: section 2ב's measure, which section 2ה.2's "years of work in Israel" are read as (F-2022-23_tashpag_08-d)
     `parts of employment`          IS A LIST OF `part of employment`
     `share of the year employed`   IS A NUMBER  @desc the share of the school year the employee was employed (1 = the whole year)
-    `jubilee already paid at this threshold` IS A BOOLEAN @desc whether a jubilee grant was paid in an earlier year for completing the same threshold
+    `jubilee thresholds already paid` IS A LIST OF NUMBER @desc the thresholds (25, 30) for completing which a jubilee grant was paid in an earlier year; one list, because the parts of one position may be at stages with different thresholds
     `determining salary`           IS A NUMBER  @desc the salary that determines pension and severance pay, without one-time yearly payments such as clothing and recuperation (section 2ג); an input
 
 @desc A part of a teaching employee's position, by the stage of education it is in.
@@ -248,7 +248,7 @@ GIVEN e IS A `circular 8 employee`, p IS A `part of employment`
 GIVETH A BOOLEAN
 DECIDE `the part earns the grant` e p IF
         e's `jubilee seniority completed by 1 June 2023` AT LEAST `the jubilee seniority for` (p's `part stage`)
-    AND (NOT e's `jubilee already paid at this threshold`)
+    AND (NOT elem (`the jubilee seniority for` (p's `part stage`)) (e's `jubilee thresholds already paid`))
 
 -- F-2022-23_tashpag_08-d: 2ב counts accumulated seniority in teaching, military
 -- service included, with the employers, the owners and in formal
@@ -375,7 +375,7 @@ DECIDE `jubilee position share of circular תשפ"ג/8` e IS
         `jubilee seniority completed by 1 June 2023` IS 22
         `parts of employment`          IS LIST `part of employment` `primary school in circular תשפ"ג/8` 1
         `share of the year employed`   IS 1
-        `jubilee already paid at this threshold` IS FALSE
+        `jubilee thresholds already paid` IS EMPTY
         `determining salary`           IS 10000
 
 #ASSERT `recuperation allowance of circular תשפ"ג/8` `a full-time primary teacher in year 22` EQUALS 5656.8
@@ -393,7 +393,7 @@ DECIDE `jubilee position share of circular תשפ"ג/8` e IS
         `jubilee seniority completed by 1 June 2023` IS 2
         `parts of employment`          IS LIST `part of employment` `kindergarten in circular תשפ"ג/8` 1.3
         `share of the year employed`   IS 1
-        `jubilee already paid at this threshold` IS FALSE
+        `jubilee thresholds already paid` IS EMPTY
         `determining salary`           IS 8000
 
 #ASSERT `recuperation allowance of circular תשפ"ג/8` `a teacher at 130% with one employer` EQUALS 3299.8
@@ -412,7 +412,7 @@ DECIDE `jubilee position share of circular תשפ"ג/8` e IS
         `parts of employment`          IS LIST `part of employment` `junior high school in circular תשפ"ג/8` 0.5,
                                                 `part of employment` `primary school in circular תשפ"ג/8` 0.5
         `share of the year employed`   IS 1
-        `jubilee already paid at this threshold` IS FALSE
+        `jubilee thresholds already paid` IS EMPTY
         `determining salary`           IS 10000
 
 #ASSERT `jubilee grant of circular תשפ"ג/8` `a teacher half in junior high, half in primary, 27 years` EQUALS 3000
@@ -430,7 +430,7 @@ DECIDE `jubilee position share of circular תשפ"ג/8` e IS
         `jubilee seniority completed by 1 June 2023` IS 25.25
         `parts of employment`          IS LIST `part of employment` `junior high school in circular תשפ"ג/8` 1
         `share of the year employed`   IS 1
-        `jubilee already paid at this threshold` IS FALSE
+        `jubilee thresholds already paid` IS EMPTY
         `determining salary`           IS 10000
 
 `sections 2ד and 2ה.2 disagree on a teacher who completes 25 years in the spring` MEANS
@@ -483,7 +483,9 @@ DECIDE `jubilee position share of circular תשפ"ג/8` e IS
 -- alone pays her again in every later year; §2ה.2 entitles one who
 -- completed the threshold "that year". The reading adopted, as
 -- F-2021-22_tashpab_06-d's: paid once, in the year the threshold is
--- completed (the input `jubilee already paid at this threshold`).
+-- completed (the input `jubilee thresholds already paid`, per threshold:
+-- a part at a stage of 30 years still earns it at 30 when its other
+-- part's 25 was paid).
 `a junior-high teacher in her 27th year, paid at 25` MEANS
     `circular 8 employee` WITH
         `recuperation seniority year`  IS 27
@@ -495,12 +497,33 @@ DECIDE `jubilee position share of circular תשפ"ג/8` e IS
         `jubilee seniority completed by 1 June 2023` IS 27
         `parts of employment`          IS LIST `part of employment` `junior high school in circular תשפ"ג/8` 1
         `share of the year employed`   IS 1
-        `jubilee already paid at this threshold` IS TRUE
+        `jubilee thresholds already paid` IS LIST 25
         `determining salary`           IS 10000
 `section 2ב of circular תשפ"ג/8 read alone pays the grant again in a later year` MEANS
         `has the years 2ב counts in circular תשפ"ג/8` 27 `junior high school in circular תשפ"ג/8`
     AND (NOT `the part earns the grant` `a junior-high teacher in her 27th year, paid at 25` (`part of employment` `junior high school in circular תשפ"ג/8` 1))
 #ASSERT `section 2ב of circular תשפ"ג/8 read alone pays the grant again in a later year`
+
+-- One teacher, two thresholds: a junior-high part (25 years) paid at 25,
+-- and a primary part (30 years) that reaches its own threshold now. Only
+-- the primary part earns the grant at 30.
+`a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ג/8` MEANS
+    `circular 8 employee` WITH
+        `recuperation seniority year`  IS 30
+        `position fraction at this employer` IS 1
+        `months worked`                IS 12
+        `employed by more than one employer` IS FALSE
+        `total position fraction`      IS 1
+        `jubilee seniority as determined in September 2022` IS 29.25
+        `jubilee seniority completed by 1 June 2023` IS 30
+        `parts of employment`          IS LIST `part of employment` `junior high school in circular תשפ"ג/8` 0.5, `part of employment` `primary school in circular תשפ"ג/8` 0.5
+        `share of the year employed`   IS 1
+        `jubilee thresholds already paid` IS LIST 25
+        `determining salary`           IS 10000
+`at 30 only the primary part earns the grant of circular תשפ"ג/8` MEANS
+        `the part earns the grant` `a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ג/8` (`part of employment` `primary school in circular תשפ"ג/8` 0.5)
+    AND NOT `the part earns the grant` `a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ג/8` (`part of employment` `junior high school in circular תשפ"ג/8` 0.5)
+#ASSERT `at 30 only the primary part earns the grant of circular תשפ"ג/8`
 
 §§ `Property checks`
 
@@ -526,7 +549,7 @@ DECIDE `a checked employee of circular תשפ"ג/8` n f m s y paid q IS
         `jubilee seniority completed by 1 June 2023` IS y
         `parts of employment`          IS LIST `part of employment` s f
         `share of the year employed`   IS q
-        `jubilee already paid at this threshold` IS paid
+        `jubilee thresholds already paid` IS (IF paid THEN LIST (`the jubilee seniority for` s) ELSE EMPTY)
         `determining salary`           IS 10000
 
 -- §1ג's table over years 1 to 40: the days never fall with seniority and

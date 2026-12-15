@@ -135,7 +135,7 @@ DECLARE `jubilee case of circular תשפ"ו/7` HAS
     `parts of the employment`                   IS A LIST OF `employment part`
     `share of the year employed`                IS A NUMBER  @desc the part of the year the teacher was employed (1 = the whole year)
     `determining salary for pension and severance` IS A NUMBER @desc the salary determining pension and severance pay, without once-a-year payments (2.ג)
-    `jubilee already paid at this threshold`    IS A BOOLEAN @desc a jubilee grant was paid in an earlier year for completing the same threshold (F-2025-26_tashpo_07-g)
+    `jubilee thresholds already paid`           IS A LIST OF NUMBER @desc the thresholds (25, 30) for completing which a jubilee grant was paid in an earlier year (F-2025-26_tashpo_07-g); one list, because the parts of one employment may be at stages with different thresholds
 
 -- akn:art_2__para_e/p1 The heading "הבהרות"; its items are encoded below.
 
@@ -163,13 +163,14 @@ DECLARE `jubilee case of circular תשפ"ו/7` HAS
 -- pays again in every later year; 2ה.2 entitles one who completed the
 -- threshold "that year". The reading adopted, as F-2021-22_tashpab_06-d's:
 -- paid once, in the year the threshold is completed (the input
--- `jubilee already paid at this threshold`).
+-- `jubilee thresholds already paid`, per threshold: a part at a stage of
+-- 30 years still earns it at 30 when its other part's 25 was paid).
 @ref akn:art_2__para_b akn:art_2__para_d akn:art_2__para_e__subpara_2
 GIVEN c IS A `jubilee case of circular תשפ"ו/7`, p IS AN `employment part`
 GIVETH A BOOLEAN
 DECIDE `the part entitles under 2.ה.2` c p IF
         c's `seniority completed by 1 June 2026` AT LEAST `the entitling seniority` (p's `part stage`)
-    AND NOT c's `jubilee already paid at this threshold`
+    AND NOT elem (`the entitling seniority` (p's `part stage`)) (c's `jubilee thresholds already paid`)
 
 -- F-2025-26_tashpo_07-d: 2ב counts accumulated seniority in teaching, military
 -- service included, with the employers, the owners and in formal
@@ -202,11 +203,27 @@ DECIDE `has the years 2ה(2) counts in circular תשפ"ו/7` `years in teaching`
         `parts of the employment`                       IS LIST `employment part` `the upper-division stage` 1
         `share of the year employed`                    IS 1
         `determining salary for pension and severance`  IS 10000
-        `jubilee already paid at this threshold`        IS TRUE
+        `jubilee thresholds already paid`               IS LIST 25
 `section 2ב of circular תשפ"ו/7 read alone pays the grant again in a later year` MEANS
         `has the years 2ב counts in circular תשפ"ו/7` 27 `the upper-division stage`
     AND (NOT `the part entitles under 2.ה.2` `an upper-division teacher in her 27th year, paid at 25 of circular תשפ"ו/7` (`employment part` `the upper-division stage` 1))
 #ASSERT `section 2ב of circular תשפ"ו/7 read alone pays the grant again in a later year`
+
+-- One teacher, two thresholds: a junior-high part (25 years) paid at 25,
+-- and a primary part (30 years) that reaches its own threshold now. Only
+-- the primary part earns the grant at 30.
+`a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ו/7` MEANS
+    `jubilee case of circular תשפ"ו/7` WITH
+        `seniority fixed in September 2025`             IS 29
+        `seniority completed by 1 June 2026`            IS 30
+        `parts of the employment`                       IS LIST `employment part` `the junior-high stage` 0.5, `employment part` `the primary stage` 0.5
+        `share of the year employed`                    IS 1
+        `determining salary for pension and severance`  IS 10000
+        `jubilee thresholds already paid`               IS LIST 25
+`at 30 only the primary part earns the grant of circular תשפ"ו/7` MEANS
+        `the part entitles under 2.ה.2` `a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ו/7` (`employment part` `the primary stage` 0.5)
+    AND NOT `the part entitles under 2.ה.2` `a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ו/7` (`employment part` `the junior-high stage` 0.5)
+#ASSERT `at 30 only the primary part earns the grant of circular תשפ"ו/7`
 
 GIVEN c IS A `jubilee case of circular תשפ"ו/7`, p IS AN `employment part`
 GIVETH A BOOLEAN
@@ -305,7 +322,7 @@ DECIDE `jubilee grant of circular תשפ"ו/7` c IS
         `parts of the employment`                       IS LIST `employment part` `the junior-high stage` 0.6, `employment part` `the kindergarten stage` 0.4
         `share of the year employed`                    IS 1
         `determining salary for pension and severance`  IS 10000
-        `jubilee already paid at this threshold`        IS FALSE
+        `jubilee thresholds already paid`               IS EMPTY
 #ASSERT `jubilee grant of circular תשפ"ו/7` `a mixed teacher with 27 years of circular תשפ"ו/7` EQUALS 3600
 
 `a teacher completing 25 years in March 2026` MEANS
@@ -315,7 +332,7 @@ DECIDE `jubilee grant of circular תשפ"ו/7` c IS
         `parts of the employment`                       IS LIST `employment part` `the upper-division stage` 1
         `share of the year employed`                    IS 1
         `determining salary for pension and severance`  IS 10000
-        `jubilee already paid at this threshold`        IS FALSE
+        `jubilee thresholds already paid`               IS EMPTY
 
 `2.ד and 2.ה.2 disagree for a teacher completing 25 years after September` MEANS
     NOT (`the part entitles under 2.ד in circular תשפ"ו/7` `a teacher completing 25 years in March 2026` (`employment part` `the upper-division stage` 1)
@@ -396,8 +413,8 @@ DECIDE `jubilee grant of circular תשפ"ו/7` c IS
                         all (GIVEN paid YIELD
                                 all (GIVEN f YIELD
                                         all (GIVEN q YIELD
-                                                LET c  MEANS `jubilee case of circular תשפ"ו/7` (y MINUS 1) y (LIST `employment part` s f) (q DIVIDED BY 4) 10000 paid
-                                                    c2 MEANS `jubilee case of circular תשפ"ו/7` (y MINUS 1) y (LIST `employment part` s (f PLUS 0.1)) (q DIVIDED BY 4) 10000 paid
+                                                LET c  MEANS `jubilee case of circular תשפ"ו/7` (y MINUS 1) y (LIST `employment part` s f) (q DIVIDED BY 4) 10000 (IF paid THEN LIST (`the entitling seniority` s) ELSE EMPTY)
+                                                    c2 MEANS `jubilee case of circular תשפ"ו/7` (y MINUS 1) y (LIST `employment part` s (f PLUS 0.1)) (q DIVIDED BY 4) 10000 (IF paid THEN LIST (`the entitling seniority` s) ELSE EMPTY)
                                                     k  MEANS (y AT LEAST `the entitling seniority` s) AND NOT paid
                                                 IN      `jubilee grant of circular תשפ"ו/7` c EQUALS (IF k THEN 6000 TIMES min f 1 TIMES (q DIVIDED BY 4) ELSE 0)
                                                     AND elem (`the entitling seniority` s) (LIST 25, 30)
