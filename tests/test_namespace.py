@@ -327,6 +327,9 @@ AGREEMENT_IMPORTS_OF_WEAKER_INSTRUMENTS = {
     ("1978-01-13_teachers_shelach-teachers-agreement", "takanon-1-25"):
         "4(יג) gives the guide the high schools' calendar of recesses, which the agreement "
         "does not state; the Annual Leave Law check reads its summer from the takanon's §1.25.2",
+    ("2016-03-28_ofek-hadash_one-time-grant_economics-supervisors", "2016-02-22_sachar_2016-1-13_maanak-hora"):
+        "§5(א) applies the grant 'בהתאם לכללים המפורטים בחוזר הממונה על השכר 13-1-2016' and §5(ב) "
+        "amends that circular's §1: the agreement sends who qualifies and when it is paid to the circular",
 }
 
 
@@ -369,7 +372,7 @@ class AgreementsStandOnTheirOwnRules(unittest.TestCase):
                          "move the rule into the agreement and have the circular import it")
         # the record is exact: an entry no agreement uses any more is stale
         self.assertEqual(sorted(set(AGREEMENT_IMPORTS_OF_WEAKER_INSTRUMENTS) - found), [])
-        self.assertEqual(len(AGREEMENT_IMPORTS_OF_WEAKER_INSTRUMENTS), 2)
+        self.assertEqual(len(AGREEMENT_IMPORTS_OF_WEAKER_INSTRUMENTS), 3)
         for pair, why in AGREEMENT_IMPORTS_OF_WEAKER_INSTRUMENTS.items():
             self.assertTrue(why.strip(), pair)
 
