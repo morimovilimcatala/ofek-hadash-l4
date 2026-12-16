@@ -63,8 +63,8 @@ REPO = Path(__file__).resolve().parent.parent
 SALARY_ROOT = REPO / "l4" / "roots" / "salary-root.l4"
 SALARY_TESTS = REPO / "l4" / "tests" / "salary-root-tests.l4"
 VOCABULARY = REPO / "l4" / "lib" / "vocabulary.l4"
-LAW_RULE = "the salary that governs"
-COMPONENT_RULE = "the component that governs"
+LAW_RULE = "monthly salary"
+COMPONENT_RULE = "salary component amount"
 FIGURE_RULE = "§1.1's figure for"
 PAY_ITEM_OF = "the pay item of"
 CASE_OF_MONTH = "the case of the month"
@@ -292,8 +292,9 @@ def record_fields(lines: list[str], name: str) -> list[dict]:
     for l in body:
         m = FIELD_LINE.match(l)
         if m:
-            t = m.group(2).strip()
-            out.append({"name": m.group(1), "type": t.strip("`"), "desc": (m.group(3) or "").strip()})
+            t, _, default = m.group(2).strip().partition(" TYPICALLY ")
+            out.append({"name": m.group(1), "type": t.strip().strip("`"), "desc": (m.group(3) or "").strip(),
+                        "default": default.strip().strip("`") or None})
     return out
 
 
@@ -394,7 +395,10 @@ def law(components: list[dict]) -> dict:
     fields = record_fields(vocab, CASE_RECORD)
     assert set(set_by) == {f["name"] for f in fields}, "the case of the month does not set every field"
     from_month = [f["name"] for f in fields if not set_by[f["name"]].startswith("c's ")]
-    asked = [f for f in fields if f["name"] not in from_month]
+    # a field with a TYPICALLY default is not asked: the form leaves it out of
+    # the case and the default holds (`the instruments asked`: the law's
+    # answer, every collection weighed)
+    asked = [f for f in fields if f["name"] not in from_month and not f["default"]]
     assert set(CASE_FIELDS_HE) == {f["name"] for f in asked}, "CASE_FIELDS_HE does not match the L4 record"
     assert set(CASE_MINIMA) <= {f["name"] for f in asked}, "CASE_MINIMA names a field the form does not ask"
     for f in asked:

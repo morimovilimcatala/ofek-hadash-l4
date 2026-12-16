@@ -253,9 +253,16 @@ all the files to give one answer", and disagreements raised as errors.
   say) shows below that module's code on its page, and diagnostics.html
   lists every tests file and the page that shows it (MMS-607,
   `roots.tests_block`; `tests.test_roots.EveryTestsFileIsShown` holds it).
-- **The root**, `l4/roots/root.l4`: the one public answer, `the answer that
-  governs` item case, for any case, and whether a case's claims disagree
-  (`the contradictions on` item case). It holds no question (the client,
+- **The root**, `l4/roots/root.l4`: the one public answer, `pay item
+  amount` item case, for any case, and whether a case's claims disagree
+  (`the contradictions on` item case). A case may ask one collection alone
+  (`the instruments asked`, a field of `teaching case` defaulting to every
+  collection weighed): that collection's ruling by its own rule, with no
+  precedence between collections and no statutes' floor, to set the
+  collections side by side. The law's published rules are `pay item
+  amount`, `salary component amount` and `monthly salary`, beside the
+  ministry simulator's in `l4/reference/educalc/` (the rest are `@desc`,
+  not `@export`); a published rule's name is declared nowhere else. It holds no question (the client,
   2026-10-22: "the root shouldn't be asking questions at all, they should
   be in the test file"). Its tests, `l4/tests/root-tests.l4`, hold what was
   checked: each item's grid of cases (`the cases checked for` item), the
@@ -277,7 +284,7 @@ all the files to give one answer", and disagreements raised as errors.
 - **The month by the law**, `l4/roots/salary-root.l4` (MMS-525; the client,
   2026-10-22: "if a teacher wants to know his salary he wants to know the
   law, he doesn't care about the underlying documents"): what the
-  calculator asks. §1.1's components, each `the component that governs` —
+  calculator asks. §1.1's components, each `salary component amount` —
   the root's answer where a pay item stands for the component (`the pay
   item of`), §1.1's own figure, marked as such on the page, where none does
   yet — and why: the instrument that governs, the rule, what each one says.
