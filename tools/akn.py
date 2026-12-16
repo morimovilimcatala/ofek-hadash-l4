@@ -219,12 +219,40 @@ def runs_of(p, notes: dict[str, str]) -> list[Run]:
 def section_rows(sec, notes, holder0: str | None = None) -> list[Row]:
     rows: list[Row] = []
 
+    def paragraph(p, holder: str, depth: int, counter: dict):
+        counter[holder] = counter.get(holder, 0) + 1
+        key = f"{holder}/p{counter[holder]}"
+        row = Row(key, depth, "text", runs=runs_of(p, notes))
+        if not row.text.strip() and not any(r.sic for r in row.runs):
+            return
+        # a numbered clause and its first paragraph are one row: the
+        # number is printed before the words, and a rule citing the
+        # clause sits beside them
+        last = rows[-1] if rows else None
+        if (counter[holder] == 1 and last is not None and last.kind == "label"
+                and last.key == holder and not last.heading):
+            last.kind, last.runs = "text", row.runs
+            last.aliases.append(key)
+            return
+        # an element with no label of its own is cited by its eId
+        # and lands on its first paragraph
+        if counter[holder] == 1 and holder not in labelled:
+            row.aliases.append(holder)
+        rows.append(row)
+
     def walk(e, holder: str, depth: int, counter: dict):
         for ch in e:
             t = tag(ch)
             if t in ("num", "heading", "note", "meta"):
                 continue
             if t == "table":
+                # A TABLE'S TITLE IS ITS <caption> (MMS-900). It was a
+                # paragraph before the table until the corpus moved it there,
+                # so it stays the paragraph row it was, with the key it had:
+                # no citation of it moves.
+                cap = ch.find(AKN + "caption")
+                if cap is not None:
+                    paragraph(cap, holder, depth, counter)
                 # a table is one row, cited whole: "<holder>/t<N>"
                 tables[holder] = tables.get(holder, 0) + 1
                 trs = [[c for c in tr if tag(c) in ("td", "th")]
@@ -236,25 +264,7 @@ def section_rows(sec, notes, holder0: str | None = None) -> list[Row]:
                                 cells=cells, spans=spans))
                 continue
             if t == "p":
-                counter[holder] = counter.get(holder, 0) + 1
-                key = f"{holder}/p{counter[holder]}"
-                row = Row(key, depth, "text", runs=runs_of(ch, notes))
-                if not row.text.strip() and not any(r.sic for r in row.runs):
-                    continue
-                # a numbered clause and its first paragraph are one row: the
-                # number is printed before the words, and a rule citing the
-                # clause sits beside them
-                last = rows[-1] if rows else None
-                if (counter[holder] == 1 and last is not None and last.kind == "label"
-                        and last.key == holder and not last.heading):
-                    last.kind, last.runs = "text", row.runs
-                    last.aliases.append(key)
-                    continue
-                # an element with no label of its own is cited by its eId
-                # and lands on its first paragraph
-                if counter[holder] == 1 and holder not in labelled:
-                    row.aliases.append(holder)
-                rows.append(row)
+                paragraph(ch, holder, depth, counter)
                 # a document the paragraph quotes whole (the takanon's §6.20
                 # prints the 1982 agreement) is its own structure: its
                 # paragraphs are rows under it, cited by their own eIds, and
