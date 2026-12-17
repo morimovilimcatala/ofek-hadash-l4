@@ -126,15 +126,22 @@ def printed(e, aside=lambda child: False):
 
     Yields strings, and yields as itself, unread, a child `aside` picks out
     (a sic noteRef, for `runs_of`); that child's tail is read as usual."""
+    # A BULLETED LIST (MMS-906) is a <blockList> of <item>s, each holding
+    # the paragraph it was. Its lines are still one space apart, as the
+    # paragraphs were: the layout around its items is not read as words.
+    listed = tag(e) in ("blockList", "item")
+    kids = list(e)
+
     def inner():
-        if e.text:
+        if e.text and not (listed and not e.text.strip()):
             yield e.text
-        for ch in e:
+        for i, ch in enumerate(kids):
             if aside(ch):
                 yield ch
             else:
                 yield from printed(ch, aside)
-            if ch.tail:
+            if ch.tail and not (listed and not ch.tail.strip()
+                                and (tag(e) == "item" or i == len(kids) - 1)):
                 yield ch.tail
     opener, closer = e.get("startQuote"), e.get("endQuote")
     if not (opener or closer):
