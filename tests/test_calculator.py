@@ -103,7 +103,10 @@ class Law(unittest.TestCase):
                          ["the salary month", "in a population whose 5% step was put off",
                           "combined salary today", "supplement 2001 today", "supplement 2008 today"])
         vocab = calculator.VOCABULARY.read_text(encoding="utf-8").splitlines()
-        every = [f["name"] for f in calculator.record_fields(vocab, calculator.CASE_RECORD)]
+        # every field but the month's and those with a TYPICALLY default, which
+        # the form leaves to their default (`the instruments asked`: the law's
+        # answer, every collection weighed)
+        every = [f["name"] for f in calculator.record_fields(vocab, calculator.CASE_RECORD) if not f["default"]]
         self.assertEqual([f["name"] for f in law["fields"]] + [f["name"] for f in law["fromMonth"]],
                          [n for n in every if n not in {f["name"] for f in law["fromMonth"]}]
                          + [f["name"] for f in law["fromMonth"]])
@@ -465,7 +468,7 @@ class WorkedExample(unittest.TestCase):
     def test_the_trace_is_l4s(self):
         t = self.runs[1]["total"]
         self.assertEqual(t["trace"]["value"], "12568.7936")
-        self.assertTrue(t["trace"]["steps"][0]["expr"].startswith("`the salary that governs`"))
+        self.assertTrue(t["trace"]["steps"][0]["expr"].startswith("`monthly salary`"))
         self.assertIn("12568.7936", t["traceText"])
 
     CHAIN = ["2008-02-21_teachers_tosefet-2008_wage-supplement", "2009-06-17_teachers_wage-update-deferral",

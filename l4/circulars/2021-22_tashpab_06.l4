@@ -149,7 +149,7 @@ GIVETH A NUMBER
 DECIDE `the recuperation allowance at an employer` e j IS
     `the full-position allowance` e TIMES `the position share at this employer` j
 
-@export The recuperation allowance for the school year תשפ"ב that one employer owes a teaching employee under circular תשפ"ב/6
+@desc The recuperation allowance for the school year תשפ"ב that one employer owes a teaching employee under circular תשפ"ב/6
 GIVEN e IS A `recuperation employee` @desc the employee
       j IS AN `employment at an employer` @desc the employee's employment at the paying employer
 GIVETH A NUMBER
@@ -240,7 +240,7 @@ DECLARE `employment portion of circular תשפ"ב/6` HAS
 DECLARE `jubilee employee of circular תשפ"ב/6` HAS
     `seniority months at the September determination` IS A NUMBER  @desc accumulated seniority in teaching, in months, as determined for the employee in the September of the year before the payment (section 2ד)
     `seniority months on 1 June`                      IS A NUMBER  @desc accumulated seniority in teaching, in months, completed by 1 June of the year of payment (section 2ה.2)
-    `jubilee already paid at this threshold`          IS A BOOLEAN @desc whether a jubilee grant was paid in an earlier year for completing the same threshold
+    `jubilee thresholds already paid`                 IS A LIST OF NUMBER @desc the thresholds in years (25, 30) for completing which a jubilee grant was paid in an earlier year; one list, because the portions of one employment may be at stages with different thresholds
     `portions`                                        IS A LIST OF `employment portion of circular תשפ"ב/6`
     `share of the year employed`                      IS A NUMBER  @desc the share of the school year the employee was employed (1 = all of it)
     `determining salary for pension and severance`    IS A NUMBER  @desc the full-position salary that determines pension and severance pay, without one-off annual payments such as clothing and recuperation
@@ -307,7 +307,7 @@ GIVEN e IS A `jubilee employee of circular תשפ"ב/6`, p IS AN `employment por
 GIVETH A BOOLEAN
 DECIDE `section 2ה.2 makes the portion qualify` e p IF
         e's `seniority months on 1 June` AT LEAST `the jubilee threshold in years` (p's `portion stage`) TIMES 12
-    AND (NOT e's `jubilee already paid at this threshold`)
+    AND (NOT elem (`the jubilee threshold in years` (p's `portion stage`)) (e's `jubilee thresholds already paid`))
 
 -- The reading adopted (F-2021-22_tashpab_06-c, F-2021-22_tashpab_06-d):
 -- §2ה.2 decides both the date the threshold is measured on and that the
@@ -356,7 +356,7 @@ DECIDE `the qualifying position share of circular תשפ"ב/6` e IS
     min 1 (sum (map (GIVEN p YIELD p's `portion fraction`)
                     (filter (GIVEN p YIELD `the portion qualifies for the jubilee grant` e p) (e's `portions`))))
 
-@export The jubilee grant for the school year תשפ"ב under circular תשפ"ב/6
+@desc The jubilee grant for the school year תשפ"ב under circular תשפ"ב/6
 GIVEN e IS A `jubilee employee of circular תשפ"ב/6` @desc the employee
 GIVETH A NUMBER
 DECIDE `the jubilee grant of circular תשפ"ב/6` e IS
@@ -400,7 +400,7 @@ DECIDE `paying the jubilee grant with June's salary of circular תשפ"ב/6` e I
     `jubilee employee of circular תשפ"ב/6` WITH
         `seniority months at the September determination` IS 294
         `seniority months on 1 June`                      IS 303
-        `jubilee already paid at this threshold`          IS FALSE
+        `jubilee thresholds already paid`                 IS EMPTY
         `portions`                                        IS LIST `employment portion of circular תשפ"ב/6` `junior high school in circular תשפ"ב/6` 1
         `share of the year employed`                      IS 1
         `determining salary for pension and severance`    IS 10000
@@ -416,7 +416,7 @@ DECIDE `paying the jubilee grant with June's salary of circular תשפ"ב/6` e I
     `jubilee employee of circular תשפ"ב/6` WITH
         `seniority months at the September determination` IS 315
         `seniority months on 1 June`                      IS 324
-        `jubilee already paid at this threshold`          IS TRUE
+        `jubilee thresholds already paid`                 IS LIST 25
         `portions`                                        IS LIST `employment portion of circular תשפ"ב/6` `junior high school in circular תשפ"ב/6` 1
         `share of the year employed`                      IS 1
         `determining salary for pension and severance`    IS 10000
@@ -425,6 +425,23 @@ DECIDE `paying the jubilee grant with June's salary of circular תשפ"ב/6` e I
         `section 2ב alone makes the portion qualify` `a junior-high teacher in her 27th year` (`employment portion of circular תשפ"ב/6` `junior high school in circular תשפ"ב/6` 1)
     AND (NOT `section 2ה.2 makes the portion qualify` `a junior-high teacher in her 27th year` (`employment portion of circular תשפ"ב/6` `junior high school in circular תשפ"ב/6` 1))
 #ASSERT `section 2ב of circular תשפ"ב/6 read alone pays the grant again in a later year`
+
+-- The grant is paid once per threshold, not once per teacher: a
+-- junior-high portion (25 years) paid at 25 and a primary portion (30
+-- years) that reaches its own threshold now. Only the primary portion
+-- qualifies at 30.
+`a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ב/6` MEANS
+    `jubilee employee of circular תשפ"ב/6` WITH
+        `seniority months at the September determination` IS 351
+        `seniority months on 1 June`                      IS 360
+        `jubilee thresholds already paid`                 IS LIST 25
+        `portions`                                        IS LIST `employment portion of circular תשפ"ב/6` `junior high school in circular תשפ"ב/6` 0.5, `employment portion of circular תשפ"ב/6` `primary school in circular תשפ"ב/6` 0.5
+        `share of the year employed`                      IS 1
+        `determining salary for pension and severance`    IS 10000
+`at 30 only the primary portion qualifies in circular תשפ"ב/6` MEANS
+        `section 2ה.2 makes the portion qualify` `a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ב/6` (`employment portion of circular תשפ"ב/6` `primary school in circular תשפ"ב/6` 0.5)
+    AND NOT `section 2ה.2 makes the portion qualify` `a junior-high and primary teacher at 30, paid at 25, of circular תשפ"ב/6` (`employment portion of circular תשפ"ב/6` `junior high school in circular תשפ"ב/6` 0.5)
+#ASSERT `at 30 only the primary portion qualifies in circular תשפ"ב/6`
 
 -- The salary of 10,000 is a placeholder: the circular leaves the
 -- determining salary to the employee's pay.
@@ -444,7 +461,7 @@ DECIDE `paying the jubilee grant with June's salary of circular תשפ"ב/6` e I
     `jubilee employee of circular תשפ"ב/6` WITH
         `seniority months at the September determination` IS 300
         `seniority months on 1 June`                      IS 309
-        `jubilee already paid at this threshold`          IS FALSE
+        `jubilee thresholds already paid`                 IS EMPTY
         `portions`                                        IS LIST `employment portion of circular תשפ"ב/6` `junior high school in circular תשפ"ב/6` 0.5, `employment portion of circular תשפ"ב/6` `primary school in circular תשפ"ב/6` 0.5
         `share of the year employed`                      IS 1
         `determining salary for pension and severance`    IS 10000
@@ -503,7 +520,7 @@ DECIDE `a checked jubilee employee of circular תשפ"ב/6` s y paid f q IS
     `jubilee employee of circular תשפ"ב/6` WITH
         `seniority months at the September determination` IS y TIMES 12 MINUS 9
         `seniority months on 1 June`                      IS y TIMES 12
-        `jubilee already paid at this threshold`          IS paid
+        `jubilee thresholds already paid`                 IS (IF paid THEN LIST (`the jubilee threshold in years` s) ELSE EMPTY)
         `portions`                                        IS LIST `employment portion of circular תשפ"ב/6` s f
         `share of the year employed`                      IS q
         `determining salary for pension and severance`    IS 10000
