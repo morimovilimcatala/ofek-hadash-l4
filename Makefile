@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: all l4 roots wasm site hunt tla test test-serial serve clean
+.PHONY: all l4 roots wasm site hunt tla test test-serial serve fuzz clean
 all: l4 site hunt test
 
 l4:
@@ -35,6 +35,11 @@ test:
 
 test-serial:
 	$(PY) -m unittest discover -s tests
+
+# made-up cases asked of every collection, side by side (tools/difffuzz.py);
+# needs `pip install textual`; FUZZ="--report --only rights" for no screen
+fuzz:
+	$(PY) tools/difffuzz.py $(FUZZ)
 
 serve: site
 	$(PY) -m http.server -d build/site 8000

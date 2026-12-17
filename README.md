@@ -528,3 +528,39 @@ the modules a source imports (here `common` and `conventions`), where
 toolchain (ghc-wasm-meta at the commit in `toolchain/GHC_WASM_META`),
 applies the patch at the pinned commit, builds, and rewrites the directory.
 Bumping `L4_COMMIT` means re-running it, and checking the patch still applies.
+
+## Diff fuzzing
+
+`tools/difffuzz.py` (`make fuzz`) draws made-up cases and asks every
+instrument that answers the same question, then lays the answers side by
+side. The questions are in `tools/difffuzz_questions.py`: the root's pay
+items, salary components and month's salary, each through its five views
+(every collection with precedence, and the agreements, the takanon, the
+circulars and the statutes alone), and the rights and obligations several
+provisions answer on their own (age hours, recuperation days, the day-care
+supplement, a child's illness, sick hours, notice, a principal's frontal
+hours, a mother's position). A case where two sources that answered give
+different answers is a disagreement; the root's weighed answer is shown
+beside them and is never counted.
+
+```sh
+pip install textual            # once; rich comes with it
+python3 tools/difffuzz.py                      # the explorer
+python3 tools/difffuzz.py --seed 11 -n 20      # another draw, more cases
+python3 tools/difffuzz.py --only rights        # leave out the salary root
+python3 tools/difffuzz.py --report --shrink    # no screen: tables + build/difffuzz/report-<seed>.md
+```
+
+In the explorer, the questions are on the left with how many cases
+disagree; the right shows the cases, each source's answer (green with the
+majority, red against it, ↓ under a statute's floor) and the case under the
+cursor in full. `m` shrinks that case to the facts the disagreement needs,
+`e` edits it and asks again, `d` shows every case, `r`/`s` draw another
+seed, `x` writes the report.
+
+A disagreement is a lead, not a finding: two provisions may speak to
+different people (each source says whom), or the difference may be a flaw
+in the text or in our L4. Every answer comes from `l4 run` on scratch files
+under `build/difffuzz/`, against `build/l4-lean/`, cached by the file and
+the state of `l4/`. The salary questions share one file importing the root,
+which takes a few minutes and several GB; one root runs at a time.

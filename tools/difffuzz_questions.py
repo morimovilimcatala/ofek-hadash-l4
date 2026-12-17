@@ -1,0 +1,616 @@
+"""The questions tools/difffuzz.py asks, and who answers each.
+
+A question is one thing the law answers for a teaching employee: a pay item,
+a salary component, the month's salary, or a right or an obligation (the days
+of recuperation a seniority gives, the weekly hours taken off for age, the
+day-care supplement, the days off for a child's illness, a principal's
+teaching hours …). Each question names the facts it asks (`Field`) and the
+instruments that answer it (`Source`): for the salary questions, the root's
+five views (every collection with precedence, and each collection alone); for
+the rights and obligations, the provisions of the statutes, the takanon, the
+agreements and the circulars that answer the same question, each through its
+own encoded rule, called on the same generated facts.
+
+Nothing here reads a rule: every answer comes from the L4. A source is an L4
+expression over one case's facts, and the module that holds it. Where a
+provision speaks only to a population (Ofek Hadash, Oz LaTmura, the
+recognised-unofficial kindergartens, the training institutions), its `who`
+says so: two sources that disagree because they speak to different people are
+a fact for the reader to weigh, not a defect.
+
+Adding a question is one `Question(...)` below: the facts, how to draw them,
+the simplest value of each (where shrinking a case leads), and the sources.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from datetime import date
+from fractions import Fraction
+from typing import Any, Callable
+
+
+# ---------------------------------------------------------------- the facts
+
+@dataclass(frozen=True)
+class Field:
+    """One fact a question asks. `kind` is bool, int, num, enum or date;
+    `draw` draws it from a random.Random; `simplest` is where shrinking
+    takes it; `choices` are an enum's L4 names; `show` a short label."""
+    name: str
+    kind: str
+    draw: Callable[[random.Random], Any]
+    simplest: Any
+    choices: tuple[str, ...] = ()
+    show: str = ""
+    lo: float | None = None
+    hi: float | None = None
+
+    @property
+    def label(self) -> str:
+        return self.show or self.name
+
+
+def lit(value: Any, kind: str) -> str:
+    """An L4 literal for a fact's value."""
+    if kind == "bool":
+        return "TRUE" if value else "FALSE"
+    if kind == "enum":
+        return f"`{value}`"
+    if kind == "date":
+        d: date = value
+        return f"DATE_FROM_DMY {d.day} {d.month} {d.year}"
+    if kind in ("int", "num"):
+        q = Fraction(value).limit_denominator(10_000)
+        if q.denominator == 1:
+            s = str(q.numerator)
+        else:
+            s = f"{float(q):.4f}".rstrip("0").rstrip(".")
+        return f"({s})" if s.startswith("-") else s
+    raise ValueError(kind)
+
+
+def b(name: str, simplest: bool = False, p: float = 0.5, show: str = "") -> Field:
+    return Field(name, "bool", lambda r: r.random() < p, simplest, show=show)
+
+
+def i(name: str, lo: int, hi: int, simplest: int, show: str = "") -> Field:
+    return Field(name, "int", lambda r: r.randint(lo, hi), simplest, show=show, lo=lo, hi=hi)
+
+
+def n(name: str, lo: float, hi: float, simplest: float, step: float = 0.05, show: str = "") -> Field:
+    def draw(r: random.Random) -> float:
+        k = r.randint(0, round((hi - lo) / step))
+        return round(lo + k * step, 4)
+    return Field(name, "num", draw, simplest, show=show, lo=lo, hi=hi)
+
+
+def e(name: str, choices: list[str], simplest: str | None = None, show: str = "",
+      weights: list[float] | None = None) -> Field:
+    return Field(name, "enum", lambda r: r.choices(choices, weights)[0],
+                 simplest if simplest is not None else choices[0], tuple(choices), show=show)
+
+
+# A record literal cannot sit inside a one-line expression (the parser wants
+# its fields laid out), so a source writes R(type, fields) and the emitter
+# hoists each record to a definition of its own above the #EVAL.
+_RECORDS: list[str] | None = None
+
+
+def collect_records() -> list[str]:
+    """Start collecting the records a source's expression writes."""
+    global _RECORDS
+    _RECORDS = []
+    return _RECORDS
+
+
+def R(typ: str, fields: dict[str, str]) -> str:
+    """A record of L4 type `typ`; returns the name it is defined under."""
+    assert _RECORDS is not None, "R() outside an emitter"
+    body = "\n".join(f"        `{k}` IS {v}" for k, v in fields.items())
+    _RECORDS.append(f"`{typ}` WITH\n{body}")
+    return f"`fuzz record @{len(_RECORDS) - 1}`"
+
+
+# -------------------------------------------------------------- the sources
+
+COLLECTIONS = ("root", "statute", "takanon", "agreement", "circular")
+
+
+@dataclass(frozen=True)
+class Source:
+    """One instrument's answer to a question: `expr(case)` is an L4
+    expression over the case's facts, in `module`. `collection` is one of
+    COLLECTIONS; `governs` marks the root's weighed answer, shown beside the
+    others and never counted in a disagreement (it is one of them by
+    construction). `who` is the population the provision speaks to."""
+    key: str
+    label: str
+    collection: str
+    module: str
+    expr: Callable[[dict], str]
+    who: str = "all teaching employees"
+    governs: bool = False
+    extra: tuple[str, ...] = ()  # further modules the expression names
+
+
+@dataclass
+class Question:
+    key: str
+    area: str            # salary, right or obligation
+    title: str           # English, as the L4 names things
+    hebrew: str          # the site's name for it
+    unit: str
+    fields: list[Field]
+    sources: list[Source]
+    prelude: Callable[[int, dict], str] | None = None  # per-case helper text
+    note: str = ""
+    shared: bool = False  # the sources share one file (the salary root)
+    derived: bool = False  # built from other questions' answers; shown on asking
+
+    def draw(self, rng: random.Random) -> dict:
+        return {f.name: f.draw(rng) for f in self.fields}
+
+    def simplest(self) -> dict:
+        return {f.name: f.simplest for f in self.fields}
+
+
+# ---------------------------------------------------- salary: the root's views
+
+VIEWS = [
+    ("all", "every collection, with precedence", "root", "the law (weighed)"),
+    ("agr", "the agreements alone", "agreement", "agreements"),
+    ("tak", "the takanon alone", "takanon", "takanon"),
+    ("cir", "the circulars alone", "circular", "circulars"),
+    ("sta", "the statutes alone", "statute", "statutes"),
+]
+
+PAY_ITEMS = [
+    ("the 2008 public-sector supplement", "תוספת 2008"),
+    ("the 3% supplement of 2001", "תוספת 2001 (3%)"),
+    ("the 2011 public-sector supplement", "תוספת 2011"),
+    ("the 1994 supplement of a full position", "תוספת הסכם הוראה 94"),
+    ("the Ofek 2022 supplement of a full position", "תוספת אופק 2022"),
+    ("the combined salary of a full position", "השכר המשולב למשרה מלאה"),
+    ("the pedagogical coordinator's allowance rate", "גמול רכז פדגוגי"),
+    ("the mentor's allowance rate", "גמול חונך"),
+    ("the junior-division head's allowance", "גמול ניהול חטיבה צעירה"),
+    ("the role allowances counted", "מספר גמולי התפקיד"),
+]
+
+COMPONENTS = [
+    ("the combined salary", "השכר המשולב"),
+    ("the 3% supplement", "תוספת 3%"),
+    ("the 2008 supplement", "תוספת 2008"),
+    ("the 2011 supplement", "תוספת 2011"),
+    ("the 1994 teaching-agreement supplement", "תוספת הסכם הוראה 94"),
+]
+
+
+def _month(r: random.Random) -> date:
+    return date(r.randint(2014, 2026), r.randint(1, 12), 1)
+
+
+def _salary(r: random.Random) -> float:
+    return round(r.uniform(6_000, 16_000), 2)
+
+
+SALARY_FIELDS = [
+    Field("the salary month", "date", _month, date(2026, 12, 1), show="month"),
+    e("employer", ["employed by the State", "employed by a local authority", "employed by another owning body"],
+      show="employer"),
+    b("paid by the Ofek Hadash tables", True, show="Ofek Hadash"),
+    b("in post-primary education", False, show="post-primary"),
+    b("in the upper division", False, show="upper division"),
+    b("represented by the secondary teachers' organisation", False, 0.3, show="secondary teachers' org."),
+    b("in a population whose 5% step was put off", False, 0.15, show="5% step put off"),
+    Field("combined salary today", "num", _salary, 10_000, show="combined salary today"),
+    Field("salary ratio to December 2007", "num", lambda r: round(r.uniform(1.25, 1.6), 3), 1.4,
+          show="today ÷ Dec 2007"),
+    Field("position fraction", "num", lambda r: r.choice([0.5, 0.67, 0.75, 0.8, 1, 1, 1, 1.1, 1.2]), 1,
+          show="position"),
+    e("the kind of school", ["another school", "a recognised unofficial special-education school",
+                             "a Ma'ayan HaChinuch HaTorani or Chinuch Atzmai primary school",
+                             "a recognised unofficial special-education kindergarten",
+                             "an official junior high of a six-year school"],
+      weights=[6, 1, 1, 1, 1], show="school"),
+    b("holds the pedagogical coordinator's role", False, 0.2, show="ped. coordinator"),
+    Field("the interns the teacher mentors", "int", lambda r: r.choice([0, 0, 0, 1, 2, 3]), 0,
+          show="interns mentored"),
+    b("heads the junior division", False, 0.15, show="heads junior div."),
+    b("coordinates a grade", False, 0.2, show="grade coordinator"),
+    b("is a deputy", False, 0.1, show="deputy"),
+    b("heads a kindergarten", False, 0.1, show="heads kindergarten"),
+    i("the classes in each grade", 1, 8, 4, show="classes per grade"),
+    b("a further role approved by the district manager", False, 0.2, show="3rd role approved"),
+    e("the post in the reform", ["a teacher in the tables", "a principal in the tables",
+                                 "an adjacent junior-high principal in the tables", "a first deputy in the tables"],
+      weights=[8, 1, 1, 1], show="post"),
+    e("the education", ["with a first degree", "with a second degree", "with a doctorate",
+                        "non-academic of senior rank", "non-academic of certified rank",
+                        "non-academic and uncertified"], weights=[5, 4, 1, 1, 1, 1], show="education"),
+    i("the seniority the tables count", 1, 36, 10, show="seniority"),
+    Field("the grade in the tables", "num", lambda r: r.choice([1, 2, 3, 4, 5, 6, 7, 8, 9, 1.5, 2.5]), 5,
+          show="grade"),
+    i("the school's complexity level", 1, 8, 1, show="complexity"),
+]
+
+ROLE_FLAGS = ["holds the pedagogical coordinator's role", "heads the junior division",
+              "coordinates a grade", "is a deputy", "heads a kindergarten"]
+
+
+def teaching_case(c: dict, view: str) -> str:
+    """The L4 `teaching case` for a drawn salary case, asking `view`."""
+    today = Fraction(c["combined salary today"]).limit_denominator(100)
+    ratio = Fraction(c["salary ratio to December 2007"]).limit_denominator(1000)
+    dec07 = round(float(today / ratio), 2)
+    s01 = round(float(today) * 0.03, 2)
+    s01_07 = round(dec07 * 0.03, 2)
+    s08 = round((float(today) + s01) * 0.05, 2)
+    roles = sum(1 for k in ROLE_FLAGS if c[k]) + (1 if c["the interns the teacher mentors"] else 0)
+    v = {
+        "the salary month": lit(c["the salary month"], "date"),
+        "employer": lit(c["employer"], "enum"),
+        "in post-primary education": lit(c["in post-primary education"], "bool"),
+        "in the upper division": lit(c["in the upper division"], "bool"),
+        "represented by the secondary teachers' organisation": lit(c["represented by the secondary teachers' organisation"], "bool"),
+        "in a population whose 5% step was put off": lit(c["in a population whose 5% step was put off"], "bool"),
+        "combined salary today": lit(c["combined salary today"], "num"),
+        "supplement 2001 today": lit(s01, "num"),
+        "supplement 2008 today": lit(s08, "num"),
+        "combined salary in December 2007": lit(dec07, "num"),
+        "supplement 2001 in December 2007": lit(s01_07, "num"),
+        "the kind of school": lit(c["the kind of school"], "enum"),
+        "holds the pedagogical coordinator's role": lit(c["holds the pedagogical coordinator's role"], "bool"),
+        "the interns the teacher mentors": lit(c["the interns the teacher mentors"], "int"),
+        "heads the junior division": lit(c["heads the junior division"], "bool"),
+        "coordinates a grade": lit(c["coordinates a grade"], "bool"),
+        "is a deputy": lit(c["is a deputy"], "bool"),
+        "heads a kindergarten": lit(c["heads a kindergarten"], "bool"),
+        "the classes in each grade": lit(c["the classes in each grade"], "int"),
+        "the roles the teacher holds": lit(roles, "int"),
+        "a further role approved by the district manager": lit(c["a further role approved by the district manager"], "bool"),
+        "paid by the Ofek Hadash tables": lit(c["paid by the Ofek Hadash tables"], "bool"),
+        "the post in the reform": lit(c["the post in the reform"], "enum"),
+        "the education": lit(c["the education"], "enum"),
+        "the seniority the tables count": lit(c["the seniority the tables count"], "int"),
+        "the grade in the tables": lit(c["the grade in the tables"], "num"),
+        "the school's complexity level": lit(c["the school's complexity level"], "int"),
+        "the instruments asked": f"`{view}`",
+    }
+    body = "\n".join(f"        `{k}` IS {x}" for k, x in v.items())
+    return f"`teaching case` WITH\n{body}"
+
+
+def salary_month(c: dict) -> str:
+    principal = c["the post in the reform"] != "a teacher in the tables" and c["paid by the Ofek Hadash tables"]
+    return ("`salary month` WITH\n"
+            f"        `month` IS {lit(c['the salary month'], 'date')}\n"
+            f"        `full-position combined salary` IS {lit(c['combined salary today'], 'num')}\n"
+            f"        `position fraction of the month` IS {lit(c['position fraction'], 'num')}\n"
+            f"        `is a principal` IS {lit(principal, 'bool')}\n"
+            f"        `in a population whose 5% step was postponed` IS {lit(c['in a population whose 5% step was put off'], 'bool')}\n"
+            f"        `1994 supplement per full position` IS 0")
+
+
+def salary_prelude(k: int, c: dict) -> str:
+    return (f"GIVEN v IS A `which instruments`\nGIVETH A `teaching case`\n"
+            f"DECIDE `fuzz case {k} asking` v IS\n    {teaching_case(c, 'X').replace('`X`', 'v')}\n\n"
+            f"`fuzz month {k}` MEANS\n    {salary_month(c)}\n")
+
+
+def _view_sources(call: Callable[[str], str]) -> list[Source]:
+    """The root's five views of one salary question. `call(view)` is the
+    expression with `{k}` where the case's index in the file goes."""
+    return [Source(key, label, coll, "root", (lambda c, view=view: call(view)),
+                   who="as the root weighs them" if key == "all" else f"the {label} alone",
+                   governs=(key == "all"))
+            for key, view, coll, label in VIEWS]
+
+
+def salary_questions() -> list[Question]:
+    qs: list[Question] = []
+    for item, heb in PAY_ITEMS:
+        qs.append(Question(
+            key="pay:" + item.removeprefix("the ").split(" of ")[0].replace(" ", "-")[:28],
+            area="salary", title=item, hebrew=heb,
+            unit="₪ / rate / count", fields=SALARY_FIELDS, shared=True,
+            sources=_view_sources(lambda view, item=item:
+                                  f"`pay item amount` `{item}` (`fuzz case {{k}} asking` `{view}`)"),
+            prelude=salary_prelude))
+    for comp, heb in COMPONENTS:
+        qs.append(Question(
+            key="component:" + comp.removeprefix("the ").replace(" ", "-")[:24],
+            area="salary", title=f"salary component: {comp}", hebrew=heb, unit="₪",
+            fields=SALARY_FIELDS, shared=True,
+            sources=_view_sources(lambda view, comp=comp:
+                                  f"`salary component amount` `{comp}` (`fuzz case {{k}} asking` `{view}`) `fuzz month {{k}}`"),
+            prelude=salary_prelude, derived=True,
+            note="A component no collection speaks for falls back to §1.1's own figure, which reads the "
+                 "case's own combined salary, so where a view does not speak this compares the reform's "
+                 "tables with a figure the fuzzer drew."))
+    qs.append(Question(
+        key="monthly-salary", area="salary", title="the month's salary by the law", hebrew="השכר החודשי",
+        unit="₪", fields=SALARY_FIELDS, shared=True,
+        sources=_view_sources(lambda view:
+                              f"`monthly salary` (`fuzz case {{k}} asking` `{view}`) `fuzz month {{k}}` EMPTY"),
+        prelude=salary_prelude, derived=True,
+        note="No percentage allowances held; role allowances follow the roles the case holds. Built from "
+             "the components, so it repeats their disagreements."))
+    return qs
+
+
+# ------------------------------------------------- rights and obligations
+
+T = "takanon"
+A = "agreement"
+C = "circular"
+S = "statute"
+
+
+def src(key, label, coll, module, expr, who="all teaching employees", extra=()) -> Source:
+    return Source(key, label, coll, module, expr, who, extra=tuple(extra))
+
+
+def L(c: dict, name: str, kind: str = "num") -> str:
+    return lit(c[name], kind)
+
+
+AGE = i("age", 40, 70, 45, show="age")
+EXISTING = b("existing teacher", True, 0.7, show="existing")
+
+age_hours = Question(
+    key="age-hours", area="right", title="weekly hours taken off for age (full position)",
+    hebrew="שעות גיל", unit="hours a week", fields=[AGE, EXISTING],
+    note="The age is the age on 31 December of the school year. Base agreement §26 is the sum of its frontal and individual hours.",
+    sources=[
+        src("tak117", "takanon §1.17", T, "takanon-1-17",
+            lambda c: f"`age reduction in weekly hours` {L(c, 'age')}"),
+        src("tak123", "takanon §1.23", T, "takanon-1-23",
+            lambda c: f"`age hours` (`a checked age case` {L(c, 'age')} 36 36 FALSE FALSE FALSE FALSE FALSE FALSE)"),
+        src("tak11", "takanon §11", T, "11",
+            lambda c: f"`age reduction of takanon §11` {R('training-institution teacher', {'base for the layer': '36', 'age': L(c, 'age')})}",
+            "training institutions"),
+        src("base26", "base agreement §26", A, "base-agreement-26",
+            lambda c: (f"(`the age hours` {L(c, 'existing teacher', 'bool')} TRUE {L(c, 'age')})'s `frontal hours off` PLUS "
+                       f"(`the age hours` {L(c, 'existing teacher', 'bool')} TRUE {L(c, 'age')})'s `individual hours off`"),
+            "Ofek Hadash, primary and junior high"),
+        src("hascam", "completion agreement 29.2.2012", A, "2012-02-29_ofek-hadash_amendment_hascam-hashlama",
+            lambda c: f"`a kindergarten teacher's age-hours reduction` {L(c, 'existing teacher', 'bool')} {L(c, 'age')}",
+            "Ofek Hadash kindergartens"),
+        src("tashag5", 'circular tashag/5', C, "2012-13_tashag_05",
+            lambda c: f"`age hours off the base of circular תשע\"ג/5` `a teacher in circular תשע\"ג/5` 24 {L(c, 'age')}",
+            "Oz LaTmura upper division"),
+        src("tashpag1", 'circular tashpag/1', C, "2022-23_tashpag_01",
+            lambda c: f"`the age-hours reduction of circular תשפ\"ג/1` {L(c, 'age')} {L(c, 'existing teacher', 'bool')}",
+            "recognised unofficial special-education kindergartens, 2022-23"),
+        src("tashpah2", 'circular tashpah/2', C, "2024-25_tashpah_02",
+            lambda c: f"`age hours for a full position` {L(c, 'age')} {L(c, 'existing teacher', 'bool')}",
+            "recognised unofficial special-education kindergartens, 2024-25"),
+        src("tashpo1", 'circular tashpo/1', C, "2025-26_tashpo_01",
+            lambda c: f"`age hours off` {L(c, 'age')} {L(c, 'existing teacher', 'bool')}",
+            "recognised unofficial special-education schools, 2025-26"),
+    ])
+
+SENIORITY = Field("year of seniority", "num",
+                  lambda r: r.randint(0, 40) if r.random() < 0.85 else r.randint(0, 39) + 0.5, 1,
+                  show="seniority year", lo=0, hi=40)
+
+recuperation_days = Question(
+    key="recuperation-days", area="right", title="recuperation (havraa) days by year of seniority",
+    hebrew="ימי הבראה", unit="days", fields=[SENIORITY],
+    note="The 1994 agreement counts whole years completed, so year n is n−1 completed (school year 2024). Circular tashpad/10 prints only the reduced column.",
+    sources=[
+        src("tak17", "takanon §1.7", T, "takanon-1-7",
+            lambda c: f"`recuperation days of takanon §1.7` {L(c, 'year of seniority')}"),
+        src("agr94", "agreement 19.9.1994", A, "1994-09-19_histadrut-hamorim_wage-supplements-1994",
+            lambda c: f"`the havraa days the agreement of 19.9.94 gives in` 2024 {lit(max(0, c['year of seniority'] - 1), 'num')}",
+            "Histadrut HaMorim teachers"),
+        src("oz94", "Oz agreement 1994", A, "1994-08-31_oz-latmura_wage-supplements-1994",
+            lambda c: f"`the havraa days the 1994 Oz agreement gives in` 2024 {lit(max(0, c['year of seniority'] - 1), 'num')}",
+            "Oz LaTmura teachers"),
+        src("tashad7", 'circular tashad/7', C, "2013-14_tashad_07",
+            lambda c: f"`recuperation days of circular תשע\"ד/7` {L(c, 'year of seniority')}", "owners' teachers, 2013-14"),
+        src("tashaz5", 'circular tashaz/5', C, "2016-17_tashaz_05",
+            lambda c: f"`recuperation days of circular תשע\"ז/5` {L(c, 'year of seniority')}", "owners' teachers, 2016-17"),
+        src("tashpag8", 'circular tashpag/8', C, "2022-23_tashpag_08",
+            lambda c: f"`recuperation days of circular תשפ\"ג/8` {L(c, 'year of seniority')}", "owners' teachers, 2022-23"),
+        src("tashpad10", 'circular tashpad/10 (+1)', C, "2023-24_tashpad_10",
+            lambda c: f"`days after the reduction for` {L(c, 'year of seniority')} PLUS 1",
+            "owners' teachers, 2023-24, reduced column plus the day taken off"),
+        src("tashpah11", 'circular tashpah/11', C, "2024-25_tashpah_11",
+            lambda c: f"`recuperation days before the reduction` {L(c, 'year of seniority')}", "owners' teachers, 2024-25"),
+        src("tashpo7", 'circular tashpo/7', C, "2025-26_tashpo_07",
+            lambda c: f"`recuperation days of circular תשפ\"ו/7` {L(c, 'year of seniority')}", "owners' teachers, 2025-26"),
+    ])
+
+CHILDREN = i("children under five", 0, 4, 1, show="children under 5")
+POSITION = n("position fraction", 0.3, 1.5, 1, 0.05, show="position")
+
+daycare = Question(
+    key="daycare", area="right", title="day-care supplement for a mother, by children under five and position",
+    hebrew="תוספת מעונות", unit="₪ a month", fields=[CHILDREN, POSITION],
+    note="The base amounts of 2011 (300 and 200); the yearly index updates are left out.",
+    sources=[
+        src("fw2011", "framework agreement 12.1.2011", A, "2011-01-12_framework-agreement_public-sector_tosefet-2011",
+            lambda c: f"`the 2011 framework day-care supplement for` {L(c, 'children under five')} 300 200 TIMES {L(c, 'position fraction')}",
+            "the public sector (full-position amount × position, as printed)"),
+        src("maonot", "agreement 10.10.2011", A, "2011-10-10_teachers_maonot-childcare-reimbursement",
+            lambda c: f"`the day-care supplement of 10.10.2011 for` {L(c, 'children under five')} {L(c, 'position fraction')}",
+            "State teaching employees"),
+        src("oz47", "Oz founding agreement §47", A, "oz-founding-47",
+            lambda c: f"`the day-care supplement for` {L(c, 'children under five')} 300 200 TIMES {L(c, 'position fraction')}",
+            "Oz LaTmura teachers (full-position amount × position)"),
+        src("tak114", "takanon §1.14", T, "takanon-1-14",
+            lambda c: "`day-care supplement` " + R("day-care claimant", {
+                "is a woman teaching employee who is a mother": "TRUE",
+                "is a widower or divorcé whose children live with him": "FALSE",
+                "children's ages in completed years": ("LIST " + ", ".join(["2"] * c["children under five"])) if c["children under five"] else "EMPTY",
+                "position fraction held": L(c, "position fraction"),
+                "employer gives a day-care discount": "FALSE",
+                "chose the employer's discount": "FALSE",
+                "full-position supplement": f"`the full-position day-care supplement of 10.10.2011 for` {L(c, 'children under five')}",
+            }),
+            "all teaching employees (the amount is §1.14's input: here 10.10.2011's)",
+            extra=["2011-10-10_teachers_maonot-childcare-reimbursement"]),
+        src("tashab5", 'circular tashab/5', C, "2011-12_tashab_05",
+            lambda c: f"`the full-position daycare amount for` {L(c, 'children under five')} TIMES `the daycare position share` " + R("daycare employee", {
+                "in the teaching-staff grade": "TRUE",
+                "employed by an owner of secondary education": "TRUE",
+                "a mother": "TRUE",
+                "a widower or divorced man with the children in his custody": "FALSE",
+                "entitled through section 4(א) of the Equal Employment Opportunities Law": "FALSE",
+                "children under 5": L(c, "children under five"),
+                "position fraction": L(c, "position fraction"),
+                "entitled to salary from the employer and funded by it this month": "TRUE",
+            }),
+            "owners' secondary-education teachers"),
+        src("sachar48", "wages circular 2011-1-48", C, "2011-08-07_sachar_2011-1-48_maonot-base",
+            lambda c: f"`the full-position amount for children` {L(c, 'children under five')} TIMES `the position share paid` {L(c, 'position fraction')}",
+            "the public sector (Commissioner of Wages)"),
+    ])
+
+CHILD_AGE = i("age of the child", 0, 19, 5, show="child's age")
+FAMILY = [b("spouse works", True, 0.6, show="spouse works"),
+          b("spouse self-employed", False, 0.15, show="spouse self-employed"),
+          b("single parent", False, 0.15, show="single parent"),
+          b("sole custody", False, 0.15, show="sole custody")]
+
+
+def _law_family(c: dict, months: int = 12) -> str:
+    return R("a parent's family under the Child Illness Law", {
+        "the spouse is an employee and did not take the absence": L(c, "spouse works", "bool"),
+        "the spouse is self-employed and did not leave the business for it": L(c, "spouse self-employed", "bool"),
+        "the employee is the child's single parent": L(c, "single parent", "bool"),
+        "the child is in the employee's sole custody": L(c, "sole custody", "bool"),
+        "months with the employer": str(months),
+    })
+
+
+def _tak_family(c: dict) -> str:
+    return (f"(`a family for the sick-pay laws` {L(c, 'spouse works', 'bool')} {L(c, 'spouse self-employed', 'bool')} "
+            f"{L(c, 'single parent', 'bool')} {L(c, 'sole custody', 'bool')})")
+
+
+child_illness = Question(
+    key="child-illness", area="right", title="days a year off for a child's illness",
+    hebrew="ימי מחלת ילד", unit="days a year", fields=[CHILD_AGE, *FAMILY],
+    sources=[
+        src("law", "Child Illness Law §1", S, "sick-pay-child-law",
+            lambda c: f"`days a year section 1 of the Child Illness Law gives` {L(c, 'age of the child')} {_law_family(c)}",
+            "every employee"),
+        src("tak125", "takanon §1.25 clause 3", T, "takanon-1-25",
+            lambda c: f"`days a year for a child's illness` {L(c, 'age of the child')} {_tak_family(c)}"),
+    ])
+
+child_malignant = Question(
+    key="child-malignant", area="right", title="days a year off for a child's malignant illness",
+    hebrew="מחלה ממארת של ילד", unit="days a year", fields=[CHILD_AGE, *FAMILY],
+    note="One year with the employer, nothing charged yet.",
+    sources=[
+        src("law", "Child Illness Law §1א", S, "sick-pay-child-law",
+            lambda c: (f"`days left a year under section 1א of the Child Illness Law` {L(c, 'age of the child')} "
+                       f"`a malignant illness of the child` {_law_family(c)} 0"), "every employee"),
+        src("tak125", "takanon §1.25 clause 3א", T, "takanon-1-25",
+            lambda c: f"`days left for a child's malignant illness` {L(c, 'age of the child')} {_tak_family(c)}"),
+    ])
+
+sick_hours = Question(
+    key="sick-hours", area="right", title="sick-day hours a year accrued",
+    hebrew="שעות מחלה בשנה", unit="hours a year",
+    fields=[i("position base hours", 24, 40, 30, show="base hours"),
+            n("position", 0.3, 1.3, 1, 0.05, show="position"),
+            e("school year", ["a year before תשע\"ב", "תשע\"ב of circular תשע\"ג/5", "תשע\"ג of circular תשע\"ג/5",
+                              "תשע\"ד of circular תשע\"ג/5"], show="school year")],
+    sources=[
+        src("tak125", "takanon §1.25", T, "takanon-1-25",
+            lambda c: "`sick-day hours of the year` " + R("sick-hours year", {
+                "position base hours": L(c, "position base hours"),
+                "extent of employment in the year": L(c, "position"),
+                "hours absent from the fixed timetable": "0",
+            })),
+        src("tashag5", 'circular tashag/5', C, "2012-13_tashag_05",
+            lambda c: f"`sick-day hours a year` {L(c, 'position base hours')} {L(c, 'position')} {L(c, 'school year', 'enum')}",
+            "Oz LaTmura upper division"),
+    ])
+
+annual_leave = Question(
+    key="annual-leave", area="right", title="days of annual leave a year (full position)",
+    hebrew="ימי חופשה שנתית", unit="days a year",
+    fields=[i("year of work", 1, 35, 1, show="year of work")],
+    note="The law's floor beside the takanon's days for the populations it gives annual leave to.",
+    sources=[
+        src("law", "Annual Leave Law §3(א)", S, "annual-leave-law",
+            lambda c: f"`days of leave section 3(א) gives for the year` {L(c, 'year of work')}", "every employee"),
+        src("tak81", "takanon §8.1", T, "takanon-8-1",
+            lambda c: "`guide's annual leave days` 1", "guides and instructors"),
+        src("tak14", "takanon §14", T, "14",
+            lambda c: "`ulpan teacher's annual leave days` 1", "ulpan teachers"),
+    ])
+
+notice = Question(
+    key="notice", area="right", title="days of notice before a dismissal",
+    hebrew="הודעה מוקדמת", unit="days",
+    fields=[i("months of work", 1, 36, 1, show="months of work")],
+    note="A substitute's notice in the takanon, beside the law's floor; 22 working days a month.",
+    sources=[
+        src("law", "Advance Notice Law §3", S, "advance-notice-law",
+            lambda c: f"`days of notice section 3 gives an employee on a salary` {L(c, 'months of work')}",
+            "every employee on a monthly salary"),
+        src("tak65", "takanon §6.5", T, "takanon-6-5",
+            lambda c: "`days of notice a substitute is owed` " + R("substitute engagement of takanon §6.5", {
+                "period fixed in advance": "FALSE",
+                "days worked": str(c["months of work"] * 22),
+                "days in two months": "44",
+            }),
+            "post-primary substitutes"),
+    ])
+
+principal_hours = Question(
+    key="principal-hours", area="obligation", title="a principal's frontal teaching hours, by complexity level",
+    hebrew="שעות פרונטליות של מנהל", unit="hours a week",
+    fields=[i("complexity level", 1, 8, 1, show="level")],
+    note="Levels 5–8 exist only from 2015; the 2007 and 2008 tables stop at 4.",
+    sources=[
+        src("fnd2007", "founding agreement 10.9.2007", A, "2007-09-10_ofek-hadash_reform-founding-agreement",
+            lambda c: f"`a principal's frontal hours` {L(c, 'complexity level')}", "Ofek Hadash principals, 2007"),
+        src("base64", "base agreement §64", A, "base-agreement-64",
+            lambda c: f"`a principal's frontal teaching hours` {L(c, 'complexity level')}", "Ofek Hadash principals, 2008"),
+        src("pp2015", "principals' pay 4.3.2015", A, "2015-03-04_ofek-hadash_principals-pay-changes",
+            lambda c: f"`a principal's frontal hours from 1.9.2015` {L(c, 'complexity level')}", "Ofek Hadash principals, from 1.9.2015"),
+        src("tashag3", 'circular tashag/3', C, "2012-13_tashag_03",
+            lambda c: f"`the principal's frontal hours of circular תשע\"ג/3` {L(c, 'complexity level')}",
+            "Ofek Hadash junior highs, 2012-13"),
+        src("tashpad1", 'circular tashpad/1', C, "2023-24_tashpad_01",
+            lambda c: f"`the principal's frontal hours of circular תשפ\"ד/1` {L(c, 'complexity level')}",
+            "independent primaries, 2023-24"),
+    ])
+
+mother_position = Question(
+    key="mother-position", area="right", title="a mother's position (79%): is she entitled?",
+    hebrew="משרת אם", unit="yes / no",
+    fields=[Field("age of the youngest child", "num",
+                  lambda r: r.randint(0, 16) if r.random() < 0.8 else round(r.randint(13, 15) + r.choice([0.25, 0.5, 0.75]), 2),
+                  5, show="youngest child's age", lo=0, hi=16),
+            n("position fraction", 0.5, 1.2, 1, 0.05, show="position")],
+    sources=[
+        src("base7", "base agreement §7", A, "base-agreement-7",
+            lambda c: f"`a mother teacher in base agreement §7` {L(c, 'position fraction')} {L(c, 'age of the youngest child')} `a mother`",
+            "Ofek Hadash"),
+        src("tashpa4", 'circular tashpa/4', C, "2020-21_tashpa_04",
+            lambda c: f"`has a mother's position in circular תשפ\"א/4` {L(c, 'age of the youngest child')} {L(c, 'position fraction')}",
+            "recognised unofficial schools, 2020-21"),
+        src("tashpag1", 'circular tashpag/1', C, "2022-23_tashpag_01",
+            lambda c: f"`entitled to a mother's position in circular תשפ\"ג/1` {L(c, 'age of the youngest child')} {L(c, 'position fraction')}",
+            "recognised unofficial kindergartens, 2022-23"),
+        src("tashpah2", 'circular tashpah/2', C, "2024-25_tashpah_02",
+            lambda c: f"`is entitled to a mother's position` {L(c, 'age of the youngest child')} {L(c, 'position fraction')}",
+            "recognised unofficial kindergartens, 2024-25"),
+    ])
+
+RIGHTS = [age_hours, recuperation_days, daycare, child_illness, child_malignant, sick_hours,
+          notice, principal_hours, mother_position]
+
+
+def all_questions() -> list[Question]:
+    return salary_questions() + RIGHTS
