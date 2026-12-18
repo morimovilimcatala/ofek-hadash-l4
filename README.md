@@ -546,6 +546,17 @@ sections in the order listed). A case where two types that answered give
 different answers is a disagreement; the root's weighed answer is shown
 beside them and is never counted.
 
+Some differences are what the law expects: one type governs the other (an
+agreement over the takanon, a later circular over it, a statute's floor
+keeping the better right). `data/difffuzz-expected.toml` lists them, each
+with the facts it holds for, the type whose answer stands, the reason and
+the provisions that say so (`tools/difffuzz_expected.py` reads it). A case
+every differing pair of which an entry names is shown as EXPECTED, with the
+reason, and is not counted; where the root weighs the case, its answer must
+be the governing type's, or the case stays a disagreement. A difference that
+rests on a reading the lawyer is to review is not listed: it stays a
+disagreement until the reading is settled.
+
 ```sh
 pip install textual            # once; rich comes with it
 python3 tools/difffuzz.py                      # the explorer
@@ -559,7 +570,7 @@ In the explorer, the questions are on the left with how many cases
 disagree; the right shows the cases, each type's answer (green with the
 majority, red against it, ↓ under a statute's floor) and the case under the
 cursor in full, with every instrument of each type and the one that
-answered for it. `m` shrinks that case to the facts the disagreement needs,
+answered for it, and an expected case's reason. `m` shrinks that case to the facts the disagreement needs,
 `e` edits it and asks again, `d` shows every case, `r`/`s` draw another
 seed, `x` writes the report.
 

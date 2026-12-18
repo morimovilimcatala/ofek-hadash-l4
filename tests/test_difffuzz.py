@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import difffuzz as D  # noqa: E402
 import difffuzz_questions as Q  # noqa: E402
 import difffuzz_mcp as M  # noqa: E402
+import difffuzz_expected as E  # noqa: E402
 
 
 class Answers(unittest.TestCase):
@@ -160,6 +161,67 @@ class McpMode(unittest.TestCase):
                 self.assertEqual(r.answers["agr"].key, 3)
                 self.assertEqual(r.verdict(q), "disagree")
             self.assertEqual(target._params, ["item", "case"])
+
+
+class ExpectedList(unittest.TestCase):
+    """data/difffuzz-expected.toml (MMS-912): each entry names a real
+    question, two of its document types and facts it asks; a case is
+    expected only when every pair that differs is named."""
+
+    def setUp(self):
+        self.qs = {q.key: q for q in Q.all_questions()}
+        self.entries = E.load()
+
+    def test_every_entry_is_well_formed(self):
+        self.assertTrue(self.entries)
+        for e in self.entries:
+            q = self.qs.get(e.question)
+            self.assertIsNotNone(q, e.question)
+            colls = {s.collection for s in q.sources if not s.governs}
+            self.assertEqual(len(e.between), 2, e)
+            self.assertLessEqual(e.between, colls, e)
+            self.assertIn(e.governs, E.GOVERNS, e)
+            if e.governs in E.TYPES:
+                self.assertIn(e.governs, e.between, e)
+            if e.governs == "weighed":
+                self.assertTrue(any(s.governs for s in q.sources), e)
+            self.assertLessEqual(set(e.answers), set(e.between), e)
+            fields = {f.name: f for f in q.fields}
+            for name, spec in e.when.items():
+                self.assertIn(name, fields, (e.question, name))
+                choices = getattr(fields[name], "choices", ())
+                if choices:
+                    self.assertLessEqual(set(spec), set(choices), (e.question, name))
+            self.assertTrue(e.reason and e.cites, e)
+
+    def salary_row(self, case, **answers):
+        q = self.qs["pay:2008-public-sector-supplemen"]
+        r = D.Row("#0", dict(q.simplest(), **case))
+        for s in q.sources:
+            v = answers.get("weighed" if s.governs else s.collection, "NOTHING")
+            r.answers[s.key] = D.Answer(v)
+        return q, r
+
+    def test_a_folded_supplement_is_expected(self):
+        q, r = self.salary_row({"paid by the Ofek Hadash tables": True},
+                               weighed="0", agreement="0", takanon="772.63")
+        self.assertEqual(r.verdict(q), "expected")
+        self.assertEqual(r.expected(q)[0].governs, "agreement")
+
+    def test_the_weighed_answer_must_be_the_governing_one(self):
+        q, r = self.salary_row({"paid by the Ofek Hadash tables": True},
+                               weighed="772.63", agreement="0", takanon="772.63")
+        self.assertEqual(r.verdict(q), "disagree")
+
+    def test_outside_its_facts_an_entry_explains_nothing(self):
+        q, r = self.salary_row({"paid by the Ofek Hadash tables": False, "employer": "employed by the State"},
+                               weighed="0", agreement="0", takanon="772.63")
+        self.assertEqual(r.verdict(q), "disagree")
+
+    def test_one_pair_left_over_keeps_the_disagreement(self):
+        q, r = self.salary_row({"paid by the Ofek Hadash tables": True},
+                               weighed="0", agreement="0", takanon="772.63", circular="688.61")
+        self.assertEqual(r.verdict(q), "disagree")
 
 
 class Questions(unittest.TestCase):

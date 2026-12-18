@@ -309,7 +309,8 @@ class FuzzApp(App):
             body.update(Group(head, empty, Text(q.note, style="dim italic")) if q.note else Group(head, empty))
             return
         verdict = r.verdict(q)
-        vstyle = {"disagree": "bold white on red", "agree": "bold black on green", "pending": "yellow",
+        vstyle = {"disagree": "bold white on red", "expected": "bold black on yellow",
+                  "agree": "bold black on green", "pending": "yellow",
                   "error": "bold magenta", "silent": "dim"}[verdict]
         ans = Table(box=None, padding=(0, 1), show_header=True, header_style="dim")
         ans.add_column("source")
@@ -346,6 +347,11 @@ class FuzzApp(App):
                                  style="bold yellow" if sv != simplest[f.name] else "dim"))
             facts.add_row(*cols)
         parts: list[Any] = [head, Text.assemble(f"case {r.cid}  ", (f" {verdict} ", vstyle))]
+        if verdict == "expected":
+            for e in r.expected(q) or []:
+                parts.append(Text.assemble(("expected: ", "bold yellow"),
+                                           f"{' / '.join(sorted(e.between))}, the {e.governs} answer stands. ",
+                                           e.reason, (f"  ({'; '.join(e.cites)})", "dim")))
         floor = r.below_floor(q)
         if floor:
             parts.append(Text("↓ below the statute's floor: " + ", ".join(
