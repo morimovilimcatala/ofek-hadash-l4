@@ -460,9 +460,12 @@ age_hours = Question(
             "recognised unofficial special-education schools, 2025-26"),
     ])
 
+# The year being served, the first being 1 (takanon §1.7.1, F-1.7-b); there
+# is no year 0, where the 1994 agreements' n−1 completed years would read 0
+# completed years as the first year and the takanon gives no row.
 SENIORITY = Field("year of seniority", "num",
-                  lambda r: r.randint(0, 40) if r.random() < 0.85 else r.randint(0, 39) + 0.5, 1,
-                  show="seniority year", lo=0, hi=40)
+                  lambda r: r.randint(1, 40) if r.random() < 0.85 else r.randint(1, 39) + 0.5, 1,
+                  show="seniority year", lo=1, hi=40)
 
 recuperation_days = Question(
     key="recuperation-days", area="right", title="recuperation (havraa) days by year of seniority",
