@@ -30,6 +30,7 @@ back the same way (MMS-661).
 """
 from __future__ import annotations
 
+import copy as copy_module
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -174,6 +175,27 @@ def words(e) -> str:
     return squash("".join(printed(e)))
 
 
+def page_of(item):
+    """A <tocItem>'s printed page, its <inline name="tocPage"> (MMS-907)."""
+    for c in item:
+        if tag(c) == "inline" and c.get("name") == "tocPage":
+            return c
+    return None
+
+
+def without_page(item):
+    """A <tocItem> without its page: the entry, as its table cell printed
+    it (MMS-907)."""
+    page = page_of(item)
+    if page is None:
+        return item
+    copy = copy_module.deepcopy(item)
+    for c in list(copy):
+        if tag(c) == "inline" and c.get("name") == "tocPage":
+            copy.remove(c)
+    return copy
+
+
 def label_of(e) -> tuple[str, str]:
     num = e.find(AKN + "num")
     head = e.find(AKN + "heading")
@@ -269,6 +291,26 @@ def section_rows(sec, notes, holder0: str | None = None) -> list[Row]:
                           for c in tr] for tr in trs]
                 rows.append(Row(f"{holder}/t{tables[holder]}", depth, "text",
                                 cells=cells, spans=spans))
+                continue
+            if t == "toc":
+                # A PRINTED TABLE OF CONTENTS IS A <toc> (MMS-907), a
+                # <tocItem> per entry. The corpus made it from a table of two
+                # columns, the entry and its page, and the page is the item's
+                # <inline name="tocPage">: it stays the table row it was, with
+                # the key it had, so no citation of it moves. A toc printed as
+                # lines, with no page apart, is a paragraph row per entry.
+                items = [c for c in ch if tag(c) == "tocItem"]
+                if any(page_of(i) is not None for i in items):
+                    tables[holder] = tables.get(holder, 0) + 1
+                    cells = [[words(without_page(i)),
+                              words(page_of(i)) if page_of(i) is not None else ""]
+                             for i in items]
+                    rows.append(Row(f"{holder}/t{tables[holder]}", depth, "text",
+                                    cells=cells,
+                                    spans=[[(1, 1)] * len(r) for r in cells]))
+                else:
+                    for i in items:
+                        paragraph(i, holder, depth, counter)
                 continue
             if t == "p":
                 paragraph(ch, holder, depth, counter)
