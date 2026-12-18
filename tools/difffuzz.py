@@ -5,12 +5,15 @@
     python3 tools/difffuzz.py --seed 11 -n 20 # another draw, more cases
     python3 tools/difffuzz.py --report        # no screen: tables + markdown
     python3 tools/difffuzz.py --only rights   # skip the (slow) salary root
+    python3 tools/difffuzz.py --mcp URL --mcp-deployment NAME  # a deployed L4
 
-It draws made-up cases, asks every instrument that answers a question
-(tools/difffuzz_questions.py: the pay items, the salary components and the
-month's salary through the root's five views; the rights and obligations
-through each provision that speaks to them), and lays the answers side by
-side. A case where two sources that answered give different answers is a
+It draws made-up cases and asks each DOCUMENT TYPE (agreements, takanon,
+circulars, statutes) the same question (tools/difffuzz_questions.py: the pay
+items, the salary components and the month's salary through the root's
+views, one per type; the rights and obligations through the provisions that
+speak to them, each type's answer its latest instrument that answers), and
+lays the answers side by side. Instruments of one type are never set against
+each other. A case where two types that answered give different answers is a
 DISAGREEMENT; the root's weighed answer is shown beside them and never
 counted. A disagreement is a lead, not a finding: two provisions may speak to
 different people (each source says whom), or the difference may be a defect
@@ -23,6 +26,10 @@ scratch file's text and the L4 tree's state, so a second run of the same seed
 on the same tree is instant and a changed tree re-asks everything. The salary
 questions share one file importing the root, which takes minutes and several
 GB to load; everything else runs a few files at a time beside it.
+
+MCP mode (`--mcp URL`, tools/difffuzz_mcp.py) asks a deployment of the root
+through an L4 MCP server's `evaluate` tool instead of `l4 run`: the pay items
+only, since the rights are read from modules a deployment does not export.
 
 Shrinking (`m` in the explorer, `--shrink` in the report): a disagreement's
 facts are walked back toward each question's simplest case, field by field,
@@ -50,6 +57,7 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import difffuzz_questions as Q  # noqa: E402
+from difffuzz_mcp import McpJob, McpTarget  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "difffuzz"
@@ -189,7 +197,9 @@ class Job:
         return min(0.97, (time.time() - self.started) / max(1.0, self.estimate))
 
 
-def run_job(job: Job, state: str) -> dict[Any, Answer]:
+def run_job(job: Job | McpJob, state: str) -> dict[Any, Answer]:
+    if isinstance(job, McpJob):
+        return {t: Answer(raw, err) for t, (raw, err) in job.target.run(job).items()}
     text, tags = job.text()
     digest = hashlib.sha256((state + "\0" + text).encode()).hexdigest()
     cached = CACHE / f"{digest}.json"
@@ -284,6 +294,18 @@ def salary_job(cases: list[tuple[str, dict]], wanted: list[tuple[Q.Question, Q.S
     return job
 
 
+def mcp_job(target: McpTarget, cases: list[tuple[str, dict]], wanted: list[tuple[Q.Question, Q.Source]],
+            name: str) -> McpJob:
+    """The salary file's questions, asked of a deployment: each pay item
+    (its question's title is the item's L4 name) through each view."""
+    view = {k: v for k, v, _, _ in Q.VIEWS}
+    job = McpJob(name, target)
+    for cid, case in cases:
+        for q, s in wanted:
+            job.calls.append(((q.key, s.key, cid), q.title, Q.teaching_case_json(case, view[s.key])))
+    return job
+
+
 def module_job(q: Q.Question, s: Q.Source, cases: list[tuple[str, dict]], name: str) -> Job:
     job = Job(name, s.module, [s.module, *s.extra])
     for cid, case in cases:
@@ -296,6 +318,23 @@ def module_job(q: Q.Question, s: Q.Source, cases: list[tuple[str, dict]], name: 
 
 # ------------------------------------------------------------------ a run
 
+def by_type(q: Q.Question, answers: dict[str, Answer], chosen: dict[str, str] | None = None) -> None:
+    """Add each document type's answer to `answers`, once all its
+    instruments have answered: the first that answers, in the type's
+    precedence (Q.by_type); NOTHING where none does."""
+    for side in q.sources:
+        if not side.members or not all(m.key in answers for m in side.members):
+            continue
+        speaking = [m for m in side.members if answers[m.key].answered]
+        if speaking:
+            answers[side.key] = answers[speaking[0].key]
+            if chosen is not None:
+                chosen[side.key] = speaking[0].label
+        else:
+            errors = [answers[m.key].error for m in side.members if answers[m.key].error]
+            answers[side.key] = Answer(None, errors[0]) if errors else Answer("NOTHING")
+
+
 @dataclass
 class Row:
     """One case of one question: its facts and every source's answer."""
@@ -305,6 +344,7 @@ class Row:
     shrunk: dict | None = None
     shrinking: bool = False
     pair: tuple[str, str] | None = None
+    chosen: dict[str, str] = field(default_factory=dict)  # type -> the instrument that answered
 
     def verdict(self, q: Q.Question) -> str:
         """'pending', 'agree', 'disagree', 'error' or 'silent'."""
@@ -350,9 +390,12 @@ class Run:
     UI reading while workers write: rows are filled in place."""
 
     def __init__(self, seed: int, n: int, only: str = "all", workers: int = 3,
-                 on_change: Callable[[], None] | None = None, derived: bool = False) -> None:
-        self.seed, self.n, self.workers = seed, n, workers
+                 on_change: Callable[[], None] | None = None, derived: bool = False,
+                 mcp: McpTarget | None = None) -> None:
+        self.seed, self.n, self.workers, self.mcp = seed, n, workers, mcp
         everything = Q.all_questions()
+        if mcp:  # a deployment exports the pay items' rule, nothing else
+            everything = [q for q in everything if q.area == "salary" and not q.derived]
         self.questions = [q for q in everything
                           if (only == "all" or only == q.key
                               or (only == "salary" and q.area == "salary")
@@ -361,6 +404,8 @@ class Run:
         # the salary file asks every salary question, shown or not: one root
         # load answers them all, and the file (so the cache) stays the same
         self.shared = [q for q in everything if q.shared] if any(q.shared for q in self.questions) else []
+        if mcp:
+            self.shared = list(self.questions)
         self.rows: dict[str, list[Row]] = {}
         self.jobs: list[Job] = []
         self.on_change = on_change or (lambda: None)
@@ -399,7 +444,7 @@ class Run:
         if rows_by_case:
             cases = [(cid, c) for cid, (c, _) in rows_by_case.items()]
             wanted = [(q, s) for q in salary for s in q.sources]
-            job = salary_job(cases, wanted, f"salary-{self.seed}-{len(self.jobs)}")
+            job = self.salary_job(cases, wanted, f"salary-{self.seed}-{len(self.jobs)}")
             planned.append((job, self.fill))
         for q in self.questions:
             if q.shared:
@@ -407,16 +452,30 @@ class Run:
             pending = [(r.cid, r.case) for r in self.rows[q.key] if not r.answers]
             if not pending:
                 continue
-            for s in q.sources:
+            for s in q.asked():
                 planned.append((module_job(q, s, pending, f"{q.key}-{s.key}-{self.seed}-{len(self.jobs)}"),
                                 self.fill))
         return planned
 
+    def salary_job(self, cases: list[tuple[str, dict]], wanted: list[tuple[Q.Question, Q.Source]],
+                   name: str) -> Job | McpJob:
+        if self.mcp:
+            return mcp_job(self.mcp, cases, wanted, name)
+        return salary_job(cases, wanted, name)
+
     def fill(self, answers: dict[Any, Answer]) -> None:
+        touched = set()
         for (qkey, skey, cid), a in answers.items():
             for r in self.rows.get(qkey, []):
                 if r.cid == cid:
                     r.answers[skey] = a
+                    touched.add((qkey, id(r)))
+        byq = {q.key: q for q in self.questions}
+        for qkey, rows in self.rows.items():
+            if qkey in byq:
+                for r in rows:
+                    if (qkey, id(r)) in touched:
+                        by_type(byq[qkey], r.answers, r.chosen)
 
     def execute(self, planned: list[tuple[Job, Callable]]) -> None:
         with self.lock:
@@ -442,6 +501,8 @@ class Run:
                 f.result()
 
     def go(self) -> None:
+        if self.mcp:
+            self.say(f"asking {self.mcp.deployment} at {self.mcp.url} over MCP: the pay items only")
         self.say(f"seed {self.seed}: {len(self.questions)} questions × {self.n} cases")
         self.execute(self.plan())
         d = sum(1 for q in self.questions for r in self.rows[q.key] if r.verdict(q) == "disagree")
@@ -466,11 +527,11 @@ class Run:
         self.rows[q.key].append(row)
         self.on_change()
         if q.shared:
-            job = salary_job([(cid, case)], [(q, s) for s in q.sources], f"ask-{q.key[:20]}-{int(time.time())}")
+            job = self.salary_job([(cid, case)], [(q, s) for s in q.sources], f"ask-{q.key[:20]}-{int(time.time())}")
             plan = [(job, self.fill)]
         else:
             plan = [(module_job(q, s, [(cid, case)], f"ask-{q.key}-{s.key}-{int(time.time())}"), self.fill)
-                    for s in q.sources]
+                    for s in q.asked()]
         self.execute(plan)
         return row
 
@@ -488,7 +549,7 @@ class Run:
             return row.case
         row.pair, row.shrinking = pair, True
         self.on_change()
-        sources = [s for s in q.sources if s.key in pair]
+        sources = [m for s in q.sources if s.key in pair for m in (s.members or (s,))]
         simplest = q.simplest()
         current = dict(row.case)
 
@@ -552,11 +613,13 @@ class Run:
                 out[cid][skey] = a
 
         if q.shared:
-            plan = [(salary_job(cases, [(q, s) for s in sources], f"shrink-{int(time.time() * 1000)}"), sink)]
+            plan = [(self.salary_job(cases, [(q, s) for s in sources], f"shrink-{int(time.time() * 1000)}"), sink)]
         else:
             plan = [(module_job(q, s, cases, f"shrink-{q.key}-{s.key}-{int(time.time() * 1000)}"), sink)
                     for s in sources]
         self.execute(plan)
+        for answers in out.values():
+            by_type(q, answers)
         return out
 
 
@@ -584,7 +647,9 @@ def diff_facts(q: Q.Question, case: dict) -> list[str]:
 
 def markdown(run: Run) -> str:
     lines = [f"# L4 diff fuzz, seed {run.seed}", "",
-             f"{len(run.questions)} questions × {run.n} cases, tree `{run.state[:12]}`.", ""]
+             f"{len(run.questions)} questions × {run.n} cases, "
+             + (f"asked of the deployment `{run.mcp.deployment}` at {run.mcp.url} over MCP."
+                if run.mcp else f"tree `{run.state[:12]}`."), ""]
     for q in run.questions:
         rows = run.rows[q.key]
         bad = [r for r in rows if r.verdict(q) == "disagree"]
@@ -608,7 +673,7 @@ def report(args: argparse.Namespace) -> int:
     from rich.table import Table
 
     con = Console()
-    run = Run(args.seed, args.n, args.only, args.workers, derived=args.derived)
+    run = Run(args.seed, args.n, args.only, args.workers, derived=args.derived, mcp=mcp_target(args))
     prog = Progress(TextColumn("[bold]{task.description}"), BarColumn(), TextColumn("{task.fields[label]}"),
                     TimeElapsedColumn(), console=con)
     task = prog.add_task(f"asking the L4 (seed {args.seed})", total=1.0, label="")
@@ -659,6 +724,13 @@ def report(args: argparse.Namespace) -> int:
 
 # ----------------------------------------------------------- the explorer
 
+def mcp_target(args: argparse.Namespace) -> McpTarget | None:
+    if not getattr(args, "mcp", None):
+        return None
+    return McpTarget(args.mcp, args.mcp_deployment, args.mcp_function, args.mcp_token_env,
+                     workers=max(4, args.workers * 2), cache=CACHE)
+
+
 def explorer(args: argparse.Namespace) -> int:
     from difffuzz_tui import FuzzApp
     FuzzApp(args).run()
@@ -676,8 +748,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shrink", action="store_true", help="with --report: shrink each rights disagreement")
     ap.add_argument("--derived", action="store_true",
                     help="also show the salary components and the month's salary, built from the pay items")
+    ap.add_argument("--mcp", metavar="URL", default=os.environ.get("DIFFFUZZ_MCP_URL"),
+                    help="ask a deployed root over MCP instead of `l4 run` (the pay items only)")
+    ap.add_argument("--mcp-deployment", default=os.environ.get("DIFFFUZZ_MCP_DEPLOYMENT", "root"),
+                    help="the deployment of l4/roots/root.l4 (default: root, `l4 deploy`'s name for it)")
+    ap.add_argument("--mcp-function", default="pay item amount", help="the exported rule asked")
+    ap.add_argument("--mcp-token-env", default="L4_MCP_TOKEN",
+                    help="the environment variable holding a bearer token, if the server wants one")
     args = ap.parse_args(argv)
-    ensure_lean()
+    if not args.mcp:
+        ensure_lean()
     return report(args) if args.report else explorer(args)
 
 

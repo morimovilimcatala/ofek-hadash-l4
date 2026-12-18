@@ -531,15 +531,18 @@ Bumping `L4_COMMIT` means re-running it, and checking the patch still applies.
 
 ## Diff fuzzing
 
-`tools/difffuzz.py` (`make fuzz`) draws made-up cases and asks every
-instrument that answers the same question, then lays the answers side by
-side. The questions are in `tools/difffuzz_questions.py`: the root's pay
-items, salary components and month's salary, each through its five views
-(every collection with precedence, and the agreements, the takanon, the
-circulars and the statutes alone), and the rights and obligations several
+`tools/difffuzz.py` (`make fuzz`) draws made-up cases and asks each
+document type (the agreements, the takanon, the circulars, the statutes)
+the same question, then lays the answers side by side. Instruments of one
+type are never set against each other. The questions are in
+`tools/difffuzz_questions.py`: the root's pay items, salary components and
+month's salary, each through the root's views (every collection with
+precedence, and each type alone), and the rights and obligations several
 provisions answer on their own (age hours, recuperation days, the day-care
 supplement, a child's illness, sick hours, notice, a principal's frontal
-hours, a mother's position). A case where two sources that answered give
+hours, a mother's position), where a type's answer is its latest
+instrument that answers (the later over the earlier; the takanon's
+sections in the order listed). A case where two types that answered give
 different answers is a disagreement; the root's weighed answer is shown
 beside them and is never counted.
 
@@ -549,18 +552,27 @@ python3 tools/difffuzz.py                      # the explorer
 python3 tools/difffuzz.py --seed 11 -n 20      # another draw, more cases
 python3 tools/difffuzz.py --only rights        # leave out the salary root
 python3 tools/difffuzz.py --report --shrink    # no screen: tables + build/difffuzz/report-<seed>.md
+python3 tools/difffuzz.py --mcp URL --mcp-deployment NAME   # a deployed root, over MCP
 ```
 
 In the explorer, the questions are on the left with how many cases
-disagree; the right shows the cases, each source's answer (green with the
+disagree; the right shows the cases, each type's answer (green with the
 majority, red against it, ↓ under a statute's floor) and the case under the
-cursor in full. `m` shrinks that case to the facts the disagreement needs,
+cursor in full, with every instrument of each type and the one that
+answered for it. `m` shrinks that case to the facts the disagreement needs,
 `e` edits it and asks again, `d` shows every case, `r`/`s` draw another
 seed, `x` writes the report.
 
 A disagreement is a lead, not a finding: two provisions may speak to
-different people (each source says whom), or the difference may be a flaw
-in the text or in our L4. Every answer comes from `l4 run` on scratch files
-under `build/difffuzz/`, against `build/l4-lean/`, cached by the file and
-the state of `l4/`. The salary questions share one file importing the root,
-which takes a few minutes and several GB; one root runs at a time.
+different people (each instrument says whom), or the difference may be a
+flaw in the text or in our L4. Every answer comes from `l4 run` on scratch
+files under `build/difffuzz/`, against `build/l4-lean/`, cached by the file
+and the state of `l4/`. The salary questions share one file importing the
+root, which takes a few minutes and several GB; one root runs at a time.
+
+MCP mode (`tools/difffuzz_mcp.py`) asks a deployment of `l4/roots/root.l4`
+(`l4 deploy`) through an L4 MCP server's `evaluate` tool instead of
+`l4 run`: the same cases and the same views, as JSON arguments. It asks the
+pay items only, because the rights are read from modules a deployment does
+not export. A bearer token, where the server wants one, is read from
+`L4_MCP_TOKEN` (`--mcp-token-env` names another variable).

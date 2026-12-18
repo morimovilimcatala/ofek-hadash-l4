@@ -16,7 +16,6 @@ import argparse
 import threading
 import time
 from datetime import date
-from fractions import Fraction
 from typing import Any
 
 from rich.console import Group
@@ -200,8 +199,9 @@ class FuzzApp(App):
     def start(self, seed: int) -> None:
         self.args.seed = seed
         self.run_ = D.Run(seed, self.args.n, self.args.only, self.args.workers, on_change=self.dirty.set,
-                          derived=getattr(self.args, "derived", False))
-        self.sub_title = f"seed {seed} · {self.args.n} cases a question · tree {self.run_.state[:9]}"
+                          derived=getattr(self.args, "derived", False), mcp=D.mcp_target(self.args))
+        self.sub_title = (f"seed {seed} · {self.args.n} cases a question · "
+                          + (f"MCP {self.run_.mcp.deployment}" if self.run_.mcp else f"tree {self.run_.state[:9]}"))
         qt = self.query_one("#questions", DataTable)
         qt.clear()
         for q in self.run_.questions:
@@ -320,7 +320,16 @@ class FuzzApp(App):
             name, style = COLL[s.collection]
             a = r.answers.get(s.key)
             ans.add_row(s.label, Text(name, style=style), cell(r, q, s),
-                        (a.error[:120] if a and a.error else s.who))
+                        (a.error[:120] if a and a.error else
+                         f"from {r.chosen[s.key]}" if s.key in r.chosen else
+                         "none of its instruments answers" if s.members else s.who))
+            # a document type's side: its instruments, the one that answered first
+            for m in s.members:
+                ma = r.answers.get(m.key)
+                picked = r.chosen.get(s.key) == m.label
+                ans.add_row(Text(("  ▸ " if picked else "    ") + m.label, style="bold" if picked else "dim"), "",
+                            Text(ma.show() if ma else "…", style="bold" if picked else "dim"),
+                            Text(m.who, style="dim"))
         facts = Table(box=None, padding=(0, 1), show_header=True, header_style="dim")
         facts.add_column("fact")
         facts.add_column("this case")

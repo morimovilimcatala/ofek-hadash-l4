@@ -24,10 +24,14 @@ the simplest value of each (where shrinking a case leads), and the sources.
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, replace
 from datetime import date
 from fractions import Fraction
+from pathlib import Path
 from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 # ---------------------------------------------------------------- the facts
@@ -132,6 +136,7 @@ class Source:
     who: str = "all teaching employees"
     governs: bool = False
     extra: tuple[str, ...] = ()  # further modules the expression names
+    members: tuple["Source", ...] = ()  # a document type's instruments, in precedence
 
 
 @dataclass
@@ -153,6 +158,49 @@ class Question:
 
     def simplest(self) -> dict:
         return {f.name: f.simplest for f in self.fields}
+
+    def asked(self) -> list[Source]:
+        """What is asked of the L4: each type's instruments, or the sources."""
+        out: list[Source] = []
+        for s in self.sources:
+            out += list(s.members) if s.members else [s]
+        return out
+
+
+# --------------------------------------------------- one side per document type
+
+TYPE_LABELS = {"agreement": "agreements", "takanon": "takanon", "circular": "circulars", "statute": "statutes"}
+
+
+def module_date(module: str) -> date | None:
+    """The date an instrument carries in its corpus path: a document's own
+    date (2011-10-10_…), or a school year's first of September (2012-13_…)."""
+    path = str((ROOT / "l4" / "modules" / f"{module}.l4").resolve())
+    m = re.findall(r"(\d{4})-(\d{2})-(\d{2})_", path)
+    if m:
+        y, mo, d = map(int, m[-1])
+        return date(y, mo, d)
+    m = re.findall(r"/(\d{4})-\d{2}_", path)
+    return date(int(m[-1]), 9, 1) if m else None
+
+
+def by_type(q: Question) -> Question:
+    """q with one side per document type (agreements, takanon, circulars,
+    statutes), never one instrument against another of its own type. A type's
+    answer is its latest instrument that answers, the later over the earlier,
+    as the collection roots rule; the takanon's sections, undated, in the
+    order listed (the general section first)."""
+    sides = []
+    for coll in TYPE_LABELS:
+        mine = [s for s in q.sources if s.collection == coll]
+        if not mine:
+            continue
+        order = sorted(range(len(mine)), key=lambda k: (module_date(mine[k].module) is None,
+                                                        -(module_date(mine[k].module) or date.min).toordinal(), k))
+        members = tuple(mine[k] for k in order)
+        sides.append(Source(coll, TYPE_LABELS[coll], coll, "", lambda c: "",
+                            who="; ".join(f"{m.label}: {m.who}" for m in members), members=members))
+    return replace(q, sources=sides)
 
 
 # ---------------------------------------------------- salary: the root's views
@@ -239,8 +287,9 @@ ROLE_FLAGS = ["holds the pedagogical coordinator's role", "heads the junior divi
               "coordinates a grade", "is a deputy", "heads a kindergarten"]
 
 
-def teaching_case(c: dict, view: str) -> str:
-    """The L4 `teaching case` for a drawn salary case, asking `view`."""
+def case_facts(c: dict, view: str) -> list[tuple[str, Any, str]]:
+    """The `teaching case` fields for a drawn salary case, asking `view`:
+    (field, value, kind), rendered to L4 below and to JSON for MCP mode."""
     today = Fraction(c["combined salary today"]).limit_denominator(100)
     ratio = Fraction(c["salary ratio to December 2007"]).limit_denominator(1000)
     dec07 = round(float(today / ratio), 2)
@@ -249,37 +298,57 @@ def teaching_case(c: dict, view: str) -> str:
     s08 = round((float(today) + s01) * 0.05, 2)
     roles = sum(1 for k in ROLE_FLAGS if c[k]) + (1 if c["the interns the teacher mentors"] else 0)
     v = {
-        "the salary month": lit(c["the salary month"], "date"),
-        "employer": lit(c["employer"], "enum"),
-        "in post-primary education": lit(c["in post-primary education"], "bool"),
-        "in the upper division": lit(c["in the upper division"], "bool"),
-        "represented by the secondary teachers' organisation": lit(c["represented by the secondary teachers' organisation"], "bool"),
-        "in a population whose 5% step was put off": lit(c["in a population whose 5% step was put off"], "bool"),
-        "combined salary today": lit(c["combined salary today"], "num"),
-        "supplement 2001 today": lit(s01, "num"),
-        "supplement 2008 today": lit(s08, "num"),
-        "combined salary in December 2007": lit(dec07, "num"),
-        "supplement 2001 in December 2007": lit(s01_07, "num"),
-        "the kind of school": lit(c["the kind of school"], "enum"),
-        "holds the pedagogical coordinator's role": lit(c["holds the pedagogical coordinator's role"], "bool"),
-        "the interns the teacher mentors": lit(c["the interns the teacher mentors"], "int"),
-        "heads the junior division": lit(c["heads the junior division"], "bool"),
-        "coordinates a grade": lit(c["coordinates a grade"], "bool"),
-        "is a deputy": lit(c["is a deputy"], "bool"),
-        "heads a kindergarten": lit(c["heads a kindergarten"], "bool"),
-        "the classes in each grade": lit(c["the classes in each grade"], "int"),
-        "the roles the teacher holds": lit(roles, "int"),
-        "a further role approved by the district manager": lit(c["a further role approved by the district manager"], "bool"),
-        "paid by the Ofek Hadash tables": lit(c["paid by the Ofek Hadash tables"], "bool"),
-        "the post in the reform": lit(c["the post in the reform"], "enum"),
-        "the education": lit(c["the education"], "enum"),
-        "the seniority the tables count": lit(c["the seniority the tables count"], "int"),
-        "the grade in the tables": lit(c["the grade in the tables"], "num"),
-        "the school's complexity level": lit(c["the school's complexity level"], "int"),
-        "the instruments asked": f"`{view}`",
+        "the salary month": (c["the salary month"], "date"),
+        "employer": (c["employer"], "enum"),
+        "in post-primary education": (c["in post-primary education"], "bool"),
+        "in the upper division": (c["in the upper division"], "bool"),
+        "represented by the secondary teachers' organisation": (c["represented by the secondary teachers' organisation"], "bool"),
+        "in a population whose 5% step was put off": (c["in a population whose 5% step was put off"], "bool"),
+        "combined salary today": (c["combined salary today"], "num"),
+        "supplement 2001 today": (s01, "num"),
+        "supplement 2008 today": (s08, "num"),
+        "combined salary in December 2007": (dec07, "num"),
+        "supplement 2001 in December 2007": (s01_07, "num"),
+        "the kind of school": (c["the kind of school"], "enum"),
+        "holds the pedagogical coordinator's role": (c["holds the pedagogical coordinator's role"], "bool"),
+        "the interns the teacher mentors": (c["the interns the teacher mentors"], "int"),
+        "heads the junior division": (c["heads the junior division"], "bool"),
+        "coordinates a grade": (c["coordinates a grade"], "bool"),
+        "is a deputy": (c["is a deputy"], "bool"),
+        "heads a kindergarten": (c["heads a kindergarten"], "bool"),
+        "the classes in each grade": (c["the classes in each grade"], "int"),
+        "the roles the teacher holds": (roles, "int"),
+        "a further role approved by the district manager": (c["a further role approved by the district manager"], "bool"),
+        "paid by the Ofek Hadash tables": (c["paid by the Ofek Hadash tables"], "bool"),
+        "the post in the reform": (c["the post in the reform"], "enum"),
+        "the education": (c["the education"], "enum"),
+        "the seniority the tables count": (c["the seniority the tables count"], "int"),
+        "the grade in the tables": (c["the grade in the tables"], "num"),
+        "the school's complexity level": (c["the school's complexity level"], "int"),
+        "the instruments asked": (view, "enum"),
     }
-    body = "\n".join(f"        `{k}` IS {x}" for k, x in v.items())
+    return [(k, x, kind) for k, (x, kind) in v.items()]
+
+
+def teaching_case(c: dict, view: str) -> str:
+    """The L4 `teaching case` for a drawn salary case, asking `view`."""
+    body = "\n".join(f"        `{k}` IS {lit(x, kind)}" for k, x, kind in case_facts(c, view))
     return f"`teaching case` WITH\n{body}"
+
+
+def json_value(value: Any, kind: str) -> Any:
+    """A fact as a JSON argument: a date as ISO, an enum by its name, a
+    number as a number."""
+    if kind == "date":
+        return value.isoformat()
+    if kind in ("int", "num"):
+        q = Fraction(value).limit_denominator(10_000)
+        return q.numerator if q.denominator == 1 else float(q)
+    return value
+
+
+def teaching_case_json(c: dict, view: str) -> dict:
+    return {k: json_value(x, kind) for k, x, kind in case_facts(c, view)}
 
 
 def salary_month(c: dict) -> str:
@@ -613,4 +682,4 @@ RIGHTS = [age_hours, recuperation_days, daycare, child_illness, child_malignant,
 
 
 def all_questions() -> list[Question]:
-    return salary_questions() + RIGHTS
+    return salary_questions() + [by_type(q) for q in RIGHTS]
