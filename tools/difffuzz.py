@@ -15,7 +15,10 @@ speak to them, each type's answer its latest instrument that answers), and
 lays the answers side by side. Instruments of one type are never set against
 each other. A case where two types that answered give different answers is a
 DISAGREEMENT; the root's weighed answer is shown beside them and never
-counted. A disagreement is a lead, not a finding: two provisions may speak to
+counted. A disagreement every pair of which data/difffuzz-expected.toml
+names, a difference the law expects because one type governs the other
+(tools/difffuzz_expected.py), is shown as EXPECTED, with its reason, and not
+counted either. A disagreement is a lead, not a finding: two provisions may speak to
 different people (each source says whom), or the difference may be a defect
 in the text or in our L4. Read the rows before filing anything.
 
@@ -59,6 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import difffuzz_questions as Q  # noqa: E402
 from difffuzz_mcp import McpJob, McpTarget  # noqa: E402
 import difffuzz_bounds as B  # noqa: E402
+import difffuzz_expected as E  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "difffuzz"
@@ -348,16 +352,27 @@ class Row:
     chosen: dict[str, str] = field(default_factory=dict)  # type -> the instrument that answered
 
     def verdict(self, q: Q.Question) -> str:
-        """'pending', 'agree', 'disagree', 'error' or 'silent'."""
+        """'pending', 'agree', 'disagree', 'expected', 'error' or 'silent'.
+        'expected' is a disagreement every pair of which the expected list
+        (data/difffuzz-expected.toml) explains."""
         live = [s for s in q.sources if not s.governs]
         if any(s.key not in self.answers for s in live):
             return "pending"
         keys = {self.answers[s.key].key for s in live if self.answers[s.key].answered}
         if len(keys) > 1:
-            return "disagree"
+            return "expected" if self.expected(q) else "disagree"
         if any(self.answers[s.key].error for s in live):
             return "error"
         return "agree" if keys else "silent"
+
+    def expected(self, q: Q.Question) -> list[E.Entry] | None:
+        """The expected list's entries that explain this case's differences,
+        or None where one is left unexplained."""
+        by_type = {s.collection: self.answers[s.key].key for s in q.sources
+                   if not s.governs and s.key in self.answers and self.answers[s.key].answered}
+        weighed = next((self.answers[s.key].key for s in q.sources
+                        if s.governs and s.key in self.answers and self.answers[s.key].answered), None)
+        return E.explain(q.key, self.case, by_type, weighed)
 
     def majority(self, q: Q.Question) -> Any:
         c = Counter(self.answers[s.key].key for s in q.sources
@@ -528,8 +543,9 @@ class Run:
             self.say(f"asking {self.mcp.deployment} at {self.mcp.url} over MCP: the pay items only")
         self.say(f"seed {self.seed}: {len(self.questions)} questions × {self.n} cases")
         self.execute(self.plan())
-        d = sum(1 for q in self.questions for r in self.rows[q.key] if r.verdict(q) == "disagree")
-        self.say(f"done in {(time.time() - self.started) / 60:.1f} min: {d} disagreeing cases")
+        v = [r.verdict(q) for q in self.questions for r in self.rows[q.key]]
+        self.say(f"done in {(time.time() - self.started) / 60:.1f} min: {v.count('disagree')} disagreeing cases"
+                 f", {v.count('expected')} expected")
 
     def progress(self) -> tuple[float, str]:
         jobs = list(self.jobs)
@@ -676,7 +692,9 @@ def markdown(run: Run) -> str:
     for q in run.questions:
         rows = run.rows[q.key]
         bad = [r for r in rows if r.verdict(q) == "disagree"]
-        lines += [f"## {q.title} ({q.hebrew}) — {len(bad)}/{len(rows)} disagree", ""]
+        known = [r for r in rows if r.verdict(q) == "expected"]
+        lines += [f"## {q.title} ({q.hebrew}) — {len(bad)}/{len(rows)} disagree"
+                  + (f", {len(known)} expected" if known else ""), ""]
         if q.note:
             lines += [q.note, ""]
         heads = [s.label for s in q.sources]
@@ -685,6 +703,14 @@ def markdown(run: Run) -> str:
             cells = [r.answers[s.key].show() if s.key in r.answers else "…" for s in q.sources]
             facts = "; ".join(diff_facts(q, r.shrunk or r.case)) or "the simplest case"
             lines.append(f"| {r.cid}{' (shrunk)' if r.shrunk else ''} | " + " | ".join(cells) + f" | {facts} |")
+        if known:
+            why: dict[E.Entry, list[str]] = {}
+            for r in known:
+                for e in r.expected(q) or []:
+                    why.setdefault(e, []).append(r.cid)
+            lines += ["", "Expected, and not counted (data/difffuzz-expected.toml):", ""]
+            lines += [f"- {' '.join(cids)}: {' / '.join(sorted(e.between))}, the {e.governs} answer stands. {e.reason}"
+                      for e, cids in why.items()]
         lines += ["", "Who each source speaks to: " + "; ".join(f"{s.label}: {s.who}" for s in q.sources), ""]
     return "\n".join(lines)
 
@@ -723,7 +749,9 @@ def report(args: argparse.Namespace) -> int:
     for q in run.questions:
         rows = run.rows[q.key]
         bad = [r for r in rows if r.verdict(q) == "disagree"]
-        tbl = Table(title=f"{q.title} — {len(bad)}/{len(rows)} disagree", title_justify="left")
+        known = sum(r.verdict(q) == "expected" for r in rows)
+        tbl = Table(title=f"{q.title} — {len(bad)}/{len(rows)} disagree" + (f", {known} expected" if known else ""),
+                    title_justify="left")
         tbl.add_column("case")
         for s in q.sources:
             tbl.add_column(s.label, justify="right", style="bold" if s.governs else "")
