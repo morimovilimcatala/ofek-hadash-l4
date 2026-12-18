@@ -550,10 +550,15 @@ Some differences are what the law expects: one type governs the other (an
 agreement over the takanon, a later circular over it, a statute's floor
 keeping the better right). `data/difffuzz-expected.toml` lists them, each
 with the facts it holds for, the type whose answer stands, the reason and
-the provisions that say so (`tools/difffuzz_expected.py` reads it). A case
-every differing pair of which an entry names is shown as EXPECTED, with the
-reason, and is not counted; where the root weighs the case, its answer must
-be the governing type's, or the case stays a disagreement. A difference that
+the provisions that say so (`tools/difffuzz_expected.py` reads it), and each
+side's known answer as a formula over the case's facts. A case is shown as
+EXPECTED, with the reason, and is not counted only where two checks hold for
+every differing pair, and they are kept apart: the sources differ as known
+(each pinned side answers its formula, so a losing side that drifts is not
+hidden), and the calculator chose right (the root's weighed answer is the
+governing type's, or the entry's own formula where a third instrument
+governs). A case an entry names that fails either check stays a
+disagreement, and the report says which check failed. A difference that
 rests on a reading the lawyer is to review is not listed: it stays a
 disagreement until the reading is settled.
 

@@ -368,11 +368,25 @@ class Row:
     def expected(self, q: Q.Question) -> list[E.Entry] | None:
         """The expected list's entries that explain this case's differences,
         or None where one is left unexplained."""
+        return E.explain(q.key, self.case, *self._typed(q))
+
+    def why_not_expected(self, q: Q.Question) -> list[str]:
+        """For a disagreement the expected list names: whether the sources'
+        amounts drifted from their known rule or the calculator chose
+        another answer (E.diagnose)."""
+        return E.diagnose(q.key, self.case, *self._typed(q))
+
+    def _typed(self, q: Q.Question) -> tuple[dict[str, Any], Any]:
+        """Each answering type's answer, and the root's weighed answer: None
+        where the root gave none, E.NO_ROOT for a question it does not weigh."""
         by_type = {s.collection: self.answers[s.key].key for s in q.sources
                    if not s.governs and s.key in self.answers and self.answers[s.key].answered}
-        weighed = next((self.answers[s.key].key for s in q.sources
-                        if s.governs and s.key in self.answers and self.answers[s.key].answered), None)
-        return E.explain(q.key, self.case, by_type, weighed)
+        roots = [s for s in q.sources if s.governs]
+        if not roots:
+            return by_type, E.NO_ROOT
+        weighed = next((self.answers[s.key].key for s in roots
+                        if s.key in self.answers and self.answers[s.key].answered), None)
+        return by_type, weighed
 
     def majority(self, q: Q.Question) -> Any:
         c = Counter(self.answers[s.key].key for s in q.sources
@@ -703,6 +717,10 @@ def markdown(run: Run) -> str:
             cells = [r.answers[s.key].show() if s.key in r.answers else "…" for s in q.sources]
             facts = "; ".join(diff_facts(q, r.shrunk or r.case)) or "the simplest case"
             lines.append(f"| {r.cid}{' (shrunk)' if r.shrunk else ''} | " + " | ".join(cells) + f" | {facts} |")
+        listed = [(r.cid, w) for r in bad for w in r.why_not_expected(q)]
+        if listed:
+            lines += ["", "Listed in data/difffuzz-expected.toml for these facts, and still a disagreement:", ""]
+            lines += [f"- {cid}: {w}" for cid, w in listed]
         if known:
             why: dict[E.Entry, list[str]] = {}
             for r in known:

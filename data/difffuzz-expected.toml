@@ -15,15 +15,25 @@
 #   governs   — the type whose answer stands; "higher" where the better
 #               right stands whichever type gives it; or "weighed" where the
 #               root's weighed answer stands and the reason is a third
-#               instrument (a salary question only)
+#               instrument (a salary question only, with `weighed` below)
 #   when      — optional: the facts the entry is limited to (a field's name in
 #               the question, and the values or the [low, high] range it holds)
-#   answers   — optional: the answers the entry is limited to, by type (an
-#               Ofek teacher's folded supplement is 0 in the agreements; a
-#               nonzero answer there is a bug, not this entry)
+#   amounts   — each side's KNOWN answer, as a formula over the case's facts
+#               (tools/difffuzz_expected.py says what a formula may hold).
+#               Every side that does not govern is pinned, so a losing side
+#               that drifts from its instrument's rule is a regression and
+#               not "expected"; a governing side is pinned where its rule can
+#               be written from the facts.
+#   weighed   — with governs = "weighed": the root's answer, as a formula;
+#               the fuzz checks it exactly
 #   reason    — why, in one line
 #   cites     — the provisions that say so (corpus keys or L4 modules)
 #   findings  — optional: findings already filed on the same difference
+#
+# An entry says the two SOURCES differ as known; on a salary question the
+# fuzz checks separately that the CALCULATOR chose right (the root's weighed
+# answer is the governing side's, or the `weighed` formula's). Both must hold
+# for a case to be expected.
 #
 # A difference that a reading of ours causes (a convention the lawyer is to
 # review) is NOT listed here: it stays a disagreement until the reading is
@@ -33,6 +43,7 @@
 question = "notice"
 between = ["statute", "takanon"]
 governs = "higher"
+amounts = { statute = "{months of work} if {months of work} <= 6 else (6 + 2.5 * ({months of work} - 6) if {months of work} < 12 else 31)", takanon = "14 if {months of work} * 22 >= 44 else 3" }
 reason = "The Advance Notice Law is a floor and keeps a better right (§12): the takanon's 14 days stand where they exceed the law, and the law's days where they exceed the takanon's."
 cites = ["advance-notice-law §§3, 12", "takanon §6.5 (takanon-6-5)", "convention instruments.statute-floor"]
 findings = ["F-6.5-g"]
@@ -42,6 +53,7 @@ question = "sick-hours"
 between = ["takanon", "circular"]
 governs = "circular"
 when = { "school year" = ["תשע\"ב of circular תשע\"ג/5", "תשע\"ג of circular תשע\"ג/5", "תשע\"ד of circular תשע\"ג/5"] }
+amounts = { takanon = "4 * {position base hours} * {position}", circular = "4.33 * {position base hours} * {position}" }
 reason = "From תשע\"ב an upper-division teacher's base is multiplied by 4.33, not the takanon's 4 (circular תשע\"ג/5 §2ב, carrying out the Oz LaTmura agreement §15(ב)); a more recent circular prevails over the takanon."
 cites = ["circular תשע\"ג/5 art_2__para_b", "takanon §1.25", "precedence: the takanon's introduction, a more recent circular prevails"]
 
@@ -50,6 +62,7 @@ question = "age-hours"
 between = ["takanon", "agreement"]
 governs = "agreement"
 when = { "existing teacher" = [false], "age" = [55, 70] }
+amounts = { agreement = "2", takanon = "4" }
 reason = "A teacher who joins Ofek Hadash new has 2 age hours from 50 under base agreement §26, not the takanon's 4 from 55; a collective agreement prevails over the takanon."
 cites = ["base agreement §26 (base-agreement-26)", "takanon §1.17", "precedence: the takanon's introduction, an agreement prevails"]
 
@@ -58,6 +71,7 @@ question = "age-hours"
 between = ["takanon", "circular"]
 governs = "circular"
 when = { "existing teacher" = [false], "age" = [55, 70] }
+amounts = { circular = "2", takanon = "4" }
 reason = "The special-education circulars repeat Ofek Hadash's 2 hours for a new teacher (base agreement §26); a more recent circular prevails over the takanon."
 cites = ["circulars תשפ\"ג/1, תשפ\"ה/2, תשפ\"ו/1", "base agreement §26", "takanon §1.17"]
 
@@ -68,8 +82,8 @@ question = "pay:2008-public-sector-supplemen"
 between = ["agreement", "takanon"]
 governs = "agreement"
 when = { "paid by the Ofek Hadash tables" = [true] }
-answers = { agreement = 0 }
-reason = "The Ofek Hadash tables fold the 2008 supplement into the conversion salary, so a teacher paid by them gets none beside the table; the takanon pays it to every teacher, and a collective agreement prevails over the takanon."
+amounts = { agreement = "0", takanon = "0.05 * {combined salary today}" }
+reason = "The Ofek Hadash tables fold the 2008 supplement into the conversion salary, so a teacher paid by them gets none beside the table; the takanon pays it to every teacher, 5% of the combined salary, and a collective agreement prevails over the takanon."
 cites = ["convention instruments.converted-supplements", "takanon §1.1 (1.1)", "precedence: the takanon's introduction, an agreement prevails"]
 
 [[expected]]
@@ -77,8 +91,8 @@ question = "pay:3%-supplement"
 between = ["agreement", "takanon"]
 governs = "agreement"
 when = { "paid by the Ofek Hadash tables" = [true] }
-answers = { agreement = 0 }
-reason = "The Ofek Hadash tables fold the 3% supplement of 2001 into the conversion salary; an agreement prevails over the takanon."
+amounts = { agreement = "0", takanon = "0.03 * {combined salary today}" }
+reason = "The Ofek Hadash tables fold the 3% supplement of 2001 into the conversion salary; the takanon pays 3% of the combined salary, and an agreement prevails over the takanon."
 cites = ["convention instruments.converted-supplements", "takanon §1.1 (1.1)"]
 
 [[expected]]
@@ -86,8 +100,8 @@ question = "pay:2011-public-sector-supplemen"
 between = ["agreement", "takanon"]
 governs = "agreement"
 when = { "paid by the Ofek Hadash tables" = [true] }
-answers = { agreement = 0 }
-reason = "The Ofek Hadash tables fold the 2011 supplement into the conversion salary; an agreement prevails over the takanon."
+amounts = { agreement = "0", takanon = "0.04 * 1.08 * {combined salary today}" }
+reason = "The Ofek Hadash tables fold the 2011 supplement into the conversion salary; the takanon pays 4% of the combined salary with the 3% and 5% supplements, and an agreement prevails over the takanon."
 cites = ["convention instruments.converted-supplements", "takanon §1.1 (1.1)"]
 
 [[expected]]
@@ -95,8 +109,9 @@ question = "pay:2011-public-sector-supplemen"
 between = ["circular", "takanon"]
 governs = "weighed"
 when = { "paid by the Ofek Hadash tables" = [true] }
-answers = { circular = 0 }
-reason = "The 2011 circulars do not pay an Ofek-table teacher, as the Ofek Hadash agreements fold the supplement; the root's answer is the agreements', which prevail over the takanon."
+amounts = { circular = "0", takanon = "0.04 * 1.08 * {combined salary today}" }
+weighed = "0"
+reason = "The 2011 circulars do not pay an Ofek-table teacher, as the Ofek Hadash agreements fold the supplement; the root pays none, by the agreements, which prevail over the takanon."
 cites = ["convention instruments.converted-supplements", "circulars תשע\"ב/2, תשע\"ב/9, תשע\"ג/9"]
 
 [[expected]]
@@ -104,7 +119,8 @@ question = "pay:2008-public-sector-supplemen"
 between = ["takanon", "circular"]
 governs = "takanon"
 when = { "paid by the Ofek Hadash tables" = [false], "employer" = ["employed by a local authority", "employed by another owning body"], "in the upper division" = [true] }
-reason = "Circular תש\"ע/2 pays an owner's teacher (a local authority or another owning body) 4.81% of the combined salary and the 3% supplement, the takanon 5% of the combined salary; the takanon's §1.1 was amended after the circular, so it prevails (the two differ by a constant factor of 0.991)."
+amounts = { takanon = "0.05 * {combined salary today}", circular = "0.0481 * ({combined salary today} + {supplement 2001 today})" }
+reason = "Circular תש\"ע/2 pays an owner's upper-division teacher 4.81% of the combined salary and the 3% supplement, the takanon 5% of the combined salary; the takanon's §1.1 was amended after the circular, so it prevails (the two differ by a constant factor of 0.991)."
 cites = ["takanon §1.1 (1.1)", "circular תש\"ע/2", "precedence: the takanon's introduction, a circular prevails only if more recent"]
 findings = ["card supplement-2008"]
 
@@ -113,6 +129,7 @@ question = "pay:2008-public-sector-supplemen"
 between = ["agreement", "takanon"]
 governs = "agreement"
 when = { "paid by the Ofek Hadash tables" = [false], "represented by the secondary teachers' organisation" = [true] }
+amounts = { agreement = "0.05 * ({combined salary in December 2007} + {supplement 2001 in December 2007})", takanon = "0.05 * {combined salary today}" }
 reason = "The agreement of 24.1.2008 pays 5% of the December 2007 salary values, the takanon 5% of today's; an agreement prevails over the takanon."
 cites = ["agreement of 24.1.2008", "takanon §1.1 (1.1)"]
 findings = ["card takanon-2008"]
@@ -122,8 +139,9 @@ question = "pay:2008-public-sector-supplemen"
 between = ["agreement", "circular"]
 governs = "agreement"
 when = { "paid by the Ofek Hadash tables" = [false], "represented by the secondary teachers' organisation" = [true] }
-reason = "The agreement pays 5% of the December 2007 values, circular תש\"ע/2 4.81% of today's; a circular never out-ranks its agreement."
-cites = ["agreement of 24.1.2008", "circular תש\"ע/2", "precedence: a circular never out-ranks the agreement"]
+amounts = { agreement = "0.05 * ({combined salary in December 2007} + {supplement 2001 in December 2007})", circular = "(0.0481 if {in the upper division} else 0.0288) * ({combined salary today} + {supplement 2001 today})" }
+reason = "The agreement pays 5% of the December 2007 values; an owner's teacher's circulars pay a rate of today's (תשס\"ט/3 2.88%, תש\"ע/2 4.81% in the upper division); a circular never out-ranks its agreement."
+cites = ["agreement of 24.1.2008", "circular תשס\"ט/3", "circular תש\"ע/2", "precedence: a circular never out-ranks the agreement"]
 findings = ["card supplement-2008"]
 
 [[expected]]
@@ -131,8 +149,10 @@ question = "pay:2008-public-sector-supplemen"
 between = ["takanon", "circular"]
 governs = "weighed"
 when = { "paid by the Ofek Hadash tables" = [false], "represented by the secondary teachers' organisation" = [true] }
-reason = "For an Irgun teacher the agreement of 24.1.2008 governs both: its 5% of the December 2007 values stands over the takanon's 5% of today's and over circular תש\"ע/2's 4.81%."
-cites = ["agreement of 24.1.2008", "takanon §1.1 (1.1)", "circular תש\"ע/2"]
+amounts = { takanon = "0.05 * {combined salary today}", circular = "(0.0481 if {in the upper division} else 0.0288) * ({combined salary today} + {supplement 2001 today})" }
+weighed = "0.05 * ({combined salary in December 2007} + {supplement 2001 in December 2007})"
+reason = "For an Irgun teacher the agreement of 24.1.2008 governs both: its 5% of the December 2007 values stands over the takanon's 5% of today's and over the circulars' rate of today's (תשס\"ט/3 2.88%, תש\"ע/2 4.81%)."
+cites = ["agreement of 24.1.2008", "takanon §1.1 (1.1)", "circular תשס\"ט/3", "circular תש\"ע/2"]
 findings = ["card takanon-2008", "card supplement-2008"]
 
 [[expected]]
@@ -140,13 +160,16 @@ question = "pay:2011-public-sector-supplemen"
 between = ["takanon", "circular"]
 governs = "circular"
 when = { "paid by the Ofek Hadash tables" = [false], "employer" = ["employed by a local authority", "employed by another owning body"], "in the upper division" = [false], "the salary month" = ["2013-04-01", "2026-12-01"] }
-reason = "Circular תשע\"ג/6 pays the 2011 supplement at 5.75% from April 2013, the takanon at 4%; the circular is later than the takanon's provision, so it prevails."
-cites = ["circular תשע\"ג/6", "takanon §1.1 (1.1)", "precedence: the takanon's introduction, a more recent circular prevails"]
+amounts = { takanon = "0.04 * 1.08 * {combined salary today}", circular = "(0.0635 if {the salary month} >= date(\"2015-01-01\") else 0.0575) * ({combined salary today} + {supplement 2001 today} + {supplement 2008 today})" }
+reason = "Circulars תשע\"ג/6 and תשע\"ג/9 pay the 2011 supplement at 5.75% from April 2013 and 6.35% from January 2015, of the combined salary with the 3% and 5% supplements; the takanon pays 4%. The circulars are later than the takanon's provision, so they prevail."
+cites = ["circular תשע\"ג/6", "circular תשע\"ג/9", "takanon §1.1 (1.1)", "precedence: the takanon's introduction, a more recent circular prevails"]
 
 [[expected]]
 question = "pay:junior-division-head's-allow"
 between = ["agreement", "circular"]
 governs = "agreement"
-reason = "The agreement of 19.10.2022 pays a junior-division head 20% or ₪1,100, circular תשפ\"ד/1 7% or 6% with the same minimum; the circular says the agreements prevail, and a circular never out-ranks its agreement."
-cites = ["agreement of 19.10.2022 §10", "circular תשפ\"ד/1", "precedence: a circular never out-ranks the agreement"]
+when = { "the kind of school" = ["a Ma'ayan HaChinuch HaTorani or Chinuch Atzmai primary school"], "employer" = ["employed by a local authority", "employed by another owning body"], "the salary month" = ["2023-09-01", "2026-12-01"] }
+amounts = { circular = "max((0.07 if {the classes in each grade} <= 4 else 0.06) * {combined salary today}, 1100)" }
+reason = "The agreement of 19.10.2022 pays a junior-division head 20% of the combined salary with the Ofek 2022 supplement, or ₪1,100; circular תשפ\"ד/1 pays 7% of the combined salary (6% above 4 classes) with the same minimum. The circular says the agreements prevail, and a circular never out-ranks its agreement."
+cites = ["agreement of 19.10.2022 §10", "circular תשפ\"ד/1 §14.8.3", "precedence: a circular never out-ranks the agreement"]
 findings = ["F-2023-24_tashpad_01-s"]

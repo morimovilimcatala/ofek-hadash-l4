@@ -1,6 +1,7 @@
 """tools/difffuzz.py's own logic: how an answer is read, when a case
 disagrees, and that every question's sources are well formed. The L4 is not
 run here; `make fuzz` runs it."""
+import datetime
 import json
 import random
 import tempfile
@@ -201,7 +202,9 @@ class Boundaries(unittest.TestCase):
 class ExpectedList(unittest.TestCase):
     """data/difffuzz-expected.toml (MMS-912): each entry names a real
     question, two of its document types and facts it asks; a case is
-    expected only when every pair that differs is named."""
+    expected only when every pair that differs is named, each side answers
+    its instrument's known formula, and the calculator chose the governing
+    answer."""
 
     def setUp(self):
         self.qs = {q.key: q for q in Q.all_questions()}
@@ -218,10 +221,22 @@ class ExpectedList(unittest.TestCase):
             self.assertIn(e.governs, E.GOVERNS, e)
             if e.governs in E.TYPES:
                 self.assertIn(e.governs, e.between, e)
+            # weighed: a formula for the root's answer, and only there
+            self.assertEqual(e.weighed is not None, e.governs == "weighed", e)
             if e.governs == "weighed":
                 self.assertTrue(any(s.governs for s in q.sources), e)
-            self.assertLessEqual(set(e.answers), set(e.between), e)
+            # every side that does not govern is pinned to its known formula
+            self.assertLessEqual(set(e.amounts), set(e.between), e)
+            self.assertLessEqual(e.losers(), set(e.amounts), e)
             fields = {f.name: f for f in q.fields}
+            known = set(fields)
+            try:
+                known |= {name for name, _, _ in Q.case_facts(q.simplest(), "root")}
+            except KeyError:
+                pass
+            for formula in [*e.amounts.values(), *([e.weighed] if e.weighed else [])]:
+                self.assertLessEqual(set(E.names(formula)), known, (e.question, formula))
+                E.evaluate(formula, E.facts(q.simplest()))  # it parses and runs
             for name, spec in e.when.items():
                 self.assertIn(name, fields, (e.question, name))
                 choices = getattr(fields[name], "choices", ())
@@ -229,34 +244,117 @@ class ExpectedList(unittest.TestCase):
                     self.assertLessEqual(set(spec), set(choices), (e.question, name))
             self.assertTrue(e.reason and e.cites, e)
 
-    def salary_row(self, case, **answers):
-        q = self.qs["pay:2008-public-sector-supplemen"]
-        r = D.Row("#0", dict(q.simplest(), **case))
+    def row(self, key, facts, **answers):
+        """A row of question `key`: its simplest case with `facts`, and each
+        side's answer by side key ("NOTHING" where none is given)."""
+        q = self.qs[key]
+        kinds = {f.name: f.kind for f in q.fields}
+        case = dict(q.simplest())
+        for k, v in facts.items():
+            kind = kinds[k]
+            case[k] = (v == "True" if kind == "bool" else int(v) if kind == "int"
+                       else float(v) if kind == "num" else datetime.date.fromisoformat(v) if kind == "date"
+                       else v) if isinstance(v, str) else v
+        r = D.Row("#0", case)
         for s in q.sources:
-            v = answers.get("weighed" if s.governs else s.collection, "NOTHING")
-            r.answers[s.key] = D.Answer(v)
+            r.answers[s.key] = D.Answer(answers.get(s.key, "NOTHING"))
         return q, r
 
-    def test_a_folded_supplement_is_expected(self):
-        q, r = self.salary_row({"paid by the Ofek Hadash tables": True},
-                               weighed="0", agreement="0", takanon="772.63")
-        self.assertEqual(r.verdict(q), "expected")
-        self.assertEqual(r.expected(q)[0].governs, "agreement")
+    @staticmethod
+    def name(e):
+        return e.question, tuple(sorted(e.between)), e.governs, tuple(sorted(e.when))
 
-    def test_the_weighed_answer_must_be_the_governing_one(self):
-        q, r = self.salary_row({"paid by the Ofek Hadash tables": True},
-                               weighed="772.63", agreement="0", takanon="772.63")
-        self.assertEqual(r.verdict(q), "disagree")
+    def seed7(self):
+        rows = json.loads((Path(__file__).resolve().parent / "difffuzz_seed7_expected.json").read_text())
+        return rows["rows"]
+
+    def seed7_row(self, key, cid, **changed):
+        r = next(r for r in self.seed7() if r["question"] == key and r["case"] == cid)
+        return self.row(key, r["facts"], **dict(r["answers"], **changed))
+
+    def test_what_seed_7_found_stays_expected(self):
+        rows = self.seed7()
+        self.assertEqual(len(rows), 58)
+        used = set()
+        for r in rows:
+            q, row = self.row(r["question"], r["facts"], **r["answers"])
+            with self.subTest(question=r["question"], case=r["case"]):
+                self.assertEqual(row.verdict(q), "expected", row.why_not_expected(q))
+                used |= {self.name(e) for e in row.expected(q)}
+        # every entry is exercised by a case the L4 really answered
+        self.assertEqual(used, {self.name(e) for e in self.entries})
+
+    # The two regressions of the review of 18.12.2026: a label must not hide
+    # a wrong weighed answer, nor a losing side that left its formula.
+
+    def test_a_wrong_weighed_answer_is_not_expected(self):
+        key = "pay:2011-public-sector-supplemen"
+        q, row = self.seed7_row(key, "#0", all="999")
+        self.assertEqual(row.verdict(q), "disagree")
+        self.assertTrue(any("weighed" in why for why in row.why_not_expected(q)), row.why_not_expected(q))
+
+    def test_a_losing_side_off_its_formula_is_not_expected(self):
+        key = "pay:junior-division-head's-allow"
+        q, row = self.seed7_row(key, "#10", cir="1")
+        self.assertEqual(row.verdict(q), "disagree")
+        self.assertTrue(any("circular" in why for why in row.why_not_expected(q)), row.why_not_expected(q))
+
+    def test_the_two_checks_are_separate(self):
+        """A source difference as known is not a right choice by the
+        calculator, and the other way round."""
+        key = "pay:2011-public-sector-supplemen"
+        _, r0 = self.seed7_row(key, "#0")
+        q = self.qs[key]
+        case, (by_type, weighed) = r0.case, r0._typed(q)
+        e = next(e for e in self.entries if e.question == key and e.governs == "weighed")
+        self.assertIsNone(e.source_problem(case, by_type))
+        self.assertIsNone(e.calculator_problem(case, by_type, weighed))
+        self.assertIsNone(e.source_problem(case, by_type))  # unchanged by the root's answer
+        self.assertIsNotNone(e.calculator_problem(case, by_type, Fraction(999)))
+        self.assertIsNotNone(e.source_problem(case, dict(by_type, takanon=Fraction(1))))
+        self.assertIsNone(e.calculator_problem(case, dict(by_type, takanon=Fraction(1)), weighed))
+        self.assertIsNotNone(e.calculator_problem(case, by_type, None))
+
+    def test_an_override_needs_the_governing_side_to_win(self):
+        key = "pay:junior-division-head's-allow"
+        q, row = self.seed7_row(key, "#10", all="1100")
+        self.assertEqual(row.verdict(q), "disagree")
+
+    def test_the_junior_head_entry_is_scoped_to_its_circular(self):
+        """Circular תשפ"ד/1 speaks for a Ma'ayan school of an owning body
+        from September 2023; elsewhere other circulars speak."""
+        key = "pay:junior-division-head's-allow"
+        for facts in ({"the kind of school": "another school"},
+                      {"employer": "employed by the State"},
+                      {"the salary month": "2023-01-01"}):
+            q, row = self.seed7_row(key, "#10")
+            moved = self.row(key, facts)[1].case
+            row.case.update({k: moved[k] for k in facts})
+            with self.subTest(facts=facts):
+                self.assertIsNone(row.expected(q))
 
     def test_outside_its_facts_an_entry_explains_nothing(self):
-        q, r = self.salary_row({"paid by the Ofek Hadash tables": False, "employer": "employed by the State"},
-                               weighed="0", agreement="0", takanon="772.63")
-        self.assertEqual(r.verdict(q), "disagree")
+        q, row = self.seed7_row("pay:2008-public-sector-supplemen", "#0")
+        self.assertEqual(row.verdict(q), "expected")
+        row.case["paid by the Ofek Hadash tables"] = False
+        row.case["employer"] = "employed by the State"
+        self.assertEqual(row.verdict(q), "disagree")
 
     def test_one_pair_left_over_keeps_the_disagreement(self):
-        q, r = self.salary_row({"paid by the Ofek Hadash tables": True},
-                               weighed="0", agreement="0", takanon="772.63", circular="688.61")
-        self.assertEqual(r.verdict(q), "disagree")
+        key = "notice"
+        q, row = self.row(key, {"months of work": 12}, takanon="14", statute="31")
+        self.assertEqual(row.verdict(q), "expected")
+        q, row = self.row(key, {"months of work": 12}, takanon="14", statute="30")
+        self.assertEqual(row.verdict(q), "disagree")
+        self.assertTrue(row.why_not_expected(q))
+
+    def test_formulas(self):
+        env = {"a": Fraction(3), "b": True, "m": datetime.date(2015, 1, 1)}
+        self.assertEqual(E.evaluate("max(0.07 * {a}, 1) if {b} else 0", env), Fraction(1))
+        self.assertEqual(E.evaluate("max(0.7 * {a}, 1)", env), Fraction(21, 10))
+        self.assertEqual(E.evaluate("0.0635 if {m} >= date(\"2015-01-01\") else 0.0575", env), Fraction("0.0635"))
+        with self.assertRaises(Exception):
+            E.evaluate("__import__('os')", env)
 
 
 class Questions(unittest.TestCase):

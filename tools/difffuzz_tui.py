@@ -353,6 +353,9 @@ class FuzzApp(App):
                 parts.append(Text.assemble(("expected: ", "bold yellow"),
                                            f"{' / '.join(sorted(e.between))}, the {e.governs} answer stands. ",
                                            e.reason, (f"  ({'; '.join(e.cites)})", "dim")))
+        elif verdict == "disagree":
+            for w in r.why_not_expected(q):
+                parts.append(Text.assemble(("listed, but not expected: ", "bold red"), w))
         floor = r.below_floor(q)
         if floor:
             parts.append(Text("↓ below the statute's floor: " + ", ".join(
