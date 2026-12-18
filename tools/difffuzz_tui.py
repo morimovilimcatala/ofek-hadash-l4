@@ -199,6 +199,7 @@ class FuzzApp(App):
     def start(self, seed: int) -> None:
         self.args.seed = seed
         self.run_ = D.Run(seed, self.args.n, self.args.only, self.args.workers, on_change=self.dirty.set,
+                          bounds=self.args.bounds,
                           derived=getattr(self.args, "derived", False), mcp=D.mcp_target(self.args))
         self.sub_title = (f"seed {seed} · {self.args.n} cases a question · "
                           + (f"MCP {self.run_.mcp.deployment}" if self.run_.mcp else f"tree {self.run_.state[:9]}"))

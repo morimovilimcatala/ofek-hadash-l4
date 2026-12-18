@@ -58,6 +58,7 @@ from typing import Any, Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import difffuzz_questions as Q  # noqa: E402
 from difffuzz_mcp import McpJob, McpTarget  # noqa: E402
+import difffuzz_bounds as B  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "difffuzz"
@@ -391,8 +392,9 @@ class Run:
 
     def __init__(self, seed: int, n: int, only: str = "all", workers: int = 3,
                  on_change: Callable[[], None] | None = None, derived: bool = False,
-                 mcp: McpTarget | None = None) -> None:
-        self.seed, self.n, self.workers, self.mcp = seed, n, workers, mcp
+                 mcp: McpTarget | None = None, bounds: bool = False) -> None:
+        self.seed, self.n, self.workers, self.mcp, self.bounds = seed, n, workers, mcp, bounds
+        self.phase = "planning"
         everything = Q.all_questions()
         if mcp:  # a deployment exports the pay items' rule, nothing else
             everything = [q for q in everything if q.area == "salary" and not q.derived]
@@ -500,7 +502,28 @@ class Run:
             for f in cf.as_completed(futs):
                 f.result()
 
+    def add_bounds(self) -> None:
+        """Add each rights question's boundary cases (difffuzz_bounds)."""
+        asked = [q for q in self.questions if q.area != "salary" and not q.shared]
+        if not asked:
+            return
+        self.say("finding boundary cases with `l4 coverage` (cached after the first run)")
+
+        def tick(line: str) -> None:
+            if line.startswith("coverage gave"):
+                self.say(line)
+            self.phase = line
+            self.on_change()
+        found = B.boundary_cases(asked, LEAN_MODULES, CACHE, self.state, max(2, self.workers), tick)
+        with self.lock:
+            for q in asked:
+                self.rows[q.key] += [Row(cid, c) for cid, c in found.get(q.key, [])]
+        self.phase = "planning"
+        self.say(f"{sum(len(v) for v in found.values())} boundary cases added")
+
     def go(self) -> None:
+        if self.bounds:
+            self.add_bounds()
         if self.mcp:
             self.say(f"asking {self.mcp.deployment} at {self.mcp.url} over MCP: the pay items only")
         self.say(f"seed {self.seed}: {len(self.questions)} questions × {self.n} cases")
@@ -511,7 +534,7 @@ class Run:
     def progress(self) -> tuple[float, str]:
         jobs = list(self.jobs)
         if not jobs:
-            return 0.0, "planning"
+            return 0.0, self.phase
         weight = sum(max(1.0, j.estimate or TIMES.estimate(j.kind, len(j.evals))) for j in jobs)
         done = sum(j.progress() * max(1.0, j.estimate or TIMES.estimate(j.kind, len(j.evals))) for j in jobs)
         running = [j for j in jobs if j.started and not j.done]
@@ -673,7 +696,8 @@ def report(args: argparse.Namespace) -> int:
     from rich.table import Table
 
     con = Console()
-    run = Run(args.seed, args.n, args.only, args.workers, derived=args.derived, mcp=mcp_target(args))
+    run = Run(args.seed, args.n, args.only, args.workers, derived=args.derived, mcp=mcp_target(args),
+              bounds=args.bounds)
     prog = Progress(TextColumn("[bold]{task.description}"), BarColumn(), TextColumn("{task.fields[label]}"),
                     TimeElapsedColumn(), console=con)
     task = prog.add_task(f"asking the L4 (seed {args.seed})", total=1.0, label="")
@@ -748,6 +772,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--shrink", action="store_true", help="with --report: shrink each rights disagreement")
     ap.add_argument("--derived", action="store_true",
                     help="also show the salary components and the month's salary, built from the pay items")
+    ap.add_argument("--no-bounds", dest="bounds", action="store_false",
+                    help="random cases only: skip the boundary cases `l4 coverage` finds for the rights questions")
     ap.add_argument("--mcp", metavar="URL", default=os.environ.get("DIFFFUZZ_MCP_URL"),
                     help="ask a deployed root over MCP instead of `l4 run` (the pay items only)")
     ap.add_argument("--mcp-deployment", default=os.environ.get("DIFFFUZZ_MCP_DEPLOYMENT", "root"),

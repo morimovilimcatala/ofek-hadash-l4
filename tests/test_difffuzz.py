@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import difffuzz as D  # noqa: E402
 import difffuzz_questions as Q  # noqa: E402
 import difffuzz_mcp as M  # noqa: E402
+import difffuzz_bounds as B  # noqa: E402
 
 
 class Answers(unittest.TestCase):
@@ -160,6 +161,38 @@ class McpMode(unittest.TestCase):
                 self.assertEqual(r.answers["agr"].key, 3)
                 self.assertEqual(r.verdict(q), "disagree")
             self.assertEqual(target._params, ["item", "case"])
+
+
+class Boundaries(unittest.TestCase):
+    """Coverage's witnesses become cases on the thresholds, inside each fact's range."""
+
+    REPORT = {"decisions": [{"buckets": [
+        {"witnesses": [{"inputs": {"age": "49", "an existing teacher": "TRUE"}},
+                       {"inputs": {"age": "50", "an existing teacher": "FALSE"}}]},
+        {"witnesses": [{"inputs": {"age": "51", "weeks": "3"}},
+                       {"inputs": {"age": "0", "name": "`x`"}}]}]}]}
+
+    def test_values_on_the_thresholds_in_range(self):
+        q = next(q for q in Q.all_questions() if q.key == "age-hours")
+        self.assertEqual(B.values_for(q, [self.REPORT]), {"age": [49, 50, 51]})
+
+    def test_a_case_per_value_and_flip(self):
+        q = next(q for q in Q.all_questions() if q.key == "age-hours")
+        cases = B.cases_for(q, {"age": [49, 50]})
+        self.assertEqual([cid for cid, _ in cases], ["b0", "b1", "b2", "b3"])
+        flips = {(c["age"], c["existing teacher"]) for _, c in cases}
+        self.assertEqual(flips, {(49, True), (50, True), (49, False), (50, False)})
+
+    def test_every_alias_names_a_fact(self):
+        names = {f.name for q in Q.all_questions() for f in q.fields}
+        self.assertLessEqual(set(B.ALIASES), names)
+
+    def test_cached_report_is_read_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            cache = Path(d)
+            key = __import__("hashlib").sha256("s\0v\0m".encode()).hexdigest()[:24]
+            (cache / f"coverage-{key}.json").write_text(json.dumps(self.REPORT))
+            self.assertEqual(B.coverage("m", cache, cache, "s", "v"), self.REPORT)
 
 
 class Questions(unittest.TestCase):

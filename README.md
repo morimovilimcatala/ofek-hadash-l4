@@ -553,7 +553,18 @@ python3 tools/difffuzz.py --seed 11 -n 20      # another draw, more cases
 python3 tools/difffuzz.py --only rights        # leave out the salary root
 python3 tools/difffuzz.py --report --shrink    # no screen: tables + build/difffuzz/report-<seed>.md
 python3 tools/difffuzz.py --mcp URL --mcp-deployment NAME   # a deployed root, over MCP
+python3 tools/difffuzz.py --no-bounds          # random cases only
 ```
+
+Besides the random draw, each rights question gets boundary cases
+(`b0`, `b1`, …) from `l4 coverage` (`tools/difffuzz_bounds.py`): the solver's
+witnesses for each decision in a source's module sit on the thresholds the
+text draws (an age of 49, 50 and 51 around "AT LEAST 50"), and each one in
+the fact's range becomes a case, on the simplest case and on each flip of a
+yes-or-no fact. Coverage runs once per module and state of `l4/` and is
+cached; a module it cannot cover within five minutes adds no cases, and the
+run says which. (`l4 explore` walks the states a contract reaches through
+events, so it has nothing to say about a value rule's inputs.)
 
 In the explorer, the questions are on the left with how many cases
 disagree; the right shows the cases, each type's answer (green with the
