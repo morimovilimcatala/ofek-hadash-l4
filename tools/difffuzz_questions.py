@@ -393,11 +393,10 @@ def salary_questions() -> list[Question]:
             area="salary", title=f"salary component: {comp}", hebrew=heb, unit="₪",
             fields=SALARY_FIELDS, shared=True,
             sources=_view_sources(lambda view, comp=comp:
-                                  f"`salary component amount` `{comp}` (`fuzz case {{k}} asking` `{view}`) `fuzz month {{k}}`"),
+                                  f"`the salary component the law answers` `{comp}` (`fuzz case {{k}} asking` `{view}`) `fuzz month {{k}}`"),
             prelude=salary_prelude, derived=True,
-            note="A component no collection speaks for falls back to §1.1's own figure, which reads the "
-                 "case's own combined salary, so where a view does not speak this compares the reform's "
-                 "tables with a figure the fuzzer drew."))
+            note="No answer (—) where the asked collection does not speak for the component; "
+                 "`salary component amount` would put §1.1's own figure there instead."))
     qs.append(Question(
         key="monthly-salary", area="salary", title="the month's salary by the law", hebrew="השכר החודשי",
         unit="₪", fields=SALARY_FIELDS, shared=True,
