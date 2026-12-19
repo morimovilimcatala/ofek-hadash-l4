@@ -37,6 +37,38 @@ AREA = {"salary": ("₪", "yellow"), "right": ("R", "cyan"), "obligation": ("O",
 COLL = {"root": ("law", "bold cyan"), "statute": ("statute", "bright_blue"), "takanon": ("takanon", "green"),
         "agreement": ("agreement", "yellow"), "circular": ("circular", "magenta")}
 
+# Below this many columns both explorers stack their two panes, the list on
+# top and the tries below it, so that the try list has the terminal's whole
+# width: beside a list of fixed width, a 100-column terminal left it 28 and
+# cut the try to "#0 senio" (the client, 19.12.2026).
+NARROW = 150
+STACKED_CSS = """
+    Screen.narrow #main {layout: vertical;}
+    Screen.narrow #left {width: 1fr; height: 1fr; border-right: none; border-bottom: tall $primary-background;}
+    Screen.narrow #right {width: 1fr; height: 2fr;}
+    Screen.narrow #log {height: 4;}
+"""
+
+
+def stack(app: App, width: int) -> None:
+    """Stack the panes below NARROW columns, and draw the tries again at
+    the width they get."""
+    app.screen.set_class(width < NARROW, "narrow")
+
+
+def header_width(label: str, least: int = 6) -> int:
+    """A column as wide as its header's longest word: the header wraps at
+    its words on two lines rather than being cut."""
+    return max([least] + [len(w) for w in label.split()])
+
+
+def free_width(table: DataTable, fixed: list[int]) -> int:
+    """What is left of `table`'s width for its one free column beside
+    columns `fixed` wide: each column pads a cell on either side, and the
+    vertical scrollbar takes two."""
+    width = table.size.width or table.app.size.width
+    return max(16, width - sum(fixed) - 2 * (len(fixed) + 1) - 2)
+
 
 def cell(row: D.Row, q: Q.Question, s: Q.Source) -> Text:
     """One answer, right-aligned like every other number in its column."""
@@ -152,7 +184,7 @@ class FuzzApp(App):
     #runinfo {width: auto; padding: 0 1 0 2;}
     #log {height: 7; border-top: tall $primary-background;}
     DataTable > .datatable--cursor {background: $accent 40%;}
-    """
+    """ + STACKED_CSS
     BINDINGS = [
         Binding("d", "toggle_all", "all/disagreeing"),
         Binding("m", "shrink", "shrink"),
@@ -180,7 +212,7 @@ class FuzzApp(App):
             with Vertical(id="left"):
                 yield DataTable(id="questions", cursor_type="row", zebra_stripes=True)
             with Vertical(id="right"):
-                yield DataTable(id="cases", cursor_type="row", zebra_stripes=True)
+                yield DataTable(id="cases", cursor_type="row", zebra_stripes=True, header_height=2)
                 yield VerticalScroll(Static(id="detail-body"), id="detail")
         with Horizontal(id="bar"):
             yield ProgressBar(total=1000, show_eta=False, id="progress")
@@ -194,8 +226,13 @@ class FuzzApp(App):
         qt.add_column(" ", key="area", width=1)
         qt.add_column("question", key="q", width=44)
         qt.add_column(Text("differ", justify="right"), key="bad", width=7)
+        stack(self, self.size.width)
         self.start(self.args.seed)
         self.set_interval(0.4, self.tick)
+
+    def on_resize(self, ev) -> None:
+        stack(self, ev.size.width)
+        self.call_after_refresh(self.draw_cases)
 
     def start(self, seed: int) -> None:
         self.args.seed = seed
@@ -279,17 +316,21 @@ class FuzzApp(App):
         ct = self.query_one("#cases", DataTable)
         keep = ct.cursor_row
         ct.clear(columns=True)
-        ct.add_column("try", key="case", width=8)
-        for s in q.sources:
-            name, style = COLL[s.collection]
-            ct.add_column(Text(s.label, style=style, justify="right"), key=s.key)
-        ct.add_column("case", key="facts")
         rows = self.shown_rows()
-        for r in rows:
-            mark = "⚑ " if r.shrunk else ("⟳ " if r.shrinking else "")
+        marks = [("⚑ " if r.shrunk else ("⟳ " if r.shrinking else "")) + r.cid for r in rows]
+        cells = [[cell(r, q, s) for s in q.sources] for r in rows]
+        # every column as wide as what it holds, its header wrapping at its
+        # words, and the case taking what is left, wrapped: nothing is cut
+        widths = [max([3] + [len(m) for m in marks])]
+        widths += [max([header_width(s.label)] + [c[i].cell_len for c in cells]) for i, s in enumerate(q.sources)]
+        ct.add_column("try", key="case", width=widths[0])
+        for i, s in enumerate(q.sources):
+            name, style = COLL[s.collection]
+            ct.add_column(Text(s.label, style=style, justify="right"), key=s.key, width=widths[1 + i])
+        ct.add_column("case", key="facts", width=free_width(ct, widths))
+        for r, m, c in zip(rows, marks, cells):
             facts = "; ".join(D.diff_facts(q, r.case)) or "the simplest case"
-            ct.add_row(Text(mark + r.cid, style="bold"), *[cell(r, q, s) for s in q.sources],
-                       Text(facts, style="dim"), key=r.cid)
+            ct.add_row(Text(m, style="bold"), *c, Text(facts, style="dim"), key=r.cid, height=None)
         if rows:
             ct.move_cursor(row=min(max(keep, 0), len(rows) - 1))
         self.draw_detail()

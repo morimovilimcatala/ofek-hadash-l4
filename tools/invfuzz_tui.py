@@ -29,7 +29,7 @@ from textual.widgets import DataTable, Footer, Header, ProgressBar, RichLog, Sta
 
 import difffuzz as D
 import invfuzz as I
-from difffuzz_tui import EditScreen, SeedScreen
+from difffuzz_tui import STACKED_CSS, EditScreen, SeedScreen, free_width, header_width, stack
 
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 VERDICT = {"holds": ("✓", "green"), "fails": ("✗", "bold white on red"), "excepted": ("§", "bold black on yellow"),
@@ -58,7 +58,7 @@ class InvApp(App):
     #runinfo {width: auto; padding: 0 1 0 2;}
     #log {height: 7; border-top: tall $primary-background;}
     DataTable > .datatable--cursor {background: $accent 40%;}
-    """
+    """ + STACKED_CSS
     BINDINGS = [
         Binding("d", "toggle_all", "all/failing"),
         Binding("m", "shrink", "shrink"),
@@ -85,7 +85,7 @@ class InvApp(App):
             with Vertical(id="left"):
                 yield DataTable(id="pairs", cursor_type="row", zebra_stripes=True)
             with Vertical(id="right"):
-                yield DataTable(id="probes", cursor_type="row", zebra_stripes=True)
+                yield DataTable(id="probes", cursor_type="row", zebra_stripes=True, header_height=2)
                 yield VerticalScroll(Static(id="detail-body"), id="detail")
         with Horizontal(id="bar"):
             yield ProgressBar(total=1000, show_eta=False, id="progress")
@@ -99,8 +99,13 @@ class InvApp(App):
         pt.add_column("rule", key="inv", width=22)
         pt.add_column("question", key="q", width=30)
         pt.add_column(Text("failing", justify="right"), key="bad", width=7)
+        stack(self, self.size.width)
         self.start(self.args.seed)
         self.set_interval(0.4, self.tick)
+
+    def on_resize(self, ev) -> None:
+        stack(self, ev.size.width)
+        self.call_after_refresh(self.draw_probes)
 
     @staticmethod
     def key_of(inv: I.Invariant, qkey: str) -> str:
@@ -187,20 +192,25 @@ class InvApp(App):
         pt = self.query_one("#probes", DataTable)
         keep = pt.cursor_row
         pt.clear(columns=True)
-        pt.add_column("try", key="probe", width=8)
-        pt.add_column("what changed", key="step", width=24)
         probes = self.shown()
         sources = probes[0].sources() if probes else []
-        for s in sources:
-            pt.add_column(Text(s.label, justify="center"), key=s.key, width=max(6, len(s.label)))
-        pt.add_column("case", key="facts")
-        for p in probes:
-            mark = "⚑ " if p.shrunk else ("⟳ " if p.shrinking else "")
+        marks = [("⚑ " if p.shrunk else ("⟳ " if p.shrinking else "")) + p.pid for p in probes]
+        steps = [p.label() for p in probes]
+        # every column as wide as what it holds, its header wrapping at its
+        # words, and the case taking what is left, wrapped: nothing is cut
+        widths = [max([3] + [len(m) for m in marks]), max([len("changed")] + [len(x) for x in steps])]
+        widths += [header_width(s.label) for s in sources]
+        pt.add_column("try", key="probe", width=widths[0])
+        pt.add_column("what changed", key="step", width=widths[1])
+        for s, w in zip(sources, widths[2:]):
+            pt.add_column(Text(s.label, justify="center"), key=s.key, width=w)
+        pt.add_column("case", key="facts", width=free_width(pt, widths))
+        for p, m, step in zip(probes, marks, steps):
             checks = self.run_.checks(p)
             facts = "; ".join(D.diff_facts(q, p.base)) or "the simplest case"
-            pt.add_row(Text(mark + p.pid, style="bold"), Text(p.label()),
+            pt.add_row(Text(m, style="bold"), Text(step),
                        *[verdict_cell(checks[s.key]) for s in sources],
-                       Text(facts, style="dim"), key=f"{p.pid}|{id(p)}")
+                       Text(facts, style="dim"), key=f"{p.pid}|{id(p)}", height=None)
         if probes:
             pt.move_cursor(row=min(max(keep, 0), len(probes) - 1))
         self.draw_detail()
