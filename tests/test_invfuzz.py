@@ -89,10 +89,9 @@ class Asks(unittest.TestCase):
 class Views(unittest.TestCase):
     def test_the_whole_month_is_the_weighed_answer(self):
         q = I.questions()["monthly-salary"]
-        for inv in (I.SENIORITY, I.POSITION, I.LATER):
+        for inv in I.INVARIANTS:
             keys = [s.key for s in I.Probe(inv, q.key, "#0", q.simplest(), None).sources()]
             self.assertEqual(keys, [s.key for s in q.sources if s.governs])
-        self.assertEqual(len(I.Probe(I.SUM, q.key, "#0", q.simplest(), None).sources()), len(q.sources))
 
 
 class Checks(unittest.TestCase):
@@ -159,26 +158,49 @@ class Exceptions(unittest.TestCase):
             names = {f.name for f in qs[e.question].fields}
             self.assertTrue(set(e.when) <= names, f"{e.question}: {set(e.when) - names}")
 
+    def fill(self, run, probe, by_label):
+        """Every instrument of the probe's question answers by_label[label]."""
+        for label, (q, case) in probe.asks().items():
+            run.answers[(q.key, I.digest(case))] = {m.key: D.Answer(by_label[label]) for m in q.asked()}
+
     def test_an_exception_covers_a_step_into_its_range(self):
-        exc = I.Exception_("position", "daycare", frozenset({"maonot"}), "cap",
-                           when={"position fraction": [1.0001, 10]})
+        exc = I.Exception_("position", "daycare", frozenset(), "cap", when={"position fraction": [1.0001, 10]})
         run = I.Run(seed=1, n=1, only="daycare", bounds=False, exceptions=(exc,))
         p = I.Probe(I.POSITION, "daycare", "#x", {"children under five": 1, "position fraction": 0.5}, 1.25)
-        for label, (q, case) in p.asks().items():
-            run.answers[(q.key, I.digest(case))] = {
-                "maonot": D.Answer("150" if label == "p" else "300"),
-                "oz47": D.Answer("150" if label == "p" else "300")}
-        checks = run.checks(p)
-        self.assertEqual(checks["maonot"].verdict, "excepted")
-        self.assertEqual(checks["oz47"].verdict, "fails")
+        self.fill(run, p, {"p": "150", "p'": "300"})
+        self.assertEqual(run.checks(p)["law"].verdict, "excepted")
         inside = I.Probe(I.POSITION, "daycare", "#y", {"children under five": 1, "position fraction": 0.5}, 0.75)
-        for label, (q, case) in inside.asks().items():
-            run.answers[(q.key, I.digest(case))] = {"maonot": D.Answer("150" if label == "p" else "200")}
-        self.assertEqual(run.checks(inside)["maonot"].verdict, "fails")
+        self.fill(run, inside, {"p": "150", "p'": "200"})
+        self.assertEqual(run.checks(inside)["law"].verdict, "fails")
 
     def test_an_empty_file_excepts_nothing(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(I.load_exceptions(Path(d) / "none.toml"), ())
+
+
+class OneAnswer(unittest.TestCase):
+    """Only the law's answer is checked: the weighed answer for the
+    salary, the answer precedence leaves standing for a right."""
+
+    def test_one_source_a_probe(self):
+        run = I.Run(seed=2, n=1, only="all", bounds=False, exceptions=())
+        for p in run.probes:
+            self.assertEqual(len(p.sources()), 1, (p.inv.key, p.qkey))
+
+    def test_the_agreement_governs_a_right(self):
+        run = I.Run(seed=2, n=1, only="recuperation-days", bounds=False, exceptions=())
+        p = next(p for p in run.probes if p.inv is I.NONNEG)
+        q, case = p.asks()["case"]
+        run.answers[(q.key, I.digest(case))] = {
+            m.key: D.Answer({"agreement": "12", "takanon": "13", "circular": "13"}[s.collection])
+            for s in q.sources for m in s.members}
+        self.assertEqual(run.got(p)["case"]["law"].key, 12)
+        self.assertIn("agreement", run.governs(p))
+
+    def test_pending_until_every_instrument_answers(self):
+        run = I.Run(seed=2, n=1, only="recuperation-days", bounds=False, exceptions=())
+        p = next(p for p in run.probes if p.inv is I.NONNEG)
+        self.assertEqual(run.checks(p)["law"].verdict, "pending")
 
 
 class Markdown(unittest.TestCase):
@@ -186,10 +208,10 @@ class Markdown(unittest.TestCase):
         run = I.Run(seed=1, n=1, only="notice", bounds=False, exceptions=())
         p = next(p for p in run.probes if p.inv is I.NONNEG)
         q, case = p.asks()["case"]
-        run.answers[(q.key, I.digest(case))] = {s.key: D.Answer("-3") for s in p.sources()}
+        run.answers[(q.key, I.digest(case))] = {m.key: D.Answer("-3") for m in q.asked()}
         md = I.markdown(run)
         self.assertIn("no amount is negative", md)
-        self.assertIn(p.sources()[0].label, md)
+        self.assertIn("the law", md)
         self.assertIn("below 0", md)
 
 

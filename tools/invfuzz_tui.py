@@ -261,7 +261,8 @@ class InvApp(App):
                                  style="bold yellow" if sv != simplest[f.name] else "dim"))
             facts.add_row(*cols)
         parts: list[Any] = [head, why, Text.assemble(f"probe {p.pid} · {p.label()} · {p.origin}  ",
-                                                     (f" {verdict} ", vstyle))]
+                                                     (f" {verdict} ", vstyle), "   ",
+                                                     (self.run_.governs(p), "dim"))]
         if p.shrunk is not None:
             case, prm = p.shrunk
             left = D.diff_facts(q, case)

@@ -205,6 +205,10 @@ def rights_plan() -> list[tuple[Invariant, str]]:
 
 # -------------------------------------------------------------- a probe
 
+LAW_SOURCE = Q.Source("law", "the law", "root", "", lambda c: "",
+                      who="the answer precedence leaves standing among the instruments that speak")
+
+
 def digest(case: dict) -> str:
     return hashlib.sha1(json.dumps(case, sort_keys=True, default=str).encode()).hexdigest()[:12]
 
@@ -254,17 +258,17 @@ class Probe:
         return ""
 
     def sources(self) -> list[Q.Source]:
-        """What is checked: each view of a salary question, each instrument
-        of a rights question."""
+        """What is checked: the law's one answer, which takes every
+        instrument into account (the client, 19.12.2026: one source of
+        truth, never a column per document type). For a salary question
+        that is the root's weighed answer; for a right, which the root does
+        not weigh, the answer the root's precedence leaves standing among
+        the instruments that speak (D.Row.reference: the agreement, else the
+        circular, else the takanon, raised to a statute's floor)."""
         q = self.q
-        if q.key == "monthly-salary" and self.inv in (SENIORITY, POSITION, LATER):
-            # one type alone is a partial month: the circulars price the
-            # supplements and not the combined salary, so their month falls
-            # as a grade rises wherever a supplement's printed table does
-            # (circular תשפ"ג/4's Ofek 2022 supplement, seed 11). The whole
-            # month is the law's weighed answer.
+        if q.shared:
             return [s for s in q.sources if s.governs]
-        return list(q.sources) if q.shared else q.asked()
+        return [LAW_SOURCE]
 
     def asks(self, base: dict | None = None, param: Any = None) -> dict[str, tuple[Q.Question, dict]]:
         """The cases the check reads: label -> (question, case)."""
@@ -414,7 +418,7 @@ class Exception_:
     findings: tuple[str, ...] = ()
 
     def covers(self, inv: str, qkey: str, skey: str, case: dict) -> bool:
-        return (self.invariant == inv and self.question == qkey and skey in self.sources
+        return (self.invariant == inv and self.question == qkey and (not self.sources or skey in self.sources)
                 and all(E._inside(case.get(k), spec) for k, spec in self.when.items()))
 
 
@@ -422,7 +426,7 @@ def load_exceptions(path: Path = EXCEPTIONS) -> tuple[Exception_, ...]:
     if not path.exists():
         return ()
     data = tomllib.loads(path.read_text(encoding="utf-8"))
-    return tuple(Exception_(invariant=e["invariant"], question=e["question"], sources=frozenset(e["sources"]),
+    return tuple(Exception_(invariant=e["invariant"], question=e["question"], sources=frozenset(e.get("sources", ())),
                             reason=e["reason"], when=dict(e.get("when", {})), cites=tuple(e.get("cites", ())),
                             findings=tuple(e.get("findings", ())))
                  for e in data.get("exception", []))
@@ -445,6 +449,7 @@ class Run:
             plan = [(i, k) for i, k in salary_plan() + rights_plan() if k == only or i.key == only]
         self.plan_ = plan
         self.answers: dict[tuple[str, str], dict[str, D.Answer]] = {}
+        self.law_from: dict[tuple[str, str], tuple[str, str]] = {}
         self.probes: list[Probe] = []
         self.jobs: list[D.Job] = []
         self.log: list[str] = []
@@ -496,8 +501,40 @@ class Run:
     # -- asking
 
     def got(self, probe: Probe, base: dict | None = None, param: Any = None) -> dict[str, dict[str, D.Answer]]:
-        return {label: self.answers.get((q.key, digest(c)), {})
-                for label, (q, c) in probe.asks(base, param).items()}
+        out = {}
+        for label, (q, c) in probe.asks(base, param).items():
+            got = self.answers.get((q.key, digest(c)), {})
+            if not q.shared:
+                law = self.law(q, c)
+                got = {LAW_SOURCE.key: law} if law is not None else {}
+            out[label] = got
+        return out
+
+    def law(self, q: Q.Question, case: dict) -> D.Answer | None:
+        """A right's answer by precedence, once every instrument answered;
+        None while any is pending."""
+        ans = dict(self.answers.get((q.key, digest(case)), {}))
+        if any(m.key not in ans for m in q.asked()):
+            return None
+        chosen: dict[str, str] = {}
+        D.by_type(q, ans, chosen)
+        row = D.Row("law", case, ans, chosen=chosen)
+        _, rkey, why = row.reference(q)
+        if rkey is None:
+            errors = [a.error for a in ans.values() if a.error]
+            return D.Answer(None, errors[0]) if errors else D.Answer("NOTHING")
+        self.law_from[(q.key, digest(case))] = (chosen.get(rkey, rkey), why)
+        return ans[rkey]
+
+    def governs(self, probe: Probe) -> str:
+        """Which instrument the law's answer came from on the probe's first
+        case, for a right."""
+        q, c = next(iter(probe.asks().values()))
+        if q.shared:
+            return "the root's weighed answer"
+        self.law(q, c)
+        who, _ = self.law_from.get((q.key, digest(c)), ("", ""))
+        return f"the law, from {who}" if who else "the law"
 
     def ask(self, asks: list[tuple[Q.Question, dict]], name: str) -> None:
         """Ask the L4 every (question, case) not answered yet: one root file
@@ -724,11 +761,8 @@ class Run:
 
 # ------------------------------------------------------------ the report
 
-def provision(probe: Probe, skey: str) -> str:
-    s = next(s for s in probe.sources() if s.key == skey)
-    if probe.q.shared:
-        return f"the root, {s.label}"
-    return s.label
+def provision(run: Run, probe: Probe, skey: str) -> str:
+    return run.governs(probe)
 
 
 def counts(run: Run, probes: list[Probe]) -> dict[str, int]:
@@ -755,7 +789,7 @@ def markdown(run: Run) -> str:
                 facts = "; ".join(D.diff_facts(q, case)) or "the simplest case"
                 step = Probe(p.inv, p.qkey, p.pid, case, prm).label()
                 lines.append(f"| {p.pid}{' (shrunk)' if p.shrunk and p.shrink_of == k else ''} | {step} | "
-                             f"{provision(p, k)} | {ch.verdict}: {ch.detail} | {facts} |")
+                             f"{provision(run, p, k)} | {ch.verdict}: {ch.detail} | {facts} |")
             if len(bad) > 12:
                 lines.append(f"\n…and {len(bad) - 12} more.")
             lines.append("")
@@ -765,7 +799,7 @@ def markdown(run: Run) -> str:
                 for e in ch.exceptions:
                     ex[e] = ex.get(e, 0) + 1
         for e, n in ex.items():
-            lines.append(f"- excepted ×{n}, {', '.join(sorted(e.sources))}: {e.reason} ({'; '.join(e.cites)})")
+            lines.append(f"- excepted ×{n}: {e.reason} ({'; '.join(e.cites)})")
         if ex:
             lines.append("")
     return "\n".join(lines)
@@ -815,7 +849,7 @@ def report(args: argparse.Namespace) -> int:
             for k, ch in run.checks(p).items():
                 if ch.verdict == "fails":
                     case, prm = p.shrunk if p.shrunk and p.shrink_of == k else (p.base, p.param)
-                    con.print(f"[red bold]✗[/] {inv.key} · {q.key} · {provision(p, k)} · {p.pid} "
+                    con.print(f"[red bold]✗[/] {inv.key} · {q.key} · {provision(run, p, k)} · {p.pid} "
                               f"{Probe(p.inv, p.qkey, p.pid, case, prm).label()}: {ch.detail}  "
                               f"[dim]{'; '.join(D.diff_facts(q, case))[:90]}[/]")
     md = OUT / f"report-{args.seed}.md"
