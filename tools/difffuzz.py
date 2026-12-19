@@ -370,6 +370,12 @@ def by_type(q: Q.Question, answers: dict[str, Answer], chosen: dict[str, str] | 
 STANDING_STYLE = {"governs": "", "agrees": "", "above": "red bold", "yields": "red bold", "": "dim"}
 
 
+def markup(style: str, text: str) -> str:
+    """A table cell in rich markup. An empty style is no markup at all:
+    "[]text[/]" leaves "[/]" with nothing to close, and rich refuses it."""
+    return f"[{style}]{text}[/]" if style else text
+
+
 @dataclass
 class Row:
     """One case of one question: its facts and every source's answer."""
@@ -896,7 +902,7 @@ def report(args: argparse.Namespace) -> int:
                 a = r.answers.get(s.key)
                 txt = a.show() if a else "…"
                 style = "dim" if not a or not a.answered else STANDING_STYLE[r.standing(q, s.key)]
-                cells.append(f"[{style}]{txt}[/]")
+                cells.append(markup(style, txt))
             tbl.add_row(r.cid, *cells, "; ".join(diff_facts(q, r.shrunk or r.case))[:80])
         con.print(tbl)
     md = OUT / f"report-{args.seed}.md"

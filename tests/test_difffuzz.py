@@ -32,6 +32,14 @@ class Answers(unittest.TestCase):
         self.assertFalse(D.Answer(None, "boom").answered)
         self.assertEqual(D.Answer("JUST OF 1234").show(), "1,234")
 
+    def test_report_cells_render(self):
+        """No standing's cell is "[]…[/]": an agreeing or governing cell
+        (style "") once was, and rich refused the whole report."""
+        for style in set(D.STANDING_STYLE.values()):
+            self.assertNotIn("[]", D.markup(style, "500"))
+        self.assertEqual(D.markup("", "500"), "500")
+        self.assertEqual(D.markup("dim", "500"), "[dim]500[/]")
+
     def test_by_line(self):
         out = '{"ok":true,"results":[{"kind":"value","range":"x.l4:9:1-20","value":"JUST OF 3"}]}'
         self.assertEqual(D.by_line(out, "", ""), {"9": "JUST OF 3"})
