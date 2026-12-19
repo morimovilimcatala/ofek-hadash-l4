@@ -152,6 +152,13 @@ class Question:
     note: str = ""
     shared: bool = False  # the sources share one file (the salary root)
     derived: bool = False  # built from other questions' answers; shown on asking
+    # a bundle: the keys of the questions whose answers it adds up, each
+    # source's answer the sum of theirs (`D.bundle`); it asks the L4 nothing
+    parts: tuple[str, ...] = ()
+    # the cases another question compares instead of this one: a part's
+    # cases the bundle takes, or a bundle's cases its parts take one by one
+    elsewhere: Callable[[dict], bool] | None = None
+    elsewhere_note: str = ""
 
     def draw(self, rng: random.Random) -> dict:
         return {f.name: f.draw(rng) for f in self.fields}
@@ -161,6 +168,8 @@ class Question:
 
     def asked(self) -> list[Source]:
         """What is asked of the L4: each type's instruments, or the sources."""
+        if self.parts:
+            return []
         out: list[Source] = []
         for s in self.sources:
             out += list(s.members) if s.members else [s]
@@ -381,7 +390,7 @@ def salary_questions() -> list[Question]:
     qs: list[Question] = []
     for item, heb in PAY_ITEMS:
         qs.append(Question(
-            key="pay:" + item.removeprefix("the ").split(" of ")[0].replace(" ", "-")[:28],
+            key=pay_key(item),
             area="salary", title=item, hebrew=heb,
             unit="₪ / rate / count", fields=SALARY_FIELDS, shared=True,
             sources=_view_sources(lambda view, item=item:
@@ -397,6 +406,7 @@ def salary_questions() -> list[Question]:
             prelude=salary_prelude, derived=True,
             note="No answer (—) where the asked collection does not speak for the component; "
                  "`salary component amount` would put §1.1's own figure there instead."))
+    qs.append(folded_bundle(qs))
     qs.append(Question(
         key="monthly-salary", area="salary", title="the month's salary by the law", hebrew="השכר החודשי",
         unit="₪", fields=SALARY_FIELDS, shared=True,
@@ -406,6 +416,46 @@ def salary_questions() -> list[Question]:
         note="No percentage allowances held; role allowances follow the roles the case holds. Built from "
              "the components, so it repeats their disagreements."))
     return qs
+
+
+# The supplements the Ofek Hadash tables fold into the conversion salary
+# (convention instruments.converted-supplements, base agreement §44(ב)(1)),
+# and the 2011 supplement the 2011-13 agreements put into the tables: for a
+# teacher paid by the tables the agreements pay none of them beside the table,
+# while takanon §1.1 pays each on top of the combined salary. Compared one by
+# one that is three differences of one fact; for such a teacher they are
+# compared together, as one figure (the client, 18.12.2026: "Just 1"). The
+# combined salary itself stays out of the figure: the takanon sets none of
+# its own, so a side's combined salary would be the case's input on one side
+# and the tables' on the other, two draws the fuzz makes apart.
+FOLDED = ("the 3% supplement of 2001", "the 2008 public-sector supplement", "the 2011 public-sector supplement")
+
+
+def pay_key(item: str) -> str:
+    return "pay:" + item.removeprefix("the ").split(" of ")[0].replace(" ", "-")[:28]
+
+
+def paid_by_the_tables(c: dict) -> bool:
+    return bool(c.get("paid by the Ofek Hadash tables"))
+
+
+def folded_bundle(qs: list[Question]) -> Question:
+    """The folded supplements as one figure, for a teacher paid by the Ofek
+    Hadash tables; each part's question leaves those cases to it."""
+    parts = tuple(pay_key(item) for item in FOLDED)
+    for q in qs:
+        if q.key in parts:
+            q.elsewhere = paid_by_the_tables
+            q.elsewhere_note = "a teacher paid by the Ofek Hadash tables: compared in the folded supplements together"
+    return Question(
+        key="bundle:folded-supplements", area="salary",
+        title="the 3%, 2008 and 2011 supplements together, for a teacher paid by the Ofek Hadash tables",
+        hebrew="תוספות 2001, 2008 ו־2011 יחד", unit="₪", fields=SALARY_FIELDS,
+        sources=_view_sources(lambda view: ""), parts=parts,
+        elsewhere=lambda c: not paid_by_the_tables(c),
+        elsewhere_note="not paid by the Ofek Hadash tables: compared supplement by supplement",
+        note="The sum of each side's answers on the three supplements, where it answers any. The tables fold "
+             "them in, so the agreements' sum is 0; the takanon's is 12.32% of the combined salary.")
 
 
 # ------------------------------------------------- rights and obligations

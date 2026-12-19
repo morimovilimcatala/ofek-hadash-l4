@@ -18,7 +18,12 @@ DISAGREEMENT; the root's weighed answer is shown beside them and never
 counted. A disagreement every pair of which data/difffuzz-expected.toml
 names, a difference the law expects because one type governs the other
 (tools/difffuzz_expected.py), is shown as EXPECTED, with its reason, and not
-counted either. A disagreement is a lead, not a finding: two provisions may speak to
+counted either. For a teacher paid by the Ofek Hadash tables, the 3%, 2008
+and 2011 supplements are compared together, as one figure
+(`bundle:folded-supplements`, Q.folded_bundle): the tables fold them in and
+the takanon pays them on top, one fact that would otherwise show as three
+differences; their own questions leave those cases to the bundle ('elsewhere',
+not counted). A disagreement is a lead, not a finding: two provisions may speak to
 different people (each source says whom), or the difference may be a defect
 in the text or in our L4. Read the rows before filing anything.
 
@@ -321,6 +326,28 @@ def module_job(q: Q.Question, s: Q.Source, cases: list[tuple[str, dict]], name: 
     return job
 
 
+def bundle(q: Q.Question, parts: list[Row]) -> dict[str, Answer]:
+    """A bundle's answers (Q.folded_bundle): for each source, the sum of its
+    answers to the parts, where every part has answered; NOTHING where it
+    answers none of them; an error where one is an error or not a number."""
+    out: dict[str, Answer] = {}
+    for s in q.sources:
+        got = [r.answers.get(s.key) for r in parts]
+        if len(got) != len(q.parts) or any(a is None for a in got):
+            continue
+        errors = [a.error for a in got if a.error]
+        spoken = [a.key for a in got if a.answered]
+        if errors:
+            out[s.key] = Answer(None, errors[0])
+        elif not spoken:
+            out[s.key] = Answer("NOTHING")
+        elif not all(isinstance(k, Fraction) for k in spoken):
+            out[s.key] = Answer(None, "a part's answer is not a number")
+        else:
+            out[s.key] = Answer(str(sum(spoken, Fraction(0))))
+    return out
+
+
 # ------------------------------------------------------------------ a run
 
 def by_type(q: Q.Question, answers: dict[str, Answer], chosen: dict[str, str] | None = None) -> None:
@@ -352,9 +379,14 @@ class Row:
     chosen: dict[str, str] = field(default_factory=dict)  # type -> the instrument that answered
 
     def verdict(self, q: Q.Question) -> str:
-        """'pending', 'agree', 'disagree', 'expected', 'error' or 'silent'.
-        'expected' is a disagreement every pair of which the expected list
-        (data/difffuzz-expected.toml) explains."""
+        """'pending', 'agree', 'disagree', 'expected', 'error', 'silent' or
+        'elsewhere'. 'expected' is a disagreement every pair of which the
+        expected list (data/difffuzz-expected.toml) explains; 'elsewhere' a
+        case another question compares (`Q.Question.elsewhere`: the folded
+        supplements of a teacher paid by the Ofek Hadash tables are compared
+        together, in their bundle), never counted here."""
+        if q.elsewhere and q.elsewhere(self.case):
+            return "elsewhere"
         live = [s for s in q.sources if not s.governs]
         if any(s.key not in self.answers for s in live):
             return "pending"
@@ -434,9 +466,11 @@ class Run:
                           and (derived or not q.derived or only == q.key)]
         # the salary file asks every salary question, shown or not: one root
         # load answers them all, and the file (so the cache) stays the same
-        self.shared = [q for q in everything if q.shared] if any(q.shared for q in self.questions) else []
+        self.shared = ([q for q in everything if q.shared]
+                       if any(q.shared or q.parts for q in self.questions) else [])
         if mcp:
-            self.shared = list(self.questions)
+            self.shared = [q for q in self.questions if not q.parts]
+        self.bundles = [q for q in self.questions if q.parts]
         self.rows: dict[str, list[Row]] = {}
         self.jobs: list[Job] = []
         self.on_change = on_change or (lambda: None)
@@ -446,7 +480,7 @@ class Run:
         self.lock = threading.Lock()
         salary_cases = self.draw(Q.SALARY_FIELDS, "salary")
         for q in {q.key: q for q in self.questions + self.shared}.values():
-            cases = salary_cases if q.shared else self.draw(q.fields, q.key)
+            cases = salary_cases if q.shared or q.parts else self.draw(q.fields, q.key)
             self.rows[q.key] = [Row(cid, c) for cid, c in cases]
 
     def draw(self, fields: list[Q.Field], salt: str) -> list[tuple[str, dict]]:
@@ -478,7 +512,7 @@ class Run:
             job = self.salary_job(cases, wanted, f"salary-{self.seed}-{len(self.jobs)}")
             planned.append((job, self.fill))
         for q in self.questions:
-            if q.shared:
+            if q.shared or q.parts:
                 continue
             pending = [(r.cid, r.case) for r in self.rows[q.key] if not r.answers]
             if not pending:
@@ -507,6 +541,14 @@ class Run:
                 for r in rows:
                     if (qkey, id(r)) in touched:
                         by_type(byq[qkey], r.answers, r.chosen)
+        self.add_up()
+
+    def add_up(self) -> None:
+        """Each bundle's rows, from its parts' rows of the same case."""
+        for q in self.bundles:
+            for r in self.rows[q.key]:
+                parts = [p for k in q.parts for p in self.rows.get(k, []) if p.cid == r.cid]
+                r.answers.update(bundle(q, parts))
 
     def execute(self, planned: list[tuple[Job, Callable]]) -> None:
         with self.lock:
@@ -579,7 +621,13 @@ class Run:
         row = Row(cid, case)
         self.rows[q.key].append(row)
         self.on_change()
-        if q.shared:
+        if q.parts:  # ask its parts, which the bundle adds up
+            parts = [p for p in self.shared if p.key in q.parts]
+            for p in parts:
+                self.rows[p.key].append(Row(cid, case))
+            plan = [(self.salary_job([(cid, case)], [(p, s) for p in parts for s in p.sources],
+                                     f"ask-{q.key[:20]}-{int(time.time())}"), self.fill)]
+        elif q.shared:
             job = self.salary_job([(cid, case)], [(q, s) for s in q.sources], f"ask-{q.key[:20]}-{int(time.time())}")
             plan = [(job, self.fill)]
         else:
@@ -598,7 +646,7 @@ class Run:
         and otherwise the one step that leaves fewest fields away from the
         simplest case."""
         pair = row.disagreeing_pair(q)
-        if pair is None:
+        if pair is None or q.parts:  # a bundle is shrunk through its parts
             return row.case
         row.pair, row.shrinking = pair, True
         self.on_change()
@@ -707,10 +755,14 @@ def markdown(run: Run) -> str:
         rows = run.rows[q.key]
         bad = [r for r in rows if r.verdict(q) == "disagree"]
         known = [r for r in rows if r.verdict(q) == "expected"]
+        away = [r for r in rows if r.verdict(q) == "elsewhere"]
         lines += [f"## {q.title} ({q.hebrew}) — {len(bad)}/{len(rows)} disagree"
                   + (f", {len(known)} expected" if known else ""), ""]
         if q.note:
             lines += [q.note, ""]
+        if away:
+            lines += [f"{len(away)} cases compared elsewhere ({q.elsewhere_note}).", ""]
+        rows = [r for r in rows if r not in away] or rows
         heads = [s.label for s in q.sources]
         lines += ["| case | " + " | ".join(heads) + " | facts |", "|" + "---|" * (len(heads) + 2)]
         for r in (bad or rows[:3]):
@@ -760,7 +812,7 @@ def report(args: argparse.Namespace) -> int:
         if args.shrink:
             for q in run.questions:
                 bad = [r for r in run.rows[q.key] if r.verdict(q) == "disagree"]
-                if bad and not q.shared:
+                if bad and not q.shared and not q.parts:
                     run.shrink(q, bad[0])
         stop.set()
         prog.update(task, completed=1.0, label="done")
@@ -768,7 +820,9 @@ def report(args: argparse.Namespace) -> int:
         rows = run.rows[q.key]
         bad = [r for r in rows if r.verdict(q) == "disagree"]
         known = sum(r.verdict(q) == "expected" for r in rows)
-        tbl = Table(title=f"{q.title} — {len(bad)}/{len(rows)} disagree" + (f", {known} expected" if known else ""),
+        away = sum(r.verdict(q) == "elsewhere" for r in rows)
+        tbl = Table(title=f"{q.title} — {len(bad)}/{len(rows)} disagree" + (f", {known} expected" if known else "")
+                    + (f", {away} compared elsewhere" if away else ""),
                     title_justify="left")
         tbl.add_column("case")
         for s in q.sources:

@@ -312,7 +312,7 @@ class FuzzApp(App):
         verdict = r.verdict(q)
         vstyle = {"disagree": "bold white on red", "expected": "bold black on yellow",
                   "agree": "bold black on green", "pending": "yellow",
-                  "error": "bold magenta", "silent": "dim"}[verdict]
+                  "error": "bold magenta", "silent": "dim", "elsewhere": "dim"}[verdict]
         ans = Table(box=None, padding=(0, 1), show_header=True, header_style="dim")
         ans.add_column("source")
         ans.add_column("", width=9)
@@ -353,6 +353,8 @@ class FuzzApp(App):
                 parts.append(Text.assemble(("expected: ", "bold yellow"),
                                            f"{' / '.join(sorted(e.between))}, the {e.governs} answer stands. ",
                                            e.reason, (f"  ({'; '.join(e.cites)})", "dim")))
+        elif verdict == "elsewhere":
+            parts.append(Text(q.elsewhere_note, style="dim"))
         elif verdict == "disagree":
             for w in r.why_not_expected(q):
                 parts.append(Text.assemble(("listed, but not expected: ", "bold red"), w))
@@ -399,6 +401,9 @@ class FuzzApp(App):
         q = self.question()
         if r is None or r.verdict(q) != "disagree":
             self.notify("Pick a disagreeing case to shrink.", severity="warning")
+            return
+        if q.parts:
+            self.notify("A bundle is not shrunk: shrink the case in one of its parts' questions.", severity="warning")
             return
         if q.shared:
             self.notify("Shrinking a salary case loads the root once a round: minutes each.", timeout=6)

@@ -108,6 +108,79 @@ class OneSidePerType(unittest.TestCase):
         self.assertEqual(r.chosen["circular"], "circular tashpah/11")
 
 
+class FoldedBundle(unittest.TestCase):
+    """For a teacher paid by the Ofek Hadash tables, the 3%, 2008 and 2011
+    supplements are compared together (the client, 18.12.2026): one figure
+    per side, the sum of its answers, and the three questions leave those
+    cases to it."""
+
+    def setUp(self):
+        self.qs = {q.key: q for q in Q.all_questions()}
+        self.b = self.qs["bundle:folded-supplements"]
+        self.parts = [self.qs[k] for k in self.b.parts]
+
+    def case(self, folded):
+        return dict(self.b.simplest(), **{"paid by the Ofek Hadash tables": folded})
+
+    def part_rows(self, case, answers):
+        """answers: one {view: raw} per part, in the bundle's order."""
+        rows = []
+        for q, a in zip(self.parts, answers):
+            r = D.Row("#0", case)
+            r.answers = {s.key: D.Answer(a.get(s.key, "NOTHING")) for s in q.sources}
+            rows.append(r)
+        return rows
+
+    def test_the_parts_are_the_three_supplements(self):
+        self.assertEqual([q.title for q in self.parts], list(Q.FOLDED))
+        self.assertTrue(all(q.shared and not q.derived for q in self.parts))
+        self.assertFalse(self.b.shared or self.b.derived or self.b.asked())
+
+    def test_each_side_is_the_sum_of_its_answers(self):
+        rows = self.part_rows(self.case(True), [
+            {"all": "0", "agr": "0", "tak": "300"},
+            {"all": "0", "agr": "0", "tak": "1030/2"},
+            {"all": "0", "agr": "0", "tak": "432", "cir": "0"}])
+        got = D.bundle(self.b, rows)
+        self.assertEqual(got["tak"].key, Fraction(300) + Fraction(515) + Fraction(432))
+        self.assertEqual(got["agr"].key, 0)
+        self.assertEqual(got["cir"].key, 0)  # it answers one part
+        self.assertTrue(got["sta"].nothing)  # it answers none
+
+    def test_a_part_not_yet_answered_leaves_the_side_pending(self):
+        rows = self.part_rows(self.case(True), [{"tak": "1"}] * 3)
+        del rows[1].answers["tak"]
+        self.assertNotIn("tak", D.bundle(self.b, rows))
+        rows[1].answers["tak"] = D.Answer(None, "boom")
+        self.assertEqual(D.bundle(self.b, rows)["tak"].error, "boom")
+
+    def test_who_compares_which_case(self):
+        for q in self.parts:
+            self.assertEqual(D.Row("#0", self.case(True)).verdict(q), "elsewhere")
+            self.assertEqual(D.Row("#0", self.case(False)).verdict(q), "pending")
+        self.assertEqual(D.Row("#0", self.case(False)).verdict(self.b), "elsewhere")
+        self.assertEqual(D.Row("#0", self.case(True)).verdict(self.b), "pending")
+
+    def test_a_run_adds_up_its_parts(self):
+        run = D.Run(3, 2, "all")
+        self.assertIn(self.b.key, [q.key for q in run.questions])
+        self.assertNotIn(self.b.key, [q.key for q in run.shared])
+        self.assertLessEqual({q.key for q in self.parts}, {q.key for q in run.shared})
+        answers = {(k, s.key, cid): D.Answer("7" if s.key == "tak" else "0")
+                   for k in self.b.parts for s in self.qs[k].sources for cid, _ in
+                   [(r.cid, None) for r in run.rows[k]]}
+        run.fill(answers)
+        for r in run.rows[self.b.key]:
+            self.assertEqual(r.answers["tak"].key, 21)
+            self.assertEqual(r.answers["agr"].key, 0)
+
+    def test_a_bundle_is_not_asked_of_a_deployment(self):
+        target = M.McpTarget("http://127.0.0.1:1/mcp", "root", cache=Path(tempfile.mkdtemp()))
+        run = D.Run(3, 2, "all", mcp=target)
+        self.assertIn(self.b.key, [q.key for q in run.questions])
+        self.assertNotIn(self.b.key, [q.key for q in run.shared])
+
+
 class FakeMcp(BaseHTTPRequestHandler):
     """An L4 MCP server's two tools, answering the takanon alone with 5
     and every other view with 3 (an event-stream reply, as servers send)."""
@@ -163,7 +236,13 @@ class McpMode(unittest.TestCase):
             for r in run.rows[q.key]:
                 self.assertEqual(r.answers["tak"].key, 5)
                 self.assertEqual(r.answers["agr"].key, 3)
-                self.assertEqual(r.verdict(q), "disagree")
+                # a folded supplement of an Ofek-table teacher is its bundle's
+                folded = r.case["paid by the Ofek Hadash tables"]
+                self.assertEqual(r.verdict(q), "elsewhere" if folded else "disagree")
+            b = next(q for q in run.questions if q.parts)
+            for r in run.rows[b.key]:
+                if r.case["paid by the Ofek Hadash tables"]:
+                    self.assertEqual((r.answers["tak"].key, r.answers["agr"].key), (15, 9))
             self.assertEqual(target._params, ["item", "case"])
 
 
@@ -274,7 +353,7 @@ class ExpectedList(unittest.TestCase):
 
     def test_what_seed_7_found_stays_expected(self):
         rows = self.seed7()
-        self.assertEqual(len(rows), 58)
+        self.assertEqual(len(rows), 40)
         used = set()
         for r in rows:
             q, row = self.row(r["question"], r["facts"], **r["answers"])
@@ -288,7 +367,7 @@ class ExpectedList(unittest.TestCase):
     # a wrong weighed answer, nor a losing side that left its formula.
 
     def test_a_wrong_weighed_answer_is_not_expected(self):
-        key = "pay:2011-public-sector-supplemen"
+        key = "bundle:folded-supplements"
         q, row = self.seed7_row(key, "#0", all="999")
         self.assertEqual(row.verdict(q), "disagree")
         self.assertTrue(any("weighed" in why for why in row.why_not_expected(q)), row.why_not_expected(q))
@@ -302,7 +381,7 @@ class ExpectedList(unittest.TestCase):
     def test_the_two_checks_are_separate(self):
         """A source difference as known is not a right choice by the
         calculator, and the other way round."""
-        key = "pay:2011-public-sector-supplemen"
+        key = "bundle:folded-supplements"
         _, r0 = self.seed7_row(key, "#0")
         q = self.qs[key]
         case, (by_type, weighed) = r0.case, r0._typed(q)
@@ -314,6 +393,19 @@ class ExpectedList(unittest.TestCase):
         self.assertIsNotNone(e.source_problem(case, dict(by_type, takanon=Fraction(1))))
         self.assertIsNone(e.calculator_problem(case, dict(by_type, takanon=Fraction(1)), weighed))
         self.assertIsNotNone(e.calculator_problem(case, by_type, None))
+
+    def test_the_folded_total_off_its_formula_is_not_expected(self):
+        """The bundle still checks the amounts: a takanon total that left
+        its 12.32%, or agreements paying beside the table, is a disagreement."""
+        key = "bundle:folded-supplements"
+        cid = next(r["case"] for r in self.seed7() if r["question"] == key)
+        q, row = self.seed7_row(key, cid)
+        self.assertEqual(row.verdict(q), "expected")
+        for changed in ({"tak": "1"}, {"agr": "1", "all": "1"}, {"all": "1"}):
+            q, row = self.seed7_row(key, cid, **changed)
+            with self.subTest(changed=changed):
+                self.assertEqual(row.verdict(q), "disagree")
+                self.assertTrue(row.why_not_expected(q))
 
     def test_an_override_needs_the_governing_side_to_win(self):
         key = "pay:junior-division-head's-allow"
@@ -334,9 +426,9 @@ class ExpectedList(unittest.TestCase):
                 self.assertIsNone(row.expected(q))
 
     def test_outside_its_facts_an_entry_explains_nothing(self):
-        q, row = self.seed7_row("pay:2008-public-sector-supplemen", "#0")
+        q, row = self.seed7_row("pay:2008-public-sector-supplemen", "#7")
         self.assertEqual(row.verdict(q), "expected")
-        row.case["paid by the Ofek Hadash tables"] = False
+        row.case["represented by the secondary teachers' organisation"] = False
         row.case["employer"] = "employed by the State"
         self.assertEqual(row.verdict(q), "disagree")
 
