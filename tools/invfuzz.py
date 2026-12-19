@@ -212,7 +212,9 @@ LAW_SOURCE = Q.Source("law", "result", "root", "", lambda c: "",
 # What each case a check reads is called on screen and in the report.
 SHOWN = {"less": "before", "more": "after", "p": "before", "p'": "after", "earlier": "before",
          "later": "after", "earlier gov": "governs before", "later gov": "governs after",
-         "total": "month", "parts": "sum of parts", "case": "result"}
+         "total": "month", "parts": "sum of parts", "case": "result",
+         "less table": "table before", "more table": "table after", "p table": "table before",
+         "p' table": "table after", "earlier table": "table before", "later table": "table after"}
 
 
 def digest(case: dict) -> str:
@@ -277,7 +279,21 @@ class Probe:
         return [LAW_SOURCE]
 
     def asks(self, base: dict | None = None, param: Any = None) -> dict[str, tuple[Q.Question, dict]]:
-        """The cases the check reads: label -> (question, case)."""
+        """The cases the check reads: label -> (question, case). A check of
+        the whole month moving one fact also reads the combined salary on
+        each case: where no table prints a cell for the case (a principal at
+        a grade his table does not print), the month falls back to §1.1's
+        own figure, the case's own salary, and a step across that is the
+        fuzz's made-up case and not the law (seed 7, grade 2 to 7)."""
+        out = self._asks(base, param)
+        if self.q.key == "monthly-salary" and self.inv in (SENIORITY, POSITION, LATER):
+            comb = questions()[pay("the combined salary of a full position")]
+            for label, (q, c) in list(out.items()):
+                if q is self.q:
+                    out[f"{label} table"] = (comb, c)
+        return out
+
+    def _asks(self, base: dict | None = None, param: Any = None) -> dict[str, tuple[Q.Question, dict]]:
         base = dict(self.base if base is None else base)
         param = self.param if param is None else param
         q = self.q
@@ -336,6 +352,12 @@ def check(probe: Probe, skey: str, got: dict[str, dict[str, D.Answer]], case: di
     if any(a is not None and a.error for a in ans.values()):
         err = next(a.error for a in ans.values() if a is not None and a.error)
         return Check("error", err[:200])
+    tables = [k for k in labels if k.endswith(" table")]
+    if any(not ans[k].answered for k in tables):
+        return Check("silent", "no table prints a combined salary for one of the cases, so the month "
+                               "falls back to the case's own salary")
+    for k in tables:
+        del ans[k]
     if inv is NONNEG:
         k = ans["case"].key
         if isinstance(k, Fraction) and k < 0:

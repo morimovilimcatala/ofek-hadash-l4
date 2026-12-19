@@ -94,6 +94,18 @@ class Views(unittest.TestCase):
             self.assertEqual(keys, [s.key for s in q.sources if s.governs])
 
 
+class TheMonthsTable(unittest.TestCase):
+    def test_a_step_off_the_tables_is_not_the_laws(self):
+        q = I.questions()["monthly-salary"]
+        p = I.Probe(I.SENIORITY, q.key, "#0", q.simplest(), ("the grade in the tables", 5))
+        self.assertIn("more table", p.asks())
+        got = answers(less={"all": "13089.58"}, more={"all": "8667.54"},
+                      **{"less table": {"all": "19536.68"}, "more table": {"all": "NOTHING"}})
+        self.assertEqual(I.check(p, "all", got).verdict, "silent")
+        got["more table"] = {"all": D.Answer("21000")}
+        self.assertEqual(I.check(p, "all", got).verdict, "fails")
+
+
 class Checks(unittest.TestCase):
     def test_seniority(self):
         p = I.Probe(I.SENIORITY, "recuperation-days", "#0", {}, ("year of seniority", 1))
