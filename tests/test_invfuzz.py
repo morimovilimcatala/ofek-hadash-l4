@@ -1,0 +1,188 @@
+"""tools/invfuzz.py's own logic: which cases a probe asks, when a check
+holds, fails or is excepted, and that the plan names questions that exist.
+The L4 is not run here; `make invfuzz` runs it."""
+import sys
+import tempfile
+import unittest
+from datetime import date
+from fractions import Fraction
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import difffuzz as D  # noqa: E402
+import invfuzz as I  # noqa: E402
+
+
+def answers(**by_label):
+    """label -> {source key -> Answer} from label -> {source key -> raw}."""
+    return {label: {k: D.Answer(v) for k, v in got.items()} for label, got in by_label.items()}
+
+
+class Plan(unittest.TestCase):
+    def test_every_planned_question_exists(self):
+        qs = I.questions()
+        for inv, qkey in I.salary_plan() + I.rights_plan():
+            self.assertIn(qkey, qs, f"{inv.key} names {qkey}")
+
+    def test_every_moved_fact_is_a_field(self):
+        qs = I.questions()
+        for qkey, facts in I.MONOTONE.items():
+            if qkey not in qs:
+                continue
+            for name, _ in facts:
+                I.field_of(qs[qkey], name)
+        for qkey, (name, _, _) in I.PRORATA.items():
+            I.field_of(qs[qkey], name)
+
+    def test_a_run_plans_probes_without_asking(self):
+        run = I.Run(seed=3, n=2, only="rights", bounds=False, exceptions=())
+        self.assertTrue(run.probes)
+        self.assertEqual({p.inv.key for p in run.probes} - {"seniority", "position", "nonneg"}, set())
+        again = I.Run(seed=3, n=2, only="rights", bounds=False, exceptions=())
+        self.assertEqual([(p.pid, p.base, p.param) for p in run.probes],
+                         [(p.pid, p.base, p.param) for p in again.probes])
+
+    def test_only_one_invariant(self):
+        run = I.Run(seed=3, n=1, only="nonneg", bounds=False, exceptions=())
+        self.assertEqual({p.inv.key for p in run.probes}, {"nonneg"})
+
+
+class Asks(unittest.TestCase):
+    def probe(self, inv, qkey, base, param):
+        return I.Probe(inv, qkey, "#0", base, param)
+
+    def test_seniority_steps_the_fact_and_stays_in_range(self):
+        q = I.questions()["recuperation-days"]
+        f = I.field_of(q, "year of seniority")
+        case = dict(q.simplest(), **{"year of seniority": f.hi})
+        asks = self.probe(I.SENIORITY, "recuperation-days", case, ("year of seniority", 2)).asks()
+        less, more = asks["less"][1]["year of seniority"], asks["more"][1]["year of seniority"]
+        self.assertEqual(more - less, 2)
+        self.assertLessEqual(more, f.hi)
+
+    def test_a_later_month_never_passes_the_last(self):
+        q = I.questions()["monthly-salary"]
+        case = dict(q.simplest(), **{"the salary month": date(2026, 9, 1)})
+        asks = self.probe(I.LATER, "monthly-salary", case, 12).asks()
+        self.assertEqual(asks["later"][1]["the salary month"], I.LAST_MONTH)
+        self.assertEqual(asks["earlier"][1]["the salary month"], date(2025, 12, 1))
+        self.assertIs(asks["earlier gov"][0], I.ALL_TITLES)
+
+    def test_the_sum_asks_the_parts_on_the_same_case(self):
+        q = I.questions()["monthly-salary"]
+        asks = self.probe(I.SUM, "monthly-salary", q.simplest(), None).asks()
+        self.assertEqual(asks["total"][1], asks["parts"][1])
+        self.assertIs(asks["parts"][0], I.PARTS)
+
+    def test_the_month_by_position_turns_the_roles_off(self):
+        q = I.questions()["monthly-salary"]
+        case = dict(q.simplest(), **{"is a deputy": True})
+        asks = self.probe(I.POSITION, "monthly-salary", case, 0.5).asks()
+        self.assertFalse(asks["p"][1]["is a deputy"])
+        self.assertEqual(asks["p'"][1]["position fraction"], 0.5)
+
+    def test_add_months(self):
+        self.assertEqual(I.add_months(date(2025, 11, 1), 3), date(2026, 2, 1))
+        self.assertEqual(I.add_months(date(2025, 1, 1), -1), date(2024, 12, 1))
+
+
+class Checks(unittest.TestCase):
+    def test_seniority(self):
+        p = I.Probe(I.SENIORITY, "recuperation-days", "#0", {}, ("year of seniority", 1))
+        self.assertEqual(I.check(p, "s", answers(less={"s": "9"}, more={"s": "10"})).verdict, "holds")
+        self.assertEqual(I.check(p, "s", answers(less={"s": "10"}, more={"s": "9"})).verdict, "fails")
+        self.assertEqual(I.check(p, "s", answers(less={"s": "NOTHING"}, more={"s": "9"})).verdict, "silent")
+        self.assertEqual(I.check(p, "s", answers(less={"s": "9"}, more={})).verdict, "pending")
+
+    def test_a_fact_that_only_takes(self):
+        p = I.Probe(I.SENIORITY, "child-illness", "#0", {}, ("age of the child", -1))
+        self.assertEqual(I.check(p, "s", answers(less={"s": "8"}, more={"s": "6"})).verdict, "holds")
+        self.assertEqual(I.check(p, "s", answers(less={"s": "6"}, more={"s": "8"})).verdict, "fails")
+
+    def test_position_is_pro_rata_within_rounding(self):
+        p = I.Probe(I.POSITION, "daycare", "#0", {"position fraction": 0.5}, 1)
+        ok = answers(p={"s": "150"}, **{"p'": {"s": "300"}})
+        self.assertEqual(I.check(p, "s", ok).verdict, "holds")
+        capped = answers(p={"s": "150"}, **{"p'": {"s": "250"}})
+        self.assertEqual(I.check(p, "s", capped).verdict, "fails")
+        rounded = answers(p={"s": "150.004"}, **{"p'": {"s": "300"}})
+        self.assertEqual(I.check(p, "s", rounded).verdict, "holds")
+
+    def test_sum(self):
+        p = I.Probe(I.SUM, "monthly-salary", "#0", {}, None)
+        self.assertEqual(I.check(p, "all", answers(total={"all": "100"}, parts={"all": "100"})).verdict, "holds")
+        self.assertEqual(I.check(p, "all", answers(total={"all": "100"}, parts={"all": "99"})).verdict, "fails")
+
+    def test_a_later_drop_is_dated_only_where_the_governing_instrument_changes(self):
+        p = I.Probe(I.LATER, "monthly-salary", "#0", {}, 1)
+        same = answers(earlier={"all": "100"}, later={"all": "90"},
+                       **{"earlier gov": {"all": '["a"]'}, "later gov": {"all": '["a"]'}})
+        moved = answers(earlier={"all": "100"}, later={"all": "90"},
+                        **{"earlier gov": {"all": '["a"]'}, "later gov": {"all": '["b"]'}})
+        rose = answers(earlier={"all": "90"}, later={"all": "100"},
+                       **{"earlier gov": {"all": '["a"]'}, "later gov": {"all": '["a"]'}})
+        self.assertEqual(I.check(p, "all", same).verdict, "fails")
+        self.assertEqual(I.check(p, "all", moved).verdict, "dated")
+        self.assertEqual(I.check(p, "all", rose).verdict, "holds")
+
+    def test_nonneg(self):
+        p = I.Probe(I.NONNEG, "notice", "#0", {}, None)
+        self.assertEqual(I.check(p, "s", answers(case={"s": "-1"})).verdict, "fails")
+        self.assertEqual(I.check(p, "s", answers(case={"s": "0"})).verdict, "holds")
+        self.assertEqual(I.check(p, "s", answers(case={"s": "NOTHING"})).verdict, "silent")
+
+    def test_an_error_is_reported(self):
+        p = I.Probe(I.NONNEG, "notice", "#0", {}, None)
+        got = {"case": {"s": D.Answer(None, "type error")}}
+        self.assertEqual(I.check(p, "s", got).verdict, "error")
+
+
+class Exceptions(unittest.TestCase):
+    def test_every_entry_is_well_formed(self):
+        qs = I.questions()
+        for e in I.load_exceptions():
+            self.assertIn(e.invariant, I.INV)
+            self.assertIn(e.question, qs)
+            keys = {s.key for s in qs[e.question].sources} | {m.key for s in qs[e.question].sources
+                                                               for m in s.members}
+            self.assertTrue(e.sources <= keys, f"{e.question}: {set(e.sources) - keys}")
+            self.assertTrue(e.reason and e.cites, f"{e.question} needs a reason and a provision")
+            names = {f.name for f in qs[e.question].fields}
+            self.assertTrue(set(e.when) <= names, f"{e.question}: {set(e.when) - names}")
+
+    def test_an_exception_covers_a_step_into_its_range(self):
+        exc = I.Exception_("position", "daycare", frozenset({"maonot"}), "cap",
+                           when={"position fraction": [1.0001, 10]})
+        run = I.Run(seed=1, n=1, only="daycare", bounds=False, exceptions=(exc,))
+        p = I.Probe(I.POSITION, "daycare", "#x", {"children under five": 1, "position fraction": 0.5}, 1.25)
+        for label, (q, case) in p.asks().items():
+            run.answers[(q.key, I.digest(case))] = {
+                "maonot": D.Answer("150" if label == "p" else "300"),
+                "oz47": D.Answer("150" if label == "p" else "300")}
+        checks = run.checks(p)
+        self.assertEqual(checks["maonot"].verdict, "excepted")
+        self.assertEqual(checks["oz47"].verdict, "fails")
+        inside = I.Probe(I.POSITION, "daycare", "#y", {"children under five": 1, "position fraction": 0.5}, 0.75)
+        for label, (q, case) in inside.asks().items():
+            run.answers[(q.key, I.digest(case))] = {"maonot": D.Answer("150" if label == "p" else "200")}
+        self.assertEqual(run.checks(inside)["maonot"].verdict, "fails")
+
+    def test_an_empty_file_excepts_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(I.load_exceptions(Path(d) / "none.toml"), ())
+
+
+class Markdown(unittest.TestCase):
+    def test_a_report_names_each_failure_with_its_provision(self):
+        run = I.Run(seed=1, n=1, only="notice", bounds=False, exceptions=())
+        p = next(p for p in run.probes if p.inv is I.NONNEG)
+        q, case = p.asks()["case"]
+        run.answers[(q.key, I.digest(case))] = {s.key: D.Answer("-3") for s in p.sources()}
+        md = I.markdown(run)
+        self.assertIn("no amount is negative", md)
+        self.assertIn(p.sources()[0].label, md)
+        self.assertIn("below 0", md)
+
+
+if __name__ == "__main__":
+    unittest.main()

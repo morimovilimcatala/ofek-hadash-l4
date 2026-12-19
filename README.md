@@ -603,3 +603,35 @@ MCP mode (`tools/difffuzz_mcp.py`) asks a deployment of `l4/roots/root.l4`
 pay items only, because the rights are read from modules a deployment does
 not export. A bearer token, where the server wants one, is read from
 `L4_MCP_TOKEN` (`--mcp-token-env` names another variable).
+
+## Invariant fuzzing
+
+`tools/invfuzz.py` (`make invfuzz`) draws cases the way the diff fuzz does
+and holds each answer to a property the law should have, rather than to
+another instrument's answer:
+
+- **seniority**: more seniority (or age, years of work, children, a higher
+  grade) never lowers what is paid or given, and a fact that only takes
+  away (a child's age) never raises it;
+- **position**: an amount paid by the share of a position scales with it,
+  to the agora, where the instrument says it is pro rata;
+- **sum**: the month's salary is the sum of its components, the items the
+  month adds and the allowances;
+- **later**: a later month never pays less, unless the instrument that
+  governs the item changes between the two months (shown as dated);
+- **nonneg**: no amount, rate or count is below zero.
+
+The salary checks run through each of the root's views, the rights through
+each instrument that answers. A failure names the invariant, the question,
+the instrument or view, and the step; `m` in the explorer (or `--shrink` in
+report mode, for the rights) walks it to the fewest facts that still fail.
+Where an instrument draws the line on purpose, the failure is listed in
+`data/invfuzz-exceptions.toml` with the facts it holds for, its reason and
+the provisions that say so, and is shown as excepted (§).
+
+```sh
+python3 tools/invfuzz.py                         # the explorer
+python3 tools/invfuzz.py --only rights           # leave out the salary root
+python3 tools/invfuzz.py --only later            # one invariant
+python3 tools/invfuzz.py --report --shrink       # tables + build/invfuzz/report-<seed>.md
+```

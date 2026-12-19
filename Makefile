@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: all l4 roots wasm site hunt tla test test-serial serve fuzz clean
+.PHONY: all l4 roots wasm site hunt tla test test-serial serve fuzz invfuzz clean
 all: l4 site hunt test
 
 l4:
@@ -40,6 +40,9 @@ test-serial:
 # needs `pip install textual`; FUZZ="--report --only rights" for no screen
 fuzz:
 	$(PY) tools/difffuzz.py $(FUZZ)
+
+invfuzz:
+	$(PY) tools/invfuzz.py $(INVFUZZ)
 
 serve: site
 	$(PY) -m http.server -d build/site 8000
