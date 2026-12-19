@@ -626,7 +626,11 @@ another instrument's answer:
 - **nonneg**: no amount, rate or count is below zero.
 
 The salary checks run through each of the root's views, the rights through
-each instrument that answers. A failure names the invariant, the question,
+each instrument that answers. The month's salary is held to seniority,
+position and a later month through the law's weighed answer only: one type
+alone is a partial month (the circulars price the supplements and not the
+combined salary), and a supplement's printed table may fall as a grade
+rises. A failure names the invariant, the question,
 the instrument or view, and the step; `m` in the explorer (or `--shrink` in
 report mode, for the rights) walks it to the fewest facts that still fail.
 Where an instrument draws the line on purpose, the failure is listed in

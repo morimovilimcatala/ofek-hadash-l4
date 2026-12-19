@@ -86,6 +86,15 @@ class Asks(unittest.TestCase):
         self.assertEqual(I.add_months(date(2025, 1, 1), -1), date(2024, 12, 1))
 
 
+class Views(unittest.TestCase):
+    def test_the_whole_month_is_the_weighed_answer(self):
+        q = I.questions()["monthly-salary"]
+        for inv in (I.SENIORITY, I.POSITION, I.LATER):
+            keys = [s.key for s in I.Probe(inv, q.key, "#0", q.simplest(), None).sources()]
+            self.assertEqual(keys, [s.key for s in q.sources if s.governs])
+        self.assertEqual(len(I.Probe(I.SUM, q.key, "#0", q.simplest(), None).sources()), len(q.sources))
+
+
 class Checks(unittest.TestCase):
     def test_seniority(self):
         p = I.Probe(I.SENIORITY, "recuperation-days", "#0", {}, ("year of seniority", 1))

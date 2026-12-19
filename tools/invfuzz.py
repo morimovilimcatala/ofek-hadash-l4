@@ -257,6 +257,13 @@ class Probe:
         """What is checked: each view of a salary question, each instrument
         of a rights question."""
         q = self.q
+        if q.key == "monthly-salary" and self.inv in (SENIORITY, POSITION, LATER):
+            # one type alone is a partial month: the circulars price the
+            # supplements and not the combined salary, so their month falls
+            # as a grade rises wherever a supplement's printed table does
+            # (circular תשפ"ג/4's Ofek 2022 supplement, seed 11). The whole
+            # month is the law's weighed answer.
+            return [s for s in q.sources if s.governs]
         return list(q.sources) if q.shared else q.asked()
 
     def asks(self, base: dict | None = None, param: Any = None) -> dict[str, tuple[Q.Question, dict]]:
