@@ -95,7 +95,7 @@ PARTS = Q.Question(
         f"sum (map (GIVEN s YIELD `salary component amount` s {CASE % v} {MONTH}) `§1.1's components`)"
         f" PLUS `the items the month adds, in the month` {CASE % v} {MONTH}"
         f" PLUS `the percentage allowances by the law` {CASE % v} {MONTH} EMPTY"
-        f" PLUS `the role allowances by the law` {CASE % v} {MONTH}")))
+        f" PLUS `the role allowances by the law` {CASE % v} {MONTH} EMPTY")))
 
 MONEY_ITEMS = ["the combined salary of a full position", "the 3% supplement of 2001",
                "the 2008 public-sector supplement", "the 2011 public-sector supplement",

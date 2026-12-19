@@ -258,7 +258,7 @@ DECIDE `monthly salary` c m `the allowances held` IS
     sum (map (GIVEN s YIELD `salary component amount` s c m) `§1.1's components`)
         PLUS `the items the month adds, in the month` c m
         PLUS `the percentage allowances by the law` c m `the allowances held`
-        PLUS `the role allowances by the law` c m
+        PLUS `the role allowances by the law` c m `the allowances held`
 
 -- A month the law gives no salary (the invariant fuzz, 19.12.2026): the
 -- case is paid by the reform's tables, and the table in force for its post,
@@ -542,40 +542,53 @@ DECIDE `the role allowances held in the month` c m IS
                 `the items a held role pays`)
 
 -- How many of the roles held here the cap leaves places for: the number the
--- root counts, less the case's other roles (taken as paid first); all of
--- them where nothing counts.
-GIVEN c IS A `teaching case`, m IS A `salary month`
+-- root counts, less the case's other roles that the form lists an allowance
+-- for among §1.1ו's (taken as paid first); all of them where nothing counts.
+-- A role the case counts and lists no allowance for takes no place: it is
+-- paid nothing in the month, so it cannot push out one that is (the edge
+-- hunt of 19.12.2026: a deputy flagged with no management allowance listed
+-- left a pedagogical coordinator unpaid).
+GIVEN c IS A `teaching case`, m IS A `salary month`, `the allowances held` IS A LIST OF `allowance held`
 GIVETH A NUMBER
-DECIDE `the places the cap leaves the roles held` c m IS
-    max 0 (`counted` MINUS `the other roles`)
+DECIDE `the places the cap leaves the roles held` c m `the allowances held` IS
+    max 0 (`counted` MINUS `the other roles paid`)
     WHERE
         `held` MEANS `the roles held of those the root pays for` c
         `the other roles` MEANS max 0 (c's `the roles the teacher holds` MINUS `held`)
+        `the other roles paid` MEANS min `the other roles` (`the role allowances listed` `the allowances held`)
         `counted` MEANS
             CONSIDER `pay item amount` `the role allowances counted` (`the case by the law` c m)
             WHEN JUST n THEN n
             WHEN NOTHING THEN `held` PLUS `the other roles`
 
-GIVEN c IS A `teaching case`, m IS A `salary month`
+-- The allowances listed that are a role's: §1.1ו.1's, paid as for a full
+-- position from a third of one (the takanon groups the role allowances
+-- there; the others are paid by the position or the degree).
+GIVEN `the allowances held` IS A LIST OF `allowance held`
+GIVETH A NUMBER
+DECIDE `the role allowances listed` `the allowances held` IS
+    count (filter (GIVEN h YIELD `the scaling of` (h's `allowance held is`) EQUALS `one full position, from a third of a position`) `the allowances held`)
+
+GIVEN c IS A `teaching case`, m IS A `salary month`, `the allowances held` IS A LIST OF `allowance held`
 GIVETH A LIST OF `role allowance in the month`
-DECIDE `the role allowances paid in the month` c m IS
-    take (`the places the cap leaves the roles held` c m)
+DECIDE `the role allowances paid in the month` c m `the allowances held` IS
+    take (`the places the cap leaves the roles held` c m `the allowances held`)
          (sortBy (GIVEN a, b YIELD a's `the role's amount` AT LEAST b's `the role's amount`)
                  (`the role allowances held in the month` c m))
 
-GIVEN c IS A `teaching case`, m IS A `salary month`
+GIVEN c IS A `teaching case`, m IS A `salary month`, `the allowances held` IS A LIST OF `allowance held`
 GIVETH A NUMBER
-DECIDE `the role allowances by the law` c m IS
-    sum (map (GIVEN r YIELD r's `the role's amount`) (`the role allowances paid in the month` c m))
+DECIDE `the role allowances by the law` c m `the allowances held` IS
+    sum (map (GIVEN r YIELD r's `the role's amount`) (`the role allowances paid in the month` c m `the allowances held`))
 
 -- One role's allowance in the month, as the page shows it: what it comes to
 -- if the case holds it and the cap pays it, else 0; and whether the case
 -- holds it.
-GIVEN i IS A `pay item`, c IS A `teaching case`, m IS A `salary month`
+GIVEN i IS A `pay item`, c IS A `teaching case`, m IS A `salary month`, `the allowances held` IS A LIST OF `allowance held`
 GIVETH A NUMBER
-DECIDE `the role allowance paid in the month` i c m IS
+DECIDE `the role allowance paid in the month` i c m `the allowances held` IS
     sum (map (GIVEN r YIELD r's `the role's amount`)
-             (filter (GIVEN r YIELD r's `the role's item` EQUALS i) (`the role allowances paid in the month` c m)))
+             (filter (GIVEN r YIELD r's `the role's item` EQUALS i) (`the role allowances paid in the month` c m `the allowances held`)))
 
 GIVEN i IS A `pay item`, c IS A `teaching case`, m IS A `salary month`
 GIVETH A BOOLEAN
