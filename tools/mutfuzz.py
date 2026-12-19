@@ -16,7 +16,10 @@ one of:
   missed       a document type's answer changed and neither fuzzer noticed
   hidden       the instrument's answer changed, but another instrument of
                its type answers first, so neither fuzzer can see it
-  not reached  no case the fuzzers draw reaches the changed line
+  not reached  no case the fuzzers draw reaches the changed line, though
+               some value of the question's facts does
+  out of reach no value of the question's facts reaches it (a value the
+               question's expression fixes, a band's open end): not counted
   broken       the changed copy does not compile (not counted)
 
 "missed", "hidden" and "not reached" are where the fuzzers are blind: the
@@ -165,13 +168,48 @@ def apply(text: str, site: tuple[int, int, int, str, str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def sweep(q: Q.Question, cases: list[dict], limit: int = 400) -> dict[str, dict]:
+    """Every whole number in each number's range, a position in steps of
+    5%, every truth and choice: one fact at a time, on the simplest case
+    and the first drawn ones."""
+    simplest = q.simplest()
+    out: dict[str, dict] = {}
+    for base in [simplest, *cases[:3]]:
+        for f in q.fields:
+            if f.kind in ("bool", "enum"):
+                vals = Q.edge_values(f)
+            elif f.lo is not None and f.hi is not None:
+                whole = isinstance(f.simplest, int) and not isinstance(f.simplest, bool)
+                step = 1 if whole else 0.05
+                n = int(round((f.hi - f.lo) / step))
+                vals = [int(f.lo + k) if whole else round(f.lo + k * step, 4) for k in range(n + 1)]
+            else:
+                continue
+            for v in vals:
+                c = dict(base, **{f.name: v})
+                out.setdefault(I.digest(c), c)
+                if len(out) >= limit:
+                    return out
+    return out
+
+
 # ------------------------------------------------------------- running
 
 def library(m: Mutant) -> Path:
     """A library like build/l4-lean/modules with the module replaced by the
     changed copy: every other module a link to the real one."""
+    if m.text == lean_text(m.module):
+        return D.LEAN_MODULES
     key = hashlib.sha1(m.text.encode()).hexdigest()[:12]
     lib = OUT / "libs" / key
+    with LIBS:
+        return _build(m, lib)
+
+
+LIBS = threading.Lock()
+
+
+def _build(m: Mutant, lib: Path) -> Path:
     if (lib / f"{m.module}.l4").is_file():
         return lib
     tmp = lib.with_suffix(".tmp")
@@ -342,7 +380,22 @@ def run(args: argparse.Namespace) -> list[Mutant]:
             was = {d: base.before.get(d, {}).get(s.key) for d in got}
             moved = [d for d, a in got.items() if was[d] is not None and was[d].raw != a.raw]
             if not moved:
-                m.outcome = "not reached"
+                # would any fact the question asks reach it? Sweep every
+                # number across its whole range: a change nothing reaches is
+                # out of the question's reach (a value its expression fixes,
+                # a band's open end), not a gap in the fuzzers' cases
+                wide = sweep(base.q, list(base.cases.values()))
+                got_w = answer(m, base.q, s, wide)
+                was_w = answer(Mutant(m.question, m.source, m.label, m.module, 0, "", "",
+                                      lean_text(m.module)), base.q, s, wide)
+                if any(was_w[d].raw != a.raw for d, a in got_w.items() if d in was_w):
+                    m.outcome = "not reached"
+                    d = next(d for d, a in got_w.items() if was_w[d].raw != a.raw)
+                    m.detail = ("a case the fuzzers do not draw reaches it: "
+                                + ("; ".join(D.diff_facts(base.q, wide[d])) or "the simplest case"))
+                else:
+                    m.outcome = "out of reach"
+                    m.detail = "no value of the facts the question asks changes the answer"
             elif not base.surfaces(s.key, got):
                 m.outcome = "hidden"
                 c = base.cases[moved[0]]
@@ -365,18 +418,20 @@ def run(args: argparse.Namespace) -> list[Mutant]:
     return [m for m, _, _ in mutants]
 
 
-ORDER = ["missed", "hidden", "not reached", "caught by the diff fuzz", "caught by the invariant fuzz", "caught by both", "broken"]
+ORDER = ["missed", "hidden", "not reached", "out of reach", "caught by the diff fuzz", "caught by the invariant fuzz", "caught by both", "broken"]
 
 
 def markdown(ms: list[Mutant], seed: int) -> str:
-    counted = [m for m in ms if m.outcome != "broken"]
+    counted = [m for m in ms if m.outcome not in ("broken", "out of reach")]
     caught = [m for m in counted if m.outcome.startswith("caught")]
     lines = [f"# Mutation check of the fuzzers, seed {seed}", "",
              f"{len(counted)} changes, one at a time: {len(caught)} caught, "
              f"{sum(m.outcome == 'missed' for m in counted)} missed, "
              f"{sum(m.outcome == 'hidden' for m in counted)} hidden behind another instrument, "
              f"{sum(m.outcome == 'not reached' for m in counted)} not reached"
-             + (f" ({len(ms) - len(counted)} did not compile and are not counted)" if len(ms) > len(counted) else "")
+             + "".join(f" ({k} {why}, not counted)" for k, why in [
+                 (sum(m.outcome == "out of reach" for m in ms), "out of reach of any fact the question asks"),
+                 (sum(m.outcome == "broken" for m in ms), "did not compile")] if k)
              + ".", ""]
     by_q: dict[str, list[Mutant]] = {}
     for m in counted:

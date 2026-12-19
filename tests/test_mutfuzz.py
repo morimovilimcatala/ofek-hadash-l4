@@ -57,7 +57,7 @@ class Report(unittest.TestCase):
               M.Mutant("daycare", "s", "agreement 10.10.2011", "m", 5, "2", "3", outcome="broken")]
         md = M.markdown(ms, 7)
         self.assertIn("2 changes, one at a time: 1 caught, 1 missed", md)
-        self.assertIn("did not compile", md)
+        self.assertIn("1 did not compile, not counted", md)
         self.assertIn("## missed (1)", md)
 
 
