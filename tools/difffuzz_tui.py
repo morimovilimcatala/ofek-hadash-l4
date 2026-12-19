@@ -50,19 +50,12 @@ def cell(row: D.Row, q: Q.Question, s: Q.Source) -> Text:
     if s.governs:
         return Text(txt, style="bold cyan")
     verdict = row.verdict(q)
-    st = row.standing(q, s.key)
     if verdict != "disagree":
-        return Text(txt + (" ★" if st == "governs" and verdict == "expected" else ""), style="green")
-    if s.key in row.below_floor(q):
-        return Text(f"{txt} ↓", style="bold red")
-    # coloured by precedence, never by the majority: the type that governs is
-    # the reference (★), a circular above the agreement is a term §22 may let
-    # stand (↑), and only a source that gives way is red
-    mark = " ◆" if row.pair and s.key in row.pair else ""
-    return {"governs": Text(f"{txt} ★{mark}", style="bold black on green"),
-            "agrees": Text(txt + mark, style="green"),
-            "above": Text(f"{txt} ↑{mark}", style="bold black on yellow"),
-            "yields": Text(txt + mark, style="bold red")}[st]
+        return Text(txt, style="green")
+    # read against the answer that governs by precedence, never the
+    # majority: that answer and those that match it are plain, a source
+    # that differs from it is red
+    return Text(txt, style="bold red" if row.standing(q, s.key) in ("above", "yields") else "")
 
 
 class SeedScreen(ModalScreen[int | None]):
@@ -368,17 +361,7 @@ class FuzzApp(App):
             _, rkey, why = r.reference(q)
             rs = next((s for s in q.sources if s.key == rkey), None)
             if rs is not None:
-                parts.append(Text.assemble(("★ the answer read against: ", "bold green"), rs.label,
-                                           (f" — {why}", "dim")))
-            above = [s.label for s in q.sources if r.standing(q, s.key) == "above"]
-            if above:
-                parts.append(Text.assemble(("↑ above the agreement: ", "bold yellow"), ", ".join(above),
-                                           (" — a term in the employee's favour stands by §22, "
-                                            "as far as §29 lets it", "dim")))
-        floor = r.below_floor(q)
-        if floor:
-            parts.append(Text("↓ below the statute's floor: " + ", ".join(
-                s.label for s in q.sources if s.key in floor), style="bold red"))
+                parts.append(Text.assemble("Read against ", (rs.label, "bold"), f": {why}. Red differs from it."))
         if r.shrunk is not None:
             left = D.diff_facts(q, r.shrunk)
             parts.append(Text.assemble(("⚑ minimal case: ", "bold yellow"),

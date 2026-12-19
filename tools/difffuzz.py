@@ -367,8 +367,7 @@ def by_type(q: Q.Question, answers: dict[str, Answer], chosen: dict[str, str] | 
             answers[side.key] = Answer(None, errors[0]) if errors else Answer("NOTHING")
 
 
-STANDING_STYLE = {"governs": "bold green", "agrees": "green", "above": "yellow bold", "yields": "red bold",
-                  "": "dim"}
+STANDING_STYLE = {"governs": "", "agrees": "", "above": "red bold", "yields": "red bold", "": "dim"}
 
 
 @dataclass
