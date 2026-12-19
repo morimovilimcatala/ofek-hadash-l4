@@ -210,8 +210,8 @@ class Markdown(unittest.TestCase):
         q, case = p.asks()["case"]
         run.answers[(q.key, I.digest(case))] = {m.key: D.Answer("-3") for m in q.asked()}
         md = I.markdown(run)
-        self.assertIn("no amount is negative", md)
-        self.assertIn("the law", md)
+        self.assertIn("never negative", md)
+        self.assertIn("the law, from", md)
         self.assertIn("below 0", md)
 
 

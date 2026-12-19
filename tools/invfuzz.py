@@ -24,16 +24,16 @@ that each instrument's answer, and each of the root's views, should keep:
   later       a later month never pays less, unless the instrument that
               governs changed between the two months (a dated change: shown,
               not counted)
-  nonneg      no amount is negative
+  nonneg      never negative: no amount, rate or count is below 0
 and the rights questions' cases include the boundary cases `l4 coverage`
 finds (tools/difffuzz_bounds.py), where a step is most likely.
 
-Each source is checked on its own: a rights question's every instrument
-(never a document type's pick, which may switch instrument between the two
-cases), a salary question's every view of the root. A failure names the
-invariant, the question and the provision; `m` in the explorer (or
+Only the law's one answer is checked: the root's weighed answer for the
+salary, and for a right the answer the root's precedence leaves standing
+among the instruments that speak. A failure names the rule, the question
+and the instrument the answer came from; `m` in the explorer (or
 `--shrink` in the report) walks the case back toward the simplest one, and
-the step toward one, while the same source keeps failing.
+the change toward one step, while it keeps failing.
 
 A failure is a lead: the law may not hold the invariant (a cap, a
 threshold the text draws on purpose, a dated table). Those are listed in
@@ -144,13 +144,13 @@ class Invariant:
 
 SENIORITY = Invariant("seniority", "more seniority never lowers it",
                       "a longer service, an older age, more children or more hours only add to a right or a pay")
-POSITION = Invariant("position", "it scales with the position",
+POSITION = Invariant("position", "scales with position",
                      "the instrument pays it by the share of a position the teacher holds")
 SUM = Invariant("sum", "the month's salary is the sum of its parts",
                 "the root sums §1.1's components, the items the month adds and the allowances")
 LATER = Invariant("later", "a later month never pays less",
                   "pay steps down only where an instrument dates a change")
-NONNEG = Invariant("nonneg", "no amount is negative", "a pay, a rate, a count of days or hours is never below 0")
+NONNEG = Invariant("nonneg", "never negative", "a pay, a rate, a count of days or hours is never below 0")
 INVARIANTS = [SENIORITY, POSITION, SUM, LATER, NONNEG]
 INV = {i.key: i for i in INVARIANTS}
 
@@ -205,8 +205,14 @@ def rights_plan() -> list[tuple[Invariant, str]]:
 
 # -------------------------------------------------------------- a probe
 
-LAW_SOURCE = Q.Source("law", "the law", "root", "", lambda c: "",
+LAW_SOURCE = Q.Source("law", "result", "root", "", lambda c: "",
                       who="the answer precedence leaves standing among the instruments that speak")
+
+
+# What each case a check reads is called on screen and in the report.
+SHOWN = {"less": "before", "more": "after", "p": "before", "p'": "after", "earlier": "before",
+         "later": "after", "earlier gov": "governs before", "later gov": "governs after",
+         "total": "month", "parts": "sum of parts", "case": "result"}
 
 
 def digest(case: dict) -> str:
@@ -615,12 +621,12 @@ class Run:
                     self.probes += new
                 added += len(new)
         self.phase = "asking"
-        self.say(f"{added} probes on boundary cases added")
+        self.say(f"{added} tries on boundary cases added")
 
     def go(self) -> None:
         if self.bounds:
             self.add_bounds()
-        self.say(f"seed {self.seed}: {len(self.probes)} probes of {len(self.plan_)} invariant × question pairs")
+        self.say(f"seed {self.seed}: {len(self.probes)} tries of {len(self.plan_)} rules on questions")
         self.phase = "asking"
         self.ask([a for p in list(self.probes) for a in p.asks().values()], f"{self.seed}")
         fails = sum(1 for p in self.probes for c in self.checks(p).values() if c.verdict == "fails")
@@ -750,7 +756,7 @@ class Run:
                                                     sum(abs(float(t[0][f.name]) - float(simplest[f.name]))
                                                         for f in q.fields if f.kind in ("int", "num"))))
             probe.shrunk = (cur, par)
-            self.say(f"shrink {probe.inv.key} {probe.qkey} {probe.pid}: round {rnd + 1}, {off(cur)} facts left")
+            self.say(f"shrinking try {probe.pid} ({probe.inv.title}, {probe.qkey}): round {rnd + 1}, {off(cur)} facts left")
             self.on_change()
             if off(cur) == 0 and par == probe.simplest_param(cur):
                 break
@@ -775,15 +781,15 @@ def counts(run: Run, probes: list[Probe]) -> dict[str, int]:
 
 def markdown(run: Run) -> str:
     lines = [f"# L4 invariant fuzz, seed {run.seed}", "",
-             f"{len(run.probes)} probes, tree `{run.state[:12]}`. Each line is one source's check: "
-             "an instrument for a right, a view of the root for the salary.", ""]
+             f"{len(run.probes)} tries, tree `{run.state[:12]}`. Each try checks the law's one answer: "
+             "the root's weighed answer for the salary, the answer precedence leaves standing for a right.", ""]
     for inv, q, probes in run.pairs():
         c = counts(run, probes)
         lines += [f"## {inv.title}: {q.title} — {c.get('fails', 0)} failing of "
                   f"{sum(c.values())} checks" + "".join(f", {c[k]} {k}" for k in ("excepted", "dated") if c.get(k)), ""]
         bad = [(p, k, ch) for p in probes for k, ch in run.checks(p).items() if ch.verdict in ("fails", "error")]
         if bad:
-            lines += ["| probe | step | provision | what | facts |", "|---|---|---|---|---|"]
+            lines += ["| try | what changed | from | result | case |", "|---|---|---|---|---|"]
             for p, k, ch in bad[:12]:
                 case, prm = p.shrunk if p.shrunk and p.shrink_of == k else (p.base, p.param)
                 facts = "; ".join(D.diff_facts(q, case)) or "the simplest case"

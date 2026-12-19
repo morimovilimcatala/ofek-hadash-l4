@@ -39,23 +39,25 @@ COLL = {"root": ("law", "bold cyan"), "statute": ("statute", "bright_blue"), "ta
 
 
 def cell(row: D.Row, q: Q.Question, s: Q.Source) -> Text:
+    """One answer, right-aligned like every other number in its column."""
     a = row.answers.get(s.key)
     if a is None:
-        return Text("…", style="dim")
+        return Text("…", style="dim", justify="right")
     txt = a.show()
     if a.error:
-        return Text(txt, style="bold magenta")
-    if not a.answered:
-        return Text(txt, style="dim")
-    if s.governs:
-        return Text(txt, style="bold cyan")
-    verdict = row.verdict(q)
-    if verdict != "disagree":
-        return Text(txt, style="green")
-    # read against the answer that governs by precedence, never the
-    # majority: that answer and those that match it are plain, a source
-    # that differs from it is red
-    return Text(txt, style="bold red" if row.standing(q, s.key) in ("above", "yields") else "")
+        style = "bold magenta"
+    elif not a.answered:
+        style = "dim"
+    elif s.governs:
+        style = "bold cyan"
+    elif row.verdict(q) != "disagree":
+        style = "green"
+    else:
+        # read against the answer that governs by precedence, never the
+        # majority: that answer and those that match it are plain, a source
+        # that differs from it is red
+        style = "bold red" if row.standing(q, s.key) in ("above", "yields") else "bold"
+    return Text(txt, style=style, justify="right")
 
 
 class SeedScreen(ModalScreen[int | None]):
@@ -190,8 +192,8 @@ class FuzzApp(App):
         qt = self.query_one("#questions", DataTable)
         qt.add_column(" ", key="st", width=2)
         qt.add_column(" ", key="area", width=1)
-        qt.add_column("question", key="q", width=46)
-        qt.add_column("✗", key="bad", width=7)
+        qt.add_column("question", key="q", width=44)
+        qt.add_column(Text("differ", justify="right"), key="bad", width=7)
         self.start(self.args.seed)
         self.set_interval(0.4, self.tick)
 
@@ -206,7 +208,8 @@ class FuzzApp(App):
         qt.clear()
         for q in self.run_.questions:
             ic, st = AREA[q.area]
-            qt.add_row(" ", Text(ic, style=f"bold {st}"), Text(q.title), "", key=q.key)
+            # a row grows to the question: it wraps at its words
+            qt.add_row(" ", Text(ic, style=f"bold {st}"), Text(q.title), "", key=q.key, height=None)
         self.qkey = self.qkey if self.qkey in self.run_.rows else self.run_.questions[0].key
         self.query_one("#log", RichLog).write(Text.from_markup(
             f"[bold]seed {seed}[/]: {len(self.run_.questions)} questions, {self.args.n} cases each. "
@@ -245,7 +248,7 @@ class FuzzApp(App):
                 st = Text("!", style="bold magenta")
             else:
                 st = Text("✓", style="bold green")
-            badtxt = Text(f"{bad}/{len(rows)}", style="bold red" if bad else "dim")
+            badtxt = Text(f"{bad}/{len(rows)}", style="bold red" if bad else "dim", justify="right")
             try:
                 qt.update_cell(q.key, "st", st)
                 qt.update_cell(q.key, "bad", badtxt)
@@ -276,11 +279,11 @@ class FuzzApp(App):
         ct = self.query_one("#cases", DataTable)
         keep = ct.cursor_row
         ct.clear(columns=True)
-        ct.add_column("case", key="case", width=8)
+        ct.add_column("try", key="case", width=8)
         for s in q.sources:
             name, style = COLL[s.collection]
-            ct.add_column(Text(s.label, style=style), key=s.key)
-        ct.add_column("facts away from the simplest case", key="facts")
+            ct.add_column(Text(s.label, style=style, justify="right"), key=s.key)
+        ct.add_column("case", key="facts")
         rows = self.shown_rows()
         for r in rows:
             mark = "⚑ " if r.shrunk else ("⟳ " if r.shrinking else "")
@@ -304,7 +307,7 @@ class FuzzApp(App):
         body = self.query_one("#detail-body", Static)
         head = Text.assemble((q.title, "bold"), (f"   [{q.unit}]", "dim"))
         if r is None:
-            empty = Text("No case disagrees here: every source that answered gave the same answer. "
+            empty = Text("No try disagrees here: every source that answered gave the same answer. "
                          "d shows every case.", style="green")
             body.update(Group(head, empty, Text(q.note, style="dim italic")) if q.note else Group(head, empty))
             return
@@ -316,12 +319,12 @@ class FuzzApp(App):
         ans.add_column("source")
         ans.add_column("", width=9)
         ans.add_column("answer", justify="right")
-        ans.add_column("speaks to", style="dim")
+        ans.add_column("applies to", style="dim", ratio=1)
         for s in q.sources:
             name, style = COLL[s.collection]
             a = r.answers.get(s.key)
             ans.add_row(s.label, Text(name, style=style), cell(r, q, s),
-                        (a.error[:120] if a and a.error else
+                        (a.error if a and a.error else
                          f"from {r.chosen[s.key]}" if s.key in r.chosen else
                          "none of its instruments answers" if s.members else s.who))
             # a document type's side: its instruments, the one that answered first
@@ -346,7 +349,7 @@ class FuzzApp(App):
                 cols.append(Text(D.fmt_fact(f, sv) if sv != simplest[f.name] else "·",
                                  style="bold yellow" if sv != simplest[f.name] else "dim"))
             facts.add_row(*cols)
-        parts: list[Any] = [head, Text.assemble(f"case {r.cid}  ", (f" {verdict} ", vstyle))]
+        parts: list[Any] = [head, Text.assemble(f"try {r.cid}  ", (f" {verdict} ", vstyle))]
         if verdict == "expected":
             for e in r.expected(q) or []:
                 parts.append(Text.assemble(("expected: ", "bold yellow"),

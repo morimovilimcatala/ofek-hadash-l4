@@ -616,13 +616,13 @@ another instrument's answer:
 - **seniority**: more seniority (or age, years of work, children, a higher
   grade) never lowers what is paid or given, and a fact that only takes
   away (a child's age) never raises it;
-- **position**: an amount paid by the share of a position scales with it,
+- **position** (scales with position): an amount paid by the share of a position scales with it,
   to the agora, where the instrument says it is pro rata;
 - **sum**: the month's salary is the sum of its components, the items the
   month adds and the allowances;
 - **later**: a later month never pays less, unless the instrument that
   governs the item changes between the two months (shown as dated);
-- **nonneg**: no amount, rate or count is below zero.
+- **nonneg** (never negative): no amount, rate or count is below zero.
 
 Only the law's one answer is checked, never a document type on its own:
 for the salary, the root's weighed answer; for a right, which the root does

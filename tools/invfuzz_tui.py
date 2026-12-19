@@ -1,12 +1,12 @@
-"""The explorer tools/invfuzz.py opens: invariant x question on the left,
-the probes of one pair on the right with a verdict per source, and one
-probe's cases, answers and shrunk case below them.
+"""The explorer tools/invfuzz.py opens: each rule on each question on the
+left, its tries on the right with the result of each, and one try's cases
+before and after, its answers and its shrunk case below them.
 
     ↑↓ / enter   move, open a pair or a probe
     tab          next pane
-    d            show every probe / only the failing ones
-    m            shrink the probe under the cursor to the facts it needs
-    e            edit the probe's case and check it again
+    d            show every try / only the failing ones
+    m            shrink the try under the cursor to the facts it needs
+    e            edit the try's case and check it again
     r / s        a new seed / a seed you type
     x            write the markdown report
     q            quit
@@ -47,7 +47,7 @@ class InvApp(App):
     CSS = """
     Screen {layout: vertical;}
     #main {height: 1fr;}
-    #left {width: 64; border-right: tall $primary-background;}
+    #left {width: 72; border-right: tall $primary-background;}
     #pairs {height: 1fr;}
     #right {width: 1fr;}
     #probes {height: 1fr; min-height: 8;}
@@ -96,9 +96,9 @@ class InvApp(App):
     def on_mount(self) -> None:
         pt = self.query_one("#pairs", DataTable)
         pt.add_column(" ", key="st", width=2)
-        pt.add_column("invariant", key="inv", width=10)
-        pt.add_column("question", key="q", width=38)
-        pt.add_column("✗", key="bad", width=7)
+        pt.add_column("rule", key="inv", width=22)
+        pt.add_column("question", key="q", width=30)
+        pt.add_column(Text("failing", justify="right"), key="bad", width=7)
         self.start(self.args.seed)
         self.set_interval(0.4, self.tick)
 
@@ -115,11 +115,13 @@ class InvApp(App):
         pt.clear()
         pairs = self.run_.pairs()
         for inv, q, _ in pairs:
-            pt.add_row(" ", Text(inv.key, style=INV_STYLE[inv.key]), Text(q.title), "", key=self.key_of(inv, q.key))
+            # rows grow to the text: a rule or a question wraps at its words
+            pt.add_row(" ", Text(inv.title, style=INV_STYLE[inv.key]), Text(q.title), "",
+                       key=self.key_of(inv, q.key), height=None)
         if pairs and (self.pair is None or self.pair not in {(i.key, q.key) for i, q, _ in pairs}):
             self.pair = (pairs[0][0].key, pairs[0][1].key)
         self.query_one("#log", RichLog).write(Text.from_markup(
-            f"[bold]seed {seed}[/]: {len(self.run_.probes)} probes over {len(pairs)} invariant checks. "
+            f"[bold]seed {seed}[/]: {len(self.run_.probes)} tries of {len(pairs)} rules on questions. "
             "The salary checks wait on the root, which loads in a few minutes; the rights answer as they go."))
         self.go(self.run_)
         self.dirty.set()
@@ -157,7 +159,7 @@ class InvApp(App):
             try:
                 pt.update_cell(self.key_of(inv, q.key), "st", st)
                 pt.update_cell(self.key_of(inv, q.key), "bad",
-                               Text(f"{bad}/{len(probes)}", style="bold red" if bad else "dim"))
+                               Text(f"{bad}/{len(probes)}", style="bold red" if bad else "dim", justify="right"))
             except Exception:
                 pass
         log = self.query_one("#log", RichLog)
@@ -185,13 +187,13 @@ class InvApp(App):
         pt = self.query_one("#probes", DataTable)
         keep = pt.cursor_row
         pt.clear(columns=True)
-        pt.add_column("probe", key="probe", width=10)
-        pt.add_column("step", key="step", width=24)
+        pt.add_column("try", key="probe", width=8)
+        pt.add_column("what changed", key="step", width=24)
         probes = self.shown()
         sources = probes[0].sources() if probes else []
         for s in sources:
-            pt.add_column(Text(s.label[:14]), key=s.key, width=max(3, min(14, len(s.label))))
-        pt.add_column("facts away from the simplest case", key="facts")
+            pt.add_column(Text(s.label, justify="center"), key=s.key, width=max(6, len(s.label)))
+        pt.add_column("case", key="facts")
         for p in probes:
             mark = "⚑ " if p.shrunk else ("⟳ " if p.shrinking else "")
             checks = self.run_.checks(p)
@@ -218,19 +220,20 @@ class InvApp(App):
                              (f"   [{q.unit}]", "dim"))
         why = Text(inv.why, style="dim italic")
         if p is None:
-            body.update(Group(head, why, Text("Nothing fails here. d shows every probe.", style="green")))
+            body.update(Group(head, why, Text("Nothing fails here. d shows every try.", style="green")))
             return
         checks = self.run_.checks(p)
         got = self.run_.got(p)
+        cites: list[Text] = []
         asks = p.asks()
         verdict = self.run_.verdict(p)
         _, vstyle = VERDICT[verdict]
         tbl = Table(box=None, padding=(0, 1), show_header=True, header_style="dim")
-        tbl.add_column("source")
+        tbl.add_column("")
         tbl.add_column("", width=3)
         for label in asks:
-            tbl.add_column(label, justify="right")
-        tbl.add_column("why", style="dim")
+            tbl.add_column(I.SHOWN.get(label, label), justify="right")
+        tbl.add_column("why", style="dim", ratio=1)
         for s in p.sources():
             c = checks[s.key]
             cells = []
@@ -240,12 +243,15 @@ class InvApp(App):
             note = c.detail or ""
             if c.exceptions:
                 e = c.exceptions[0]
-                note = f"§ {e.reason} ({'; '.join(e.cites)})"
-            tbl.add_row(s.label, verdict_cell(c), *cells, note[:140])
+                note = f"§ {e.reason}"
+                # a corpus key is one long word: on lines of its own, folded
+                # where it must break rather than cut short
+                cites = [Text(f"  {x}", style="dim", overflow="fold") for x in e.cites]
+            tbl.add_row(s.label, verdict_cell(c), *cells, note)
         facts = Table(box=None, padding=(0, 1), show_header=True, header_style="dim")
         facts.add_column("fact")
         for label in asks:
-            facts.add_column(label)
+            facts.add_column(I.SHOWN.get(label, label), justify="right")
         if p.shrunk is not None:
             facts.add_column("shrunk to", style="bold yellow")
         simplest = q.simplest()
@@ -260,7 +266,7 @@ class InvApp(App):
                 cols.append(Text(D.fmt_fact(f, sv) if sv != simplest[f.name] else "·",
                                  style="bold yellow" if sv != simplest[f.name] else "dim"))
             facts.add_row(*cols)
-        parts: list[Any] = [head, why, Text.assemble(f"probe {p.pid} · {p.label()} · {p.origin}  ",
+        parts: list[Any] = [head, why, Text.assemble(f"try {p.pid} · {p.label()} · {p.origin}  ",
                                                      (f" {verdict} ", vstyle), "   ",
                                                      (self.run_.governs(p), "dim"))]
         if p.shrunk is not None:
@@ -269,10 +275,13 @@ class InvApp(App):
             shown = I.Probe(p.inv, p.qkey, p.pid, case, prm).label()
             parts.append(Text.assemble(("⚑ minimal case: ", "bold yellow"),
                                        "; ".join(left) if left else "the simplest case itself",
-                                       f"  ·  {shown}", (f"   (keeps {p.shrink_of} failing)", "dim")))
+                                       f"  ·  {shown}", ("   (still failing)", "dim")))
         elif p.shrinking:
             parts.append(Text("⟳ shrinking… each round asks every one-fact step at once", style="yellow"))
-        parts += [Text(""), tbl, Text(""), facts]
+        parts += [Text(""), tbl]
+        if cites:
+            parts += [Text("The provisions that say so:", style="dim"), *cites]
+        parts += [Text(""), facts]
         if q.note:
             parts += [Text(""), Text(q.note, style="dim italic")]
         body.update(Group(*parts))
@@ -298,16 +307,16 @@ class InvApp(App):
 
     def action_toggle_all(self) -> None:
         self.only_bad = not self.only_bad
-        self.notify("every probe" if not self.only_bad else "only the failing probes")
+        self.notify("every try" if not self.only_bad else "only the failing tries")
         self.draw_probes()
 
     def action_shrink(self) -> None:
         p = self.current()
         if p is None or self.run_.verdict(p) != "fails":
-            self.notify("Pick a failing probe to shrink.", severity="warning")
+            self.notify("Pick a failing try to shrink.", severity="warning")
             return
         if p.q.shared:
-            self.notify("Shrinking a salary probe loads the root once a round: minutes each.", timeout=6)
+            self.notify("Shrinking a salary try loads the root once a round: minutes each.", timeout=6)
         self.shrink(p)
 
     @work(thread=True)
