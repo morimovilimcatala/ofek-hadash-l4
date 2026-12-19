@@ -583,8 +583,12 @@ run says which. (`l4 explore` walks the states a contract reaches through
 events, so it has nothing to say about a value rule's inputs.)
 
 In the explorer, the questions are on the left with how many cases
-disagree; the right shows the cases, each type's answer (green with the
-majority, red against it, ↓ under a statute's floor) and the case under the
+disagree; the right shows the cases, each type's answer, read against the
+one that governs by the root's precedence rather than the majority (★ the
+root's weighed answer, or else the agreement, else the circular, else the
+takanon, raised to a statute's floor; green where a type agrees with it,
+red where it gives way, ↑ where a circular gives more than the agreement,
+a term §22 may let stand, ↓ under a statute's floor) and the case under the
 cursor in full, with every instrument of each type and the one that
 answered for it, and an expected case's reason. `m` shrinks that case to the facts the disagreement needs,
 `e` edits it and asks again, `d` shows every case, `r`/`s` draw another

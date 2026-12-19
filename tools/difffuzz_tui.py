@@ -50,13 +50,19 @@ def cell(row: D.Row, q: Q.Question, s: Q.Source) -> Text:
     if s.governs:
         return Text(txt, style="bold cyan")
     verdict = row.verdict(q)
+    st = row.standing(q, s.key)
     if verdict != "disagree":
-        return Text(txt, style="green")
-    if row.pair and s.key in row.pair:
-        return Text(f"{txt} ◆", style="bold white on red" if a.key != row.majority(q) else "bold black on green")
+        return Text(txt + (" ★" if st == "governs" and verdict == "expected" else ""), style="green")
     if s.key in row.below_floor(q):
         return Text(f"{txt} ↓", style="bold red")
-    return Text(txt, style="green" if a.key == row.majority(q) else "bold red")
+    # coloured by precedence, never by the majority: the type that governs is
+    # the reference (★), a circular above the agreement is a term §22 may let
+    # stand (↑), and only a source that gives way is red
+    mark = " ◆" if row.pair and s.key in row.pair else ""
+    return {"governs": Text(f"{txt} ★{mark}", style="bold black on green"),
+            "agrees": Text(txt + mark, style="green"),
+            "above": Text(f"{txt} ↑{mark}", style="bold black on yellow"),
+            "yields": Text(txt + mark, style="bold red")}[st]
 
 
 class SeedScreen(ModalScreen[int | None]):
@@ -358,6 +364,17 @@ class FuzzApp(App):
         elif verdict == "disagree":
             for w in r.why_not_expected(q):
                 parts.append(Text.assemble(("listed, but not expected: ", "bold red"), w))
+        if verdict in ("disagree", "expected"):
+            _, rkey, why = r.reference(q)
+            rs = next((s for s in q.sources if s.key == rkey), None)
+            if rs is not None:
+                parts.append(Text.assemble(("★ the answer read against: ", "bold green"), rs.label,
+                                           (f" — {why}", "dim")))
+            above = [s.label for s in q.sources if r.standing(q, s.key) == "above"]
+            if above:
+                parts.append(Text.assemble(("↑ above the agreement: ", "bold yellow"), ", ".join(above),
+                                           (" — a term in the employee's favour stands by §22, "
+                                            "as far as §29 lets it", "dim")))
         floor = r.below_floor(q)
         if floor:
             parts.append(Text("↓ below the statute's floor: " + ", ".join(

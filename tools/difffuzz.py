@@ -367,6 +367,10 @@ def by_type(q: Q.Question, answers: dict[str, Answer], chosen: dict[str, str] | 
             answers[side.key] = Answer(None, errors[0]) if errors else Answer("NOTHING")
 
 
+STANDING_STYLE = {"governs": "bold green", "agrees": "green", "above": "yellow bold", "yields": "red bold",
+                  "": "dim"}
+
+
 @dataclass
 class Row:
     """One case of one question: its facts and every source's answer."""
@@ -419,6 +423,62 @@ class Row:
         weighed = next((self.answers[s.key].key for s in roots
                         if s.key in self.answers and self.answers[s.key].answered), None)
         return by_type, weighed
+
+    # The order the root weighs the collections in (l4/roots/precedence.l4):
+    # the takanon yields to an agreement and a circular (its introduction),
+    # a circular never out-ranks the agreement it carries out unless its term
+    # is in the employee's favour (§22, as far as §29 lets it), and a
+    # statute's floor is weighed last.
+    RANK = ("agreement", "circular", "takanon")
+
+    def reference(self, q: Q.Question) -> tuple[Any, str | None, str]:
+        """The answer the others are read against, the source that gives
+        it and why: the root's weighed answer where the question has one,
+        otherwise the highest-ranked type that answered, raised to a
+        statute's floor. Never the majority: three circulars outvoting an
+        agreement do not make the agreement the odd one out."""
+        live = {s.key: s for s in q.sources if s.key in self.answers and self.answers[s.key].answered}
+        for s in q.sources:
+            if s.governs and s.key in live:
+                return self.answers[s.key].key, s.key, "the root's weighed answer"
+        ref: tuple[Any, str | None, str] = (None, None, "")
+        for coll in self.RANK:
+            s = next((s for s in q.sources if s.collection == coll and s.key in live and not s.governs), None)
+            if s is not None:
+                why = {"agreement": "an agreement governs: the takanon yields to it and a circular "
+                                    "never out-ranks it",
+                       "circular": "no agreement speaks: the takanon yields to the circular",
+                       "takanon": "the takanon speaks alone"}[coll]
+                ref = (self.answers[s.key].key, s.key, why)
+                break
+        floors = [s for s in q.sources if s.collection == "statute" and s.key in live
+                  and isinstance(self.answers[s.key].key, Fraction)]
+        for s in floors:
+            v = self.answers[s.key].key
+            if ref[0] is None or (isinstance(ref[0], Fraction) and v > ref[0]):
+                ref = (v, s.key, "a statute's floor is above it (§21)")
+        return ref
+
+    def standing(self, q: Q.Question, skey: str) -> str:
+        """Where a source's answer stands against the reference: 'governs',
+        'agrees', 'above' (a circular giving more than the agreement: a
+        term in the employee's favour, which §22 lets stand as far as §29
+        does), 'yields' (it gives another answer and gives way), or ''
+        where it gave none."""
+        a = self.answers.get(skey)
+        if a is None or not a.answered:
+            return ""
+        ref, rkey, _ = self.reference(q)
+        if skey == rkey:
+            return "governs"
+        if a.key == ref:
+            return "agrees"
+        s = next(s for s in q.sources if s.key == skey)
+        rs = next((x for x in q.sources if x.key == rkey), None)
+        if (s.collection == "circular" and rs is not None and rs.collection == "agreement"
+                and isinstance(a.key, Fraction) and isinstance(ref, Fraction) and a.key > ref):
+            return "above"
+        return "yields"
 
     def majority(self, q: Q.Question) -> Any:
         c = Counter(self.answers[s.key].key for s in q.sources
@@ -829,13 +889,11 @@ def report(args: argparse.Namespace) -> int:
             tbl.add_column(s.label, justify="right", style="bold" if s.governs else "")
         tbl.add_column("facts")
         for r in bad[:6]:
-            maj = r.majority(q)
             cells = []
             for s in q.sources:
                 a = r.answers.get(s.key)
                 txt = a.show() if a else "…"
-                style = "dim" if not a or not a.answered else ("cyan" if s.governs else
-                                                                 "green" if a.key == maj else "red bold")
+                style = "dim" if not a or not a.answered else STANDING_STYLE[r.standing(q, s.key)]
                 cells.append(f"[{style}]{txt}[/]")
             tbl.add_row(r.cid, *cells, "; ".join(diff_facts(q, r.shrunk or r.case))[:80])
         con.print(tbl)

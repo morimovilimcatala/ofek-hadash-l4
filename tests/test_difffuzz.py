@@ -71,6 +71,45 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(r.verdict(q), "agree")
 
 
+class Precedence(unittest.TestCase):
+    """The explorer reads each type against the one that governs, never
+    the majority: an agreement outvoted by the takanon and a circular is
+    still the answer the others are read against."""
+
+    def setUp(self):
+        self.q = next(q for q in Q.all_questions() if q.key == "recuperation-days")
+
+    def row(self, **by_type):
+        r = D.Row("b13", self.q.simplest())
+        for s in self.q.sources:
+            r.answers[s.key] = D.Answer(by_type.get(s.collection, "NOTHING"))
+        return r
+
+    def test_the_agreement_governs_when_outvoted(self):
+        r = self.row(agreement="12", takanon="13", circular="13")
+        self.assertEqual(r.reference(self.q)[1], "agreement")
+        st = {s.collection: r.standing(self.q, s.key) for s in self.q.sources}
+        self.assertEqual(st, {"agreement": "governs", "takanon": "yields", "circular": "above"})
+
+    def test_a_circular_below_the_agreement_yields(self):
+        r = self.row(agreement="13", takanon="13", circular="12")
+        st = {s.collection: r.standing(self.q, s.key) for s in self.q.sources}
+        self.assertEqual(st, {"agreement": "governs", "takanon": "agrees", "circular": "yields"})
+
+    def test_without_an_agreement_the_takanon_yields_to_the_circular(self):
+        r = self.row(takanon="13", circular="12")
+        self.assertEqual(r.reference(self.q)[1], "circular")
+        self.assertEqual(r.standing(self.q, "takanon"), "yields")
+
+    def test_the_weighed_answer_is_the_reference_where_there_is_one(self):
+        q = next(q for q in Q.salary_questions() if q.key.startswith("monthly"))
+        r = D.Row("#0", {})
+        for s in q.sources:
+            r.answers[s.key] = D.Answer("9" if s.governs else "8")
+        root = next(s.key for s in q.sources if s.governs)
+        self.assertEqual(r.reference(q)[1], root)
+
+
 class OneSidePerType(unittest.TestCase):
     """Instruments of one document type are never set against each other
     (the client, 2026-12-17): each type is one side."""
