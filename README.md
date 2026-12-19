@@ -572,7 +572,10 @@ python3 tools/difffuzz.py --mcp URL --mcp-deployment NAME   # a deployed root, o
 python3 tools/difffuzz.py --no-bounds          # random cases only
 ```
 
-Besides the random draw, each rights question gets boundary cases
+Besides the random draw, each rights question takes each fact to its
+edges (`e0`, `e1`, …: both ends of its range, one in from each, a full
+position and a little past it, both truths, every choice), on the simplest
+case and the first two drawn ones, in both fuzzers; and it gets boundary cases
 (`b0`, `b1`, …) from `l4 coverage` (`tools/difffuzz_bounds.py`): the solver's
 witnesses for each decision in a source's module sit on the thresholds the
 text draws (an age of 49, 50 and 51 around "AT LEAST 50"), and each one in
@@ -652,7 +655,10 @@ out, only in the definitions the question reaches, and answers the
 fuzzers' own cases with the changed copy. Each change is caught by the diff
 fuzz, the invariant fuzz or both; missed (a document type's answer changed
 and neither noticed); hidden (another instrument of its type answers first,
-so no type's answer moved); or not reached (no case reaches the line). The
+so no type's answer moved); or not reached (no case the fuzzers draw
+reaches the line, though a sweep of every value of the question's facts
+does). A change no value reaches, such as a year the question's expression
+fixes or a band's open end, is out of reach and not counted. The
 report is `build/mutfuzz/report-<seed>.md`. Only the rights are changed:
 the salary reads the root, which takes minutes to load once a change.
 

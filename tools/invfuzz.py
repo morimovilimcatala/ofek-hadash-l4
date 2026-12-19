@@ -489,10 +489,17 @@ class Run:
         drawn: dict[str, list[dict]] = {}
         for inv, qkey in plan:
             q = questions()[qkey]
-            cases = salary_cases if q.shared else drawn.setdefault(qkey, self.draw(q.fields, qkey))
+            if q.shared:
+                cases = salary_cases
+            else:
+                if qkey not in drawn:
+                    d = self.draw(q.fields, qkey)
+                    drawn[qkey] = d + Q.edge_cases(q.fields, d)
+                cases = drawn[qkey]
             rng = random.Random(f"{seed}:{inv.key}:{qkey}")
             for k, case in enumerate(cases):
-                self.probes += self.make(inv, qkey, case, rng, f"#{k}")
+                cid = f"#{k}" if k < self.n else f"e{k - self.n}"
+                self.probes += self.make(inv, qkey, case, rng, cid)
 
     def draw(self, fields: list[Q.Field], salt: str) -> list[dict]:
         rng = random.Random(f"{self.seed}:{salt}")

@@ -55,6 +55,45 @@ class Field:
         return self.show or self.name
 
 
+def edge_values(f: Field) -> list[Any]:
+    """The values at a fact's edges: both ends of its range, one in from
+    each, its simplest value, a full position and a little past it where
+    the range holds 1 (a position), both truths, every choice. A random
+    draw rarely lands on them, and a rule's line often sits there."""
+    if f.kind == "bool":
+        return [False, True]
+    if f.kind == "enum":
+        return list(f.choices)
+    if f.kind not in ("int", "num") or f.lo is None or f.hi is None:
+        return []
+    lo, hi = f.lo, f.hi
+    whole = f.kind == "int" or (float(lo).is_integer() and float(hi).is_integer() and hi - lo >= 2)
+    vals = {lo, hi, f.simplest}
+    if hi - lo >= 2:
+        vals |= {lo + 1, hi - 1}
+    if not whole and lo < 1 < hi and hi < 5:
+        vals |= {1, 1.25}
+    out = sorted(v for v in vals if v is not None and lo <= v <= hi)
+    return [int(v) if whole and float(v).is_integer() else v for v in out]
+
+
+def edge_cases(fields: list[Field], cases: list[dict], keep: int = 2) -> list[dict]:
+    """Each fact moved to each of its edge values, on the first `keep`
+    drawn cases and on the simplest case, each new case once."""
+    simplest = {f.name: f.simplest for f in fields}
+    seen = {repr(sorted(c.items())) for c in cases}
+    out = []
+    for base in [simplest, *cases[:keep]]:
+        for f in fields:
+            for v in edge_values(f):
+                c = dict(base, **{f.name: v})
+                k = repr(sorted(c.items()))
+                if k not in seen:
+                    seen.add(k)
+                    out.append(c)
+    return out
+
+
 def lit(value: Any, kind: str) -> str:
     """An L4 literal for a fact's value."""
     if kind == "bool":

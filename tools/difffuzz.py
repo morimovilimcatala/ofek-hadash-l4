@@ -540,6 +540,9 @@ class Run:
         salary_cases = self.draw(Q.SALARY_FIELDS, "salary")
         for q in {q.key: q for q in self.questions + self.shared}.values():
             cases = salary_cases if q.shared or q.parts else self.draw(q.fields, q.key)
+            if not (q.shared or q.parts):
+                # a right's cases also take each fact to its edges (e0, e1, …)
+                cases += [(f"e{k}", c) for k, c in enumerate(Q.edge_cases(q.fields, [c for _, c in cases]))]
             self.rows[q.key] = [Row(cid, c) for cid, c in cases]
 
     def draw(self, fields: list[Q.Field], salt: str) -> list[tuple[str, dict]]:

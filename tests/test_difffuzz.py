@@ -520,3 +520,31 @@ class Questions(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Edges(unittest.TestCase):
+    """A right's cases also take each fact to its edges, where a rule's
+    line often sits and a random draw rarely lands."""
+
+    def test_the_edges_of_a_range(self):
+        q = next(q for q in Q.all_questions() if q.key == "daycare")
+        pos = next(f for f in q.fields if f.name == "position fraction")
+        self.assertIn(1.25, Q.edge_values(pos))  # just past a full position
+        kids = next(f for f in q.fields if f.name == "children under five")
+        self.assertEqual(Q.edge_values(kids), [0, 1, 3, 4])
+
+    def test_edge_cases_are_new_and_in_range(self):
+        q = next(q for q in Q.all_questions() if q.key == "child-malignant")
+        drawn = [q.simplest()]
+        edges = Q.edge_cases(q.fields, drawn)
+        self.assertTrue(edges)
+        self.assertNotIn(q.simplest(), edges)
+        self.assertTrue(any(c["age of the child"] == 18 for c in edges))
+        for c in edges:
+            for f in q.fields:
+                if f.lo is not None and f.kind in ("int", "num"):
+                    self.assertTrue(f.lo <= c[f.name] <= f.hi)
+
+    def test_a_run_adds_them_to_a_right_only(self):
+        run = D.Run(1, 2, "rights", bounds=False)
+        self.assertTrue(any(r.cid.startswith("e") for q in run.questions for r in run.rows[q.key]))
