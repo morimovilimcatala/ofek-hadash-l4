@@ -169,6 +169,22 @@ function show(r, prog) {
       [el("p", { text: "ההערכה נכשלה. ההודעה, כפי ש־L4 מדפיס אותה:" }),
        ...r.failed.map((f) => el("pre", { dir: "ltr", text: f.message }))]);
   }
+  const code = el("details", { class: "raw" }, el("summary", { text: "הקוד שהמחשבון כתב והריץ" }),
+    el("pre", { dir: "ltr", text: prog.text.trim() }));
+  // the table in force prints no cell for the case (a grade the post's
+  // table has not): the law gives the month no salary, and the combined
+  // salary typed in the form does not stand in for it, so no sum is shown
+  if (r.month.none === true) {
+    out.replaceChildren(
+      el("div", { class: "total none" },
+        el("span", { text: "מה שהדין נותן לחודש" }),
+        el("strong", { text: "אין תשובה" }),
+        el("code", { class: "l4n", dir: "ltr", text: law.monthAnswer.none })),
+      el("div", { class: "calc-warn", role: "note" }, r.month.why),
+      code);
+    out.hidden = false;
+    return;
+  }
   const shekels = (v) => "₪ " + money(v);
   const tbody = el("tbody");
   // a component the root does not answer yet is §1.1's figure; where a
@@ -296,6 +312,10 @@ function show(r, prog) {
     ...(stale.length ? [el("div", { class: "calc-warn", role: "note" },
       "החודש שנבחר מאוחר מהחוזרים שהחליפו את " + stale.map((c) => c.label).join(" ואת ")
       + ", ושורש הדין עוד אינו עונה עליה. הסכום שלה להלן הוא של סעיף 1.1 לבדו, ולכן גם הסכום הכולל אינו השכר של החודש הזה.")] : []),
+    // the corpus lacks the period's table: the typed combined salary stands
+    ...(r.month.lacks ? [el("div", { class: "calc-warn", role: "note" },
+      "לחודש הזה חסרה טבלת שכר — ", r.month.lacks,
+      ". השכר המשולב להלן הוא זה שהוזן בטופס, ולכן גם הסכום הכולל נשען עליו ולא על טבלה של הדין.")] : []),
     el("div", { class: "total" },
       el("span", { text: "מה שהדין נותן לחודש" }),
       el("strong", { dir: "ltr", text: shekels(r.total.value) }),
@@ -316,8 +336,7 @@ function show(r, prog) {
       tree,
       el("details", { class: "raw" }, el("summary", { text: "העקבות כטקסט, כפי ש־l4 מדפיס אותן" }),
         el("pre", { dir: "ltr", text: r.total.traceText || "" }))),
-    el("details", { class: "raw" }, el("summary", { text: "הקוד שהמחשבון כתב והריץ" }),
-      el("pre", { dir: "ltr", text: prog.text.trim() })));
+    code);
   out.hidden = false;
 }
 

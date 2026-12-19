@@ -219,6 +219,11 @@ export function program(spec, input) {
       directive("item", `#EVAL ${tick(rule)} ${tick(it.name)} ${cm}`, { item: it.name, key });
     }
   }
+  // whether the law gives the month a salary at all, and which table the
+  // corpus lacks for it (salary-root: `the law gives the month no salary`)
+  for (const [key, rule] of Object.entries(law.monthAnswer || {})) {
+    directive("month", `#EVAL ${tick(rule)} ${cm}`, { key });
+  }
   directive("total", `#EVALTRACE ${tick(law.rule)} ${cm} ${tick(CALC_ALLOWANCES)}`, {});
   return { text: L.join("\n") + "\n", directives };
 }
@@ -265,7 +270,7 @@ export function results(spec, prog, answer) {
     if (!r) return { value: null, failed: true, message: "no result" };
     return { value: r.success ? r.result.trim() : null, failed: r.success !== true, message: r.success ? "" : r.result, raw: r };
   };
-  const out = { ok: true, components: [], allowances: [], items: {}, total: null };
+  const out = { ok: true, components: [], allowances: [], items: {}, month: { failed: false, message: "" }, total: null };
   for (const d of prog.directives) {
     const r = read(d);
     if (d.kind === "component") {
@@ -286,6 +291,9 @@ export function results(spec, prog, answer) {
         ? v !== null && Number(v) > 0 && Math.abs(Number(v) - Number(a.value)) < 1e-6
         : v;
       if (r.failed) Object.assign(a, { failed: true, message: r.message });
+    } else if (d.kind === "month") {
+      out.month[d.key] = r.failed ? null : value(r.value);
+      if (r.failed) Object.assign(out.month, { failed: true, message: r.message });
     } else if (d.kind === "item") {
       const it = (out.items[d.item] ||= { failed: false, message: "" });
       it[d.key] = r.failed ? null : value(r.value);
@@ -294,6 +302,6 @@ export function results(spec, prog, answer) {
       out.total = { ...r, trace: r.raw && r.raw.trace, traceText: r.raw && r.raw.traceText };
     }
   }
-  out.failed = [...out.components, ...out.allowances, ...Object.values(out.items), out.total].filter((r) => r.failed);
+  out.failed = [...out.components, ...out.allowances, ...Object.values(out.items), out.month, out.total].filter((r) => r.failed);
   return out;
 }

@@ -438,33 +438,67 @@ DECIDE `the full-position Ofek 2022 supplement according to the Ofek Hadash tabl
     THEN `the Ofek 2022 supplement table amount on` (c's `the salary month`) (`the teachers' table family for` (c's `the education`)) (c's `the grade in the tables`)
     ELSE NOTHING
 
+-- The table the corpus lacks for the case's period and post (MMS-538): the
+-- completion agreement's tables of 1.1.2012; the non-academic principals'
+-- and deputies' from 1.9.2022, which the decision of 14.1.2025 adds in
+-- annexes the corpus does not hold; or a period this lookup does not read
+-- yet. NOTHING where the period's table for the post is one the lookup
+-- reads, and of a case the tables do not pay.
+GIVEN c IS A `teaching case`
+GIVETH A MAYBE `why there is no answer`
+DECIDE `the period's table the tables lack for` c IS
+    IF NOT c's `paid by the Ofek Hadash tables` THEN NOTHING
+    ELSE
+        BRANCH
+            IF `a manager` AND d `is on or after` `annex א'8 of the principals is updated from` AND `no table of 2022 for the post`
+            THEN JUST (`the text is missing` "טבלאות השכר של מנהלים וסגנים שאינם אקדמאים מ־1.9.2022 (נספחים א'8 ו־א'9 להחלטת ועדת המעקב מיום 14.1.2025)")
+            IF `a manager` AND NOT d `is on or after` `the teachers' tables of 1.1.2015 apply from`
+            THEN JUST (`not yet encoded` "טבלאות השכר של המנהלים והסגנים הראשונים שלפני 1.1.2015")
+            IF `a teacher` AND NOT d `is on or after` `the annexed salary tables are updated from`
+            THEN JUST (`not yet encoded` "טבלאות השכר של הרפורמה שלפני 1.12.2008")
+            IF `a teacher` AND d `is on or after` `1 January 2012` AND NOT d `is on or after` `the third part's tables are updated from`
+            THEN JUST (`the text is missing` "טבלאות השכר של הסכם ההשלמה מיום 1.1.2012 (MMS-116)")
+            OTHERWISE NOTHING
+    WHERE
+        d MEANS c's `the salary month`
+        `a teacher` MEANS c's `the post in the reform` EQUALS `a teacher in the tables`
+        `a manager` MEANS NOT `a teacher`
+        `no table of 2022 for the post` MEANS
+            CONSIDER `the managers' table family for` (c's `the post in the reform`) (c's `the education`)
+            WHEN JUST f THEN `the managers' table of 2022 for` f 8 EQUALS NOTHING
+            WHEN NOTHING THEN FALSE
+
+-- Whether the table in force for the case's post, which the corpus holds,
+-- prints no cell at the case's place in it: a grade the post's table does
+-- not have (a principal's or a first deputy's grades are א to ד, 1 to 4), a
+-- complexity level a first deputy's table does not print (from 2 before
+-- 1.9.2022), or a cell the corpus reads as [לא קריא]. The tables then give
+-- the case no combined salary, and no amount stands in for it (the
+-- invariant fuzz, 19.12.2026: a principal moved from grade 2 to grade 7 was
+-- paid the combined salary typed for him).
+GIVEN c IS A `teaching case`
+GIVETH A BOOLEAN
+DECIDE `the table in force prints no cell for` c IF
+        c's `paid by the Ofek Hadash tables`
+    AND `the full-position table pay of` c EQUALS NOTHING
+    AND `the period's table the tables lack for` c EQUALS NOTHING
+
 -- Why the tables give a teacher of the reform no figure (MMS-538): the
--- period's tables are not in the corpus (the completion agreement's of
--- 1.1.2012; the non-academic principals' and deputies' from 1.9.2022, which
--- the decision of 14.1.2025 adds in annexes the corpus does not hold), a
--- period this lookup does not read yet, or no cell at that seniority and
--- grade. NOTHING where they give one, or where they do not speak.
+-- period's table is not in the corpus or not read yet, or the table in
+-- force has no cell at that placement. NOTHING where they give one, or
+-- where they do not speak.
 GIVEN c IS A `teaching case`
 GIVETH A MAYBE `why there is no answer`
 DECIDE `why the Ofek Hadash tables give no combined salary` c IS
     IF (NOT c's `paid by the Ofek Hadash tables`) OR NOT (`the full-position table pay of` c EQUALS NOTHING)
     THEN NOTHING
-    ELSE JUST `the gap`
-    WHERE
-        d MEANS c's `the salary month`
-        `a manager` MEANS NOT (c's `the post in the reform` EQUALS `a teacher in the tables`)
-        `the gap` MEANS
-            BRANCH
-                IF `a manager` AND d `is on or after` `annex א'8 of the principals is updated from`
-                THEN `the text is missing` "טבלאות השכר של מנהלים וסגנים שאינם אקדמאים מ־1.9.2022 (נספחים א'8 ו־א'9 להחלטת ועדת המעקב מיום 14.1.2025)"
-                IF `a manager` AND NOT d `is on or after` `the teachers' tables of 1.1.2015 apply from`
-                THEN `not yet encoded` "טבלאות השכר של המנהלים והסגנים הראשונים שלפני 1.1.2015"
-                IF `a manager` THEN `the text is missing` "התא בטבלה שבתוקף ברמת המורכבות ובדרגה האלה (אין כזה, או שהקורפוס קורא אותו [לא קריא])"
-                IF NOT d `is on or after` `the annexed salary tables are updated from`
-                THEN `not yet encoded` "טבלאות השכר של הרפורמה שלפני 1.12.2008"
-                IF d `is on or after` `1 January 2012` AND NOT d `is on or after` `the third part's tables are updated from`
-                THEN `the text is missing` "טבלאות השכר של הסכם ההשלמה מיום 1.1.2012 (MMS-116)"
-                OTHERWISE `the text is missing` "התא בטבלה שבתוקף בוותק ובדרגה האלה (אין כזה, או שהקורפוס קורא אותו [לא קריא])"
+    ELSE
+        CONSIDER `the period's table the tables lack for` c
+        WHEN JUST w THEN JUST w
+        WHEN NOTHING THEN
+            IF c's `the post in the reform` EQUALS `a teacher in the tables`
+            THEN JUST (`the text is missing` "התא בטבלה שבתוקף בוותק ובדרגה האלה (אין כזה, או שהקורפוס קורא אותו [לא קריא])")
+            ELSE JUST (`the text is missing` "התא בטבלה שבתוקף ברמת המורכבות ובדרגה האלה (אין כזה, או שהקורפוס קורא אותו [לא קריא])")
 
 -- How the tables describe themselves as an instrument (MMS-521): the
 -- annexes of the reform's collective agreements, from the base agreement

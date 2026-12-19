@@ -450,10 +450,11 @@ def salary_questions() -> list[Question]:
         key="monthly-salary", area="salary", title="the month's salary by the law", hebrew="השכר החודשי",
         unit="₪", fields=SALARY_FIELDS, shared=True,
         sources=_view_sources(lambda view:
-                              f"`monthly salary` (`fuzz case {{k}} asking` `{view}`) `fuzz month {{k}}` EMPTY"),
+                              f"`the month's salary the law gives` (`fuzz case {{k}} asking` `{view}`) `fuzz month {{k}}` EMPTY"),
         prelude=salary_prelude, derived=True,
         note="No percentage allowances held; role allowances follow the roles the case holds. Built from "
-             "the components, so it repeats their disagreements."))
+             "the components, so it repeats their disagreements. No answer (—) where the table in force "
+             "prints no cell for the case (a principal at a grade his table has not)."))
     return qs
 
 

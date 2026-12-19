@@ -281,10 +281,12 @@ class Probe:
     def asks(self, base: dict | None = None, param: Any = None) -> dict[str, tuple[Q.Question, dict]]:
         """The cases the check reads: label -> (question, case). A check of
         the whole month moving one fact also reads the combined salary on
-        each case: where no table prints a cell for the case (a principal at
-        a grade his table does not print), the month falls back to §1.1's
-        own figure, the case's own salary, and a step across that is the
-        fuzz's made-up case and not the law (seed 7, grade 2 to 7)."""
+        each case: where the corpus lacks the period's table (a principal
+        before 1.1.2015), the month stands on §1.1's own figure, the case's
+        own salary, and a step across that is the fuzz's made-up case and
+        not the law. Where the table in force prints no cell for the case (a
+        principal at a grade his table does not print, seed 7's grade 2 to
+        7), the month itself has no answer."""
         out = self._asks(base, param)
         if self.q.key == "monthly-salary" and self.inv in (SENIORITY, POSITION, LATER):
             comb = questions()[pay("the combined salary of a full position")]
@@ -354,8 +356,8 @@ def check(probe: Probe, skey: str, got: dict[str, dict[str, D.Answer]], case: di
         return Check("error", err[:200])
     tables = [k for k in labels if k.endswith(" table")]
     if any(not ans[k].answered for k in tables):
-        return Check("silent", "no table prints a combined salary for one of the cases, so the month "
-                               "falls back to the case's own salary")
+        return Check("silent", "no table gives a combined salary for one of the cases, so the month "
+                               "stands on the case's own salary or has no answer")
     for k in tables:
         del ans[k]
     if inv is NONNEG:

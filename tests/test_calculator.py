@@ -112,6 +112,17 @@ class Law(unittest.TestCase):
                          + [f["name"] for f in law["fromMonth"]])
         self.assertEqual(set(law["example"]), {f["name"] for f in law["fields"]})
 
+    def test_the_month_as_a_whole_is_asked_of_the_case_and_the_month(self):
+        """Whether the law gives the month no salary, why, and which table
+        the corpus lacks for it: rules of salary-root the page calls on the
+        case and the month (the invariant fuzz, 19.12.2026)."""
+        law = spec()["law"]
+        lines = calculator.SALARY_ROOT.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(law["monthAnswer"], calculator.MONTH_ANSWER)
+        for rule in calculator.MONTH_ANSWER.values():
+            with self.subTest(rule=rule):
+                self.assertEqual([g["type"] for g in calculator.params(lines, rule)], ["teaching case", "salary month"])
+
     def test_every_pay_item_is_asked(self):
         law = spec()["law"]
         vocab = calculator.VOCABULARY.read_text(encoding="utf-8").splitlines()
@@ -387,7 +398,14 @@ class WorkedExample(unittest.TestCase):
                                  {"kind": "subject and qualifications", "percent": "6"}]},
                  {"fields": {**ex["fields"], "month": "2023-10-01"},
                   "case": {**ex["case"], **OFEK_NEW, "coordinates a grade": True, "the classes in each grade": "4"},
-                  "allowances": [{"kind": "subject, laboratory, grade-level and social coordination", "percent": "7"}]}]
+                  "allowances": [{"kind": "subject, laboratory, grade-level and social coordination", "percent": "7"}]},
+                 # a principal at grade 7, where the principals' tables print
+                 # 1 to 4 (the invariant fuzz, 19.12.2026)
+                 {"fields": {**ex["fields"], "month": "2025-10-01", "position fraction of the month": "0.67"},
+                  "case": {**ex["case"], **OFEK, "the post in the reform": "a principal in the tables",
+                           "the education": "with a first degree", "the grade in the tables": "7",
+                           "the school's complexity level": "3"},
+                  "allowances": []}]
         with tempfile.TemporaryDirectory() as d:
             s = calculator.ship(s, Path(d))
             (Path(d) / "spec.json").write_text(json.dumps(s), encoding="utf-8")
@@ -399,7 +417,7 @@ class WorkedExample(unittest.TestCase):
         # root imports its whole collection (MMS-538), the calculator ships
         # salary-root's closure of 716 modules (14.8 MB): on an idle
         # four-core container Node 22 loads the law and answers the first
-        # case in ~810 s and all nine in ~1230 s (eleven since MMS-777/779, twelve since §10's other roles), at a peak of ~3.9 GiB
+        # case in ~810 s and all nine in ~1230 s (eleven since MMS-777/779, twelve since §10's other roles, thirteen since a principal off his table), at a peak of ~3.9 GiB
         # (~3.6 GB of process memory since MMS-888's `-F1.5`, against a wasm
         # memory that stops at 4 GiB).
         # The limit was 900 s for the 172-module closure before it (~455 s);
@@ -535,6 +553,22 @@ class WorkedExample(unittest.TestCase):
         it = r["items"]["the combined salary of a full position"]
         self.assertIsNone(it["answer"])
         self.assertIn("1.1.2012", it["gap"])
+        # the month still has a sum, and the page says which table it lacks
+        self.assertIs(r["month"]["none"], False)
+        self.assertIn("1.1.2012", r["month"]["lacks"])
+        self.assertEqual(self.runs[4]["month"], {"failed": False, "message": "", "none": False, "why": "", "lacks": ""})
+
+    def test_a_grade_off_the_posts_table_gives_the_month_no_salary(self):
+        """The invariant fuzz, 19.12.2026: a principal moved from grade 2 to
+        grade 7, which the principals' tables do not print, was paid the
+        combined salary typed in the form. The law gives that month no
+        salary, and the page says why rather than show a sum."""
+        r = self.runs[12]
+        self.assertTrue(r["ok"] and not r["failed"], r)
+        self.assertIs(r["month"]["none"], True)
+        self.assertIn("ד 4", r["month"]["why"])
+        self.assertEqual(r["month"]["lacks"], "")
+        self.assertIsNone(r["items"]["the combined salary of a full position"]["answer"])
 
     def test_a_role_allowance_is_shown_as_the_1_1_allowance_it_is(self):
         """Convention reading.role-allowance-kinds (MMS-555, put to the

@@ -29,7 +29,11 @@ reform's tables give a teacher of Ofek Hadash his combined salary, the
 owners' circulars print the 1994 supplement (MMS-555)
 — §1.1's rules run on `the month by the law`, with the law's amount in place
 of the form's: the page writes that month into every call it makes. Where
-the root has no answer it says why (`gap`).
+the root has no answer it says why (`gap`): where the corpus lacks the
+period's table the form's figure stands, and the page says which table is
+missing; where the table in force prints no cell for the case (a principal
+at a grade his table has not), the month has no salary by the law, and the
+page shows no sum and says why (`MONTH_ANSWER`).
 
 §1.1 alone is not a month's pay after the circulars that re-rate its 2008
 and 2011 supplements: `SUPERSEDED` says from which month and by which, and
@@ -99,6 +103,16 @@ ROLE_RULES = {
 MONTH_ITEMS = "the items the month adds"
 MONTH_RULES = {
     "month": "the item in the month",
+}
+# what the page asks of the month as a whole: whether the law gives it no
+# salary — the table in force prints no cell for the case, a principal at a
+# grade his table has not, and then the page shows no sum, and says why — and
+# which table the corpus lacks for it, where the form's combined salary
+# stands in for the cell and the page says so (the invariant fuzz, 19.12.2026)
+MONTH_ANSWER = {
+    "none": "the law gives the month no salary",
+    "why": "why the law gives the month no salary",
+    "lacks": "the table the month lacks",
 }
 # the month §1.1 computes on, with the law's amounts for a full position
 MONTH_BY_LAW = "the month by the law"
@@ -321,7 +335,7 @@ def params(lines: list[str], rule: str) -> list[dict]:
     """The GIVEN parameters of `rule`, in order, and checks that the rule is
     applied prefix (`f a b`), the only shape the page writes a call in."""
     for i, l in enumerate(lines):
-        m = re.match(rf"^DECIDE\s+`{re.escape(rule)}`(.*?)\s+IS\b", l)
+        m = re.match(rf"^DECIDE\s+`{re.escape(rule)}`(.*?)\s+(?:IS|IF)\b", l)
         if not m:
             continue
         given: list[dict] = []
@@ -431,7 +445,7 @@ def law(components: list[dict]) -> dict:
                   for i in items],
         "itemRules": ITEM_RULES,
         "roleItems": roles, "roleRules": ROLE_RULES,
-        "monthItems": month_items, "monthRules": MONTH_RULES,
+        "monthItems": month_items, "monthRules": MONTH_RULES, "monthAnswer": MONTH_ANSWER,
         "monthByLaw": MONTH_BY_LAW, "allowanceRule": ALLOWANCE_BY_LAW, "allowancesRule": ALLOWANCES_BY_LAW,
         "allowanceBeside": ALLOWANCE_BESIDE, "allowanceMinimum": ALLOWANCE_MINIMUM,
         "example": {k: v for k, v in ex.items() if k not in from_month},
