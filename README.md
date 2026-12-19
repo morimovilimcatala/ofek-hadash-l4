@@ -642,3 +642,23 @@ python3 tools/invfuzz.py --only rights           # leave out the salary root
 python3 tools/invfuzz.py --only later            # one invariant
 python3 tools/invfuzz.py --report --shrink       # tables + build/invfuzz/report-<seed>.md
 ```
+
+## Mutation check and the fuzz gate
+
+`tools/mutfuzz.py` (`make mutfuzz`) asks whether the fuzzers would notice a
+mistake. It makes one small change at a time in a copy of an instrument's
+L4, a number one higher or a comparison that lets its bound in or keeps it
+out, only in the definitions the question reaches, and answers the
+fuzzers' own cases with the changed copy. Each change is caught by the diff
+fuzz, the invariant fuzz or both; missed (a document type's answer changed
+and neither noticed); hidden (another instrument of its type answers first,
+so no type's answer moved); or not reached (no case reaches the line). The
+report is `build/mutfuzz/report-<seed>.md`. Only the rights are changed:
+the salary reads the root, which takes minutes to load once a change.
+
+`tools/fuzz_gate.py` (`make fuzz-gate`) runs both fuzzers on seed 7, random
+cases only, and fails on any disagreement or failing rule that
+`data/fuzz-known.json` does not record. The fuzz workflow
+(`.github/workflows/fuzz.yml`) runs it on every push. The record is written
+by `python3 tools/fuzz_gate.py --write`, never by hand, so a finding becomes
+known in the commit that writes it.

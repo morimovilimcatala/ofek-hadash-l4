@@ -1,0 +1,58 @@
+# Both fuzzers on a fixed seed, on every push (tools/fuzz_gate.py): the diff
+# fuzz's disagreements the expected list does not explain, and the rules the
+# invariant fuzz finds failing that the exceptions do not except, set
+# against data/fuzz-known.json. Anything new fails the run. Its own
+# workflow: a deploy does not wait on it.
+name: fuzz
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    # the runner site.yml uses, for the reason it gives (glibc 2.43)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read the toolchain pin
+        id: pin
+        run: echo "l4=$(cat toolchain/L4_COMMIT)" >> "$GITHUB_OUTPUT"
+
+      - name: Install l4 at the pin
+        run: toolchain/fetch-l4.sh ~/.local/bin/l4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # the fuzzers keep each answer under the file it was asked in and the
+      # state of l4/, so a push re-asks only what it changed
+      - name: Restore the previous run's answers
+        uses: actions/cache/restore@v4
+        with:
+          path: build/difffuzz/cache
+          key: fuzz-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}
+          restore-keys: fuzz-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-
+
+      - name: Run both fuzzers and hold them to the record
+        run: PATH="$HOME/.local/bin:$PATH" make fuzz-gate
+
+      - name: Keep the answers
+        if: always()
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: build/difffuzz/cache
+          key: fuzz-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}

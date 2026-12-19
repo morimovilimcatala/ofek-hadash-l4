@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: all l4 roots wasm site hunt tla test test-serial serve fuzz invfuzz clean
+.PHONY: all l4 roots wasm site hunt tla test test-serial serve fuzz invfuzz mutfuzz fuzz-gate clean
 all: l4 site hunt test
 
 l4:
@@ -43,6 +43,12 @@ fuzz:
 
 invfuzz:
 	$(PY) tools/invfuzz.py $(INVFUZZ)
+
+mutfuzz:
+	$(PY) tools/mutfuzz.py $(MUTFUZZ)
+
+fuzz-gate:
+	$(PY) tools/fuzz_gate.py $(GATE)
 
 serve: site
 	$(PY) -m http.server -d build/site 8000
