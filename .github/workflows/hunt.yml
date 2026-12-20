@@ -1,7 +1,8 @@
 # The analysis backends over every file (tools/hunt.py, MMS-804): `l4 lts`,
 # `l4 explore`, `l4 verify`, `l4 prove` (z3), `l4 coverage` and TLC on the
 # TLA+ models `l4 explore --emit` writes; then tests/test_hunt.py, which
-# holds every count exactly. Its own workflow, not a step of site.yml: a
+# holds what each file finds to data/hunt-record.json wherever neither this
+# run nor the record ran past the bound (MMS-807). Its own workflow, not a step of site.yml: a
 # cold run takes hours, and a deploy does not wait on it.
 name: hunt
 
@@ -97,5 +98,20 @@ jobs:
           path: build/hunt
           key: hunt-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-${{ github.run_attempt }}
 
+      # what was compared and what was not, where a person reads it
+      - name: Compare with the record
+        if: always()
+        run: |
+          [ -f build/hunt/summary.json ] && python3 tools/hunt.py --compare >> "$GITHUB_STEP_SUMMARY" || true
+
       - name: Hold what they find
         run: python3 -m unittest -v tests.test_hunt
+
+      # the per-file results, to read a difference from without re-running
+      - name: Keep the summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hunt-summary
+          path: build/hunt/summary.json
+          if-no-files-found: ignore

@@ -24,7 +24,8 @@ tla:
 
 # the analysis backends over every file: lts, explore, verify, prove (z3),
 # coverage and TLC (tools/hunt.py, MMS-804); after `make l4`, whose results
-# the obligations hunter compares with; tests/test_hunt.py holds the counts
+# the obligations hunter compares with; tests/test_hunt.py holds each file's
+# findings to data/hunt-record.json (`python3 tools/hunt.py --record` writes it)
 hunt: tla
 	$(PY) tools/hunt.py
 

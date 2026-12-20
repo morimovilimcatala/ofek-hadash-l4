@@ -1,17 +1,23 @@
-"""What the analysis backends find, held exactly (tools/hunt.py, MMS-804).
+"""What the analysis backends find, held file by file (tools/hunt.py, MMS-804).
 
 `make hunt` runs `l4 lts`, `l4 explore`, `l4 verify`, `l4 prove`, `l4
-coverage` and TLC over every file and writes build/hunt/summary.json. Each
-count there is a ratchet: a new finding raises one and a fixed one lowers
-it, and either is red until the number below moves in the same commit, with
-the commit saying why. Two are held at zero outright: a trace whose
-standing `l4 lts` and `l4 run` disagree on is a defect in one of them, and
-an #ASSERT z3 refutes is a false claim in the file.
+coverage` and TLC over every file and writes build/hunt/summary.json, with
+what each file adds to the totals. data/hunt-record.json holds the same for
+a whole run on a four-core container with the binary CI installs, and a run
+on any machine must find what the record says, file by file and hunter by
+hunter, wherever neither it nor the record ran past the bound (the client,
+2026-12-20, MMS-807: the totals this used to hold drifted on the runner with
+no finding moving, because which calls time out depends on the machine and
+on how many files are re-hunted together). A new finding, a fixed one, a
+file added or removed: each is red until the record moves in the same
+commit (`make hunt`, then `python3 tools/hunt.py --record`), the commit
+saying why. Two are held at zero outright: a trace whose standing `l4 lts`
+and `l4 run` disagree on is a defect in one of them, and an #ASSERT z3
+refutes is a false claim in the file.
 """
 from __future__ import annotations
 
 import json
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -21,80 +27,33 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import hunt  # noqa: E402
 
-# Read off `make hunt` on a four-core container (15 GB) at l4-ide 7c8a28c
-# (main 1209ff7), at the default timeout (HUNT_TIMEOUT, 240 s a call; TLC's
-# three times that), with TLC from tlaplus v1.7.4 and z3 4.13.3. Each key is a
-# line of `python3 tools/hunt.py`'s output. Two are tool defects rather than
-# findings, filed on MMS-803: the one `explore: deadlocks` is the takanon §3.5
-# hearing, where `l4 explore` stops on an internal error; and the timeouts are
-# calls that ran past the bound, whose counts drop out of the totals. A cached
-# result is kept per file, so the record is stable until a file or the
-# compiler changes; a change to a file many modules import re-hunts them all,
-# and which of them runs past the bound can differ from the last time
-# (MMS-807).
-# Since l4-ide 2b3f583 (11 December 2026) `l4 coverage` takes about 2.2
-# times as long on the largest files as at 17d951a, so more of them run past
-# the bound and their decisions and buckets drop out of the coverage totals;
-# the results of the calls that finish are unchanged.
-HUNT_COUNTS: dict[str, int] = {
-    "coverage: buckets proved impossible": 20019,
-    "coverage: decisions": 4866,
-    "coverage: files with a decision not covered": 399,
-    "coverage: timeouts or errors": 7,
-    "coverage: undecided": 0,
-    "explore: breach unreachable": 243,
-    "explore: contracts": 578,
-    "explore: deadlocks": 1,
-    "explore: explored completely": 70,
-    "explore: fulfilment unreachable": 53,
-    "explore: refused or stopped at a bound": 335,
-    "explore: timeouts or errors": 0,
-    "obligations: files": 296,
-    "obligations: lts disagrees with run": 0,
-    "obligations: timeouts or errors": 0,
-    "obligations: traces": 728,
-    "prove: obligations": 0,
-    "prove: proved": 0,
-    "prove: refuted": 0,
-    "prove: timeouts or errors": 1,
-    "prove: unknown": 0,
-    "tla: contracts": 692,
-    "tla: models": 643,
-    "tla: models TLC did not finish": 0,
-    "tla: models TLC finds an error in": 0,
-    "tla: timeouts or errors": 8,
-    "verify: dead-branch": 4,
-    "verify: decisions analysed": 6874,
-    "verify: files": 803,
-    "verify: timeouts or errors": 0,
-    "verify: unreachable-outcome": 40,
-    "verify: unsat": 12,
-    "verify: vacuous-guard": 20,
-}
-
-# The GitHub runner (.github/workflows/hunt.yml, two cores) at the same commit
-# (run 49357707389) differs only in the lines below: it runs past the bound on
-# more calls, and the totals those calls would add drop out (MMS-811).
-HUNT_COUNTS_CI: dict[str, int] = {
-    **HUNT_COUNTS,
-    "coverage: buckets proved impossible": 14465,
-    "coverage: decisions": 4464,
-    "coverage: files with a decision not covered": 390,
-    "coverage: timeouts or errors": 16,
-    "explore: contracts": 573,
-    "explore: refused or stopped at a bound": 330,
-    "explore: timeouts or errors": 1,
-    "tla: models": 628,
-    "tla: timeouts or errors": 11,
-    "verify: decisions analysed": 6871,
-    "verify: timeouts or errors": 1,
-}
-
-def expected_counts() -> dict[str, int]:
-    return HUNT_COUNTS_CI if os.environ.get("GITHUB_ACTIONS") == "true" else HUNT_COUNTS
 
 def summary() -> dict:
     return json.loads(hunt.SUMMARY.read_text(encoding="utf-8"))
+
+
+def record() -> dict:
+    return json.loads(hunt.RECORD.read_text(encoding="utf-8"))
+
+
+class TheRecord(unittest.TestCase):
+    """data/hunt-record.json itself, with no hunt run."""
+
+    def test_it_names_every_file_hunted(self):
+        import l4run
+        hunted = {p.relative_to(ROOT).as_posix() for p in l4run.files() if hunt.hunted(p)}
+        self.assertEqual(set(record()["files"]), hunted)
+
+    def test_it_ran_every_hunter(self):
+        self.assertEqual(record()["hunters"], list(hunt.HUNTERS))
+
+    def test_it_holds_no_disagreement_and_no_refutation(self):
+        for f, row in record()["files"].items():
+            for h in ("obligations", "prove"):
+                if isinstance(row.get(h), dict):
+                    with self.subTest(file=f, hunter=h):
+                        self.assertEqual(row[h].get("obligations: lts disagrees with run", 0), 0)
+                        self.assertEqual(row[h].get("prove: refuted", 0), 0)
 
 
 class TheHunt(unittest.TestCase):
@@ -107,9 +66,11 @@ class TheHunt(unittest.TestCase):
         if not hunt.SUMMARY.exists():
             raise unittest.SkipTest("no build/hunt/summary.json: run `make hunt`")
 
-    def test_every_count_is_held_exactly(self):
+    def test_every_file_finds_what_the_record_says(self):
         self.maxDiff = None
-        self.assertEqual(summary()["counts"], expected_counts())
+        cmp = hunt.compare(summary()["per_file"], record()["files"])
+        self.assertEqual((cmp["differ"], cmp["not in the record"], cmp["not in the run"]), ([], [], []),
+                         "\n" + hunt.markdown(cmp))
 
     def test_every_hunter_ran(self):
         self.assertEqual(summary()["hunters"], list(hunt.HUNTERS))
@@ -118,11 +79,37 @@ class TheHunt(unittest.TestCase):
         import l4run
         self.assertEqual(summary()["compiler"], l4run.compiler_id(l4run.compiler()))
 
+    def test_it_ran_with_the_compiler_the_record_was_taken_with(self):
+        self.assertEqual(summary()["compiler"], record()["compiler"])
+
     def test_lts_and_run_agree_on_every_trace(self):
         self.assertEqual(summary()["counts"].get("obligations: lts disagrees with run", 0), 0)
 
     def test_z3_refutes_no_assertion(self):
         self.assertEqual(summary()["counts"].get("prove: refuted", 0), 0)
+
+
+class TheComparison(unittest.TestCase):
+    """tools/hunt.py's per-file comparison, without the compiler."""
+
+    def test_a_timeout_either_side_is_not_compared_and_anything_else_is(self):
+        run = {"a": {"verify": {"verify: unsat": 1}, "coverage": "timeout"},
+               "b": {"verify": "timeout"}, "c": {"prove": {}}}
+        rec = {"a": {"verify": {"verify: unsat": 2}, "coverage": {"coverage: decisions": 4}},
+               "b": {"verify": {}}, "d": {"prove": {}}}
+        cmp = hunt.compare(run, rec)
+        self.assertEqual([(d["file"], d["hunter"]) for d in cmp["differ"]], [("a", "verify")])
+        self.assertEqual([(x["file"], x["hunter"], x["timed out"]) for x in cmp["skipped"]],
+                         [("a", "coverage", "run"), ("b", "verify", "run")])
+        self.assertEqual((cmp["not in the record"], cmp["not in the run"]), (["c"], ["d"]))
+
+    def test_a_file_adds_its_share_of_the_totals(self):
+        r = {"verify": {"applies": True, "analysed": 3, "findings": {"unsat": 1}},
+             "prove": {"applies": False},
+             "tla": {"applies": True, "contracts": 1, "models": [{"timeout": True, "error": False}]}}
+        self.assertEqual(hunt.per_file(r), {
+            "verify": {"verify: files": 1, "verify: decisions analysed": 3, "verify: unsat": 1},
+            "prove": {}, "tla": "timeout"})
 
 
 class TheReadings(unittest.TestCase):

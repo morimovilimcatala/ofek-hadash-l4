@@ -4,8 +4,8 @@ mengwong's bug hunt (24-25 November 2026, ofek-hadash-l4 PR #1) ran the
 compiler's own backends over this repository, one "hunter" per family, and
 found eight bugs that `l4 run` alone could not see. This is those hunters,
 as a check: each runs on every file it applies to, and the suite holds
-what they find exactly (tests/test_hunt.py), so a new finding, or a finding
-that goes away, is seen.
+what they find, file by file, to the record (tests/test_hunt.py), so a new
+finding, or a finding that goes away, is seen.
 
   obligations  `l4 lts --json` on every file with a #TRACE: what each trace
                owes, discharges and breaches. Each trace's standing must be
@@ -43,6 +43,18 @@ only what changed. Roots and their tests are left out: each imports a whole
 collection, and every file it imports is hunted on its own.
 
   python3 tools/hunt.py              # every file; then build/hunt/summary.json
+  python3 tools/hunt.py --record     # summary.json's per-file results -> RECORD
+  python3 tools/hunt.py --compare    # summary.json against RECORD, as Markdown
+
+THE RECORD IS PER FILE, NOT TOTALS (the client, 2026-12-20, MMS-807). Which
+calls run past the bound depends on the machine and on how many files are
+re-hunted together, so totals drifted on the runner with no finding moving.
+data/hunt-record.json holds, for every file and hunter, the counts that
+file adds to the totals below, or "timeout" where the call ran past the
+bound, from a whole run on a four-core container with the binary CI uses.
+A run, here or on the runner, must find exactly what the record says for
+every file and hunter that neither it nor the record timed out on; one
+either side timed out on is not compared, and --compare names them.
   python3 tools/hunt.py FILE ...     # those files only (no summary)
   HUNTERS=verify,prove python3 tools/hunt.py   # some hunters only
   HUNT_REDO=coverage python3 tools/hunt.py      # run these again, keep the rest
@@ -71,6 +83,7 @@ import modules  # noqa: E402
 ROOT = l4run.ROOT
 OUT = ROOT / "build" / "hunt"
 SUMMARY = OUT / "summary.json"
+RECORD = ROOT / "data" / "hunt-record.json"
 VERSION = "4"
 HUNTERS = ("obligations", "explore", "verify", "prove", "coverage", "tla")
 TIMEOUT = int(os.environ.get("HUNT_TIMEOUT", "240"))
@@ -331,7 +344,7 @@ def hunt_one(path: Path, exe: str, cid: str, hunters: tuple[str, ...]) -> tuple[
 
 
 def summarise(results: dict[str, dict]) -> dict:
-    """The counts tests/test_hunt.py holds exactly."""
+    """The totals over every file; what is held is per_file's share of them."""
     s: dict[str, int] = {}
 
     def add(name: str, n: int = 1) -> None:
@@ -385,7 +398,81 @@ def summarise(results: dict[str, dict]) -> dict:
     return dict(sorted(s.items()))
 
 
+TIMEOUT_MARK = "timeout"
+
+
+def timed_out(hunter: str, r: dict) -> bool:
+    """The call ran past the bound, or (tla) one of TLC's models did."""
+    return bool(r.get("timeout")) or (hunter == "tla" and any(m.get("timeout") for m in r.get("models", [])))
+
+
+def per_file(result: dict, hunters: tuple[str, ...] = HUNTERS) -> dict[str, dict | str]:
+    """What one file adds to the totals, by hunter, with zeros dropped:
+    "timeout" where the call ran past the bound; {} where it does not apply."""
+    out: dict[str, dict | str] = {}
+    for h in hunters:
+        if h not in result:
+            continue
+        r = result[h]
+        if timed_out(h, r):
+            out[h] = TIMEOUT_MARK
+        else:
+            out[h] = {k: v for k, v in summarise({"f": {h: r}}).items() if v}
+    return out
+
+
+def compare(run: dict[str, dict], record: dict[str, dict]) -> dict:
+    """A run's per-file results against the record's: what differs where
+    neither timed out, the files only one of them has, and the calls not
+    compared because one side timed out."""
+    differ, skipped = [], []
+    for f in sorted(set(run) & set(record)):
+        for h in sorted(set(run[f]) | set(record[f])):
+            mine, theirs = run[f].get(h), record[f].get(h)
+            if TIMEOUT_MARK in (mine, theirs):
+                skipped.append({"file": f, "hunter": h,
+                                "timed out": "both" if mine == theirs else ("run" if mine == TIMEOUT_MARK else "record")})
+            elif mine != theirs:
+                differ.append({"file": f, "hunter": h, "run": mine, "record": theirs})
+    return {"differ": differ, "skipped": skipped,
+            "not in the record": sorted(set(run) - set(record)),
+            "not in the run": sorted(set(record) - set(run))}
+
+
+def markdown(cmp: dict) -> str:
+    lines = ["## The hunt against the record (data/hunt-record.json)", ""]
+    for name in ("differ", "not in the record", "not in the run"):
+        lines.append(f"- {name}: {len(cmp[name])}")
+    lines.append(f"- not compared, a call ran past the bound: {len(cmp['skipped'])}")
+    for d in cmp["differ"]:
+        lines.append(f"  - differs: `{d['file']}` {d['hunter']}: run {d['run']}, record {d['record']}")
+    for f in cmp["not in the record"] + cmp["not in the run"]:
+        lines.append(f"  - `{f}`")
+    if cmp["skipped"]:
+        lines += ["", "| file | hunter | timed out on |", "| -- | -- | -- |"]
+        lines += [f"| `{x['file']}` | {x['hunter']} | {x['timed out']} |" for x in cmp["skipped"]]
+    return "\n".join(lines) + "\n"
+
+
+def write_record() -> int:
+    data = json.loads(SUMMARY.read_text(encoding="utf-8"))
+    rows = ",\n".join(f" {json.dumps(f, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False, sort_keys=True)}"
+                      for f, v in sorted(data["per_file"].items()))
+    RECORD.parent.mkdir(parents=True, exist_ok=True)
+    RECORD.write_text('{"compiler": %s, "hunters": %s, "files": {\n%s\n}}\n'
+                      % (json.dumps(data["compiler"]), json.dumps(data["hunters"]), rows), encoding="utf-8")
+    print(f"wrote {RECORD.relative_to(ROOT)}: {len(data['per_file'])} files")
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if argv == ["--record"]:
+        return write_record()
+    if argv == ["--compare"]:
+        run = json.loads(SUMMARY.read_text(encoding="utf-8"))["per_file"]
+        record = json.loads(RECORD.read_text(encoding="utf-8"))["files"]
+        sys.stdout.write(markdown(compare(run, record)))
+        return 0
     exe = l4run.compiler()
     cid = l4run.compiler_id(exe)
     hunters = selected()
@@ -402,7 +489,9 @@ def main(argv: list[str]) -> int:
     if whole:
         SUMMARY.parent.mkdir(parents=True, exist_ok=True)
         SUMMARY.write_text(json.dumps({"compiler": cid, "hunters": list(hunters), "files": len(results),
-                                       "counts": summary}, indent=1, ensure_ascii=False), encoding="utf-8")
+                                       "counts": summary,
+                                       "per_file": {f: per_file(r, hunters) for f, r in sorted(results.items())}},
+                                      indent=1, ensure_ascii=False), encoding="utf-8")
     return 0
 
 
