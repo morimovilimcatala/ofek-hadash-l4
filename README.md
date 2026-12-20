@@ -81,15 +81,6 @@ that updated it, the steps it prints.
   closed below; on the findings page, every section and circular that has
   findings, with its count, following the filters; elsewhere, every
   collection.
-- **Salary calculator** (`calculator.html`) — a form for §1.1's
-  `salary of a teaching employee`: its fields and allowance kinds are read
-  off the L4 file, and "חישוב" runs that file, with the form's values and an
-  `#EVALTRACE` appended, through L4's own evaluator compiled to WebAssembly.
-  It shows the total, each component with its clause, and the evaluation
-  trace. Nothing in it re-implements a rule. §1.1 was last updated in 2010:
-  from the month a later circular re-rates the 2008 or the 2011 supplement,
-  the page marks that line as §1.1's figure and names the circular, and says
-  the total is §1.1's alone (MMS-514).
 - **The Collective Agreements Law** (`laws/collective-agreements-law.html`) —
   §§19–23, which say what an agreement's personal provisions are and which
   provision governs against a statute, a contract of employment or another
@@ -499,16 +490,19 @@ The site is in Hebrew, right to left (the client, 2026-10-10). The L4 code and t
 
 ```sh
 toolchain/fetch-l4.sh          # once: installs `l4` at the pin (linux-x64, darwin-arm64; seconds)
-toolchain/build-wasm.sh        # only to rebuild the calculator's evaluator (see below)
+toolchain/build-wasm.sh        # only to rebuild the evaluator the findings' traces run (see below)
 make l4 site test
 python3 -m http.server -d build/site
 ```
 
 The working rules are in [CLAUDE.md](CLAUDE.md).
 
-### The calculator's evaluator
+### The evaluator the findings' traces run
 
-`l4.wasm` (the L4 evaluator, `wasm-opt -Oz`) is published as a release of
+`l4.wasm` (the L4 evaluator, `wasm-opt -Oz`) runs the findings' traces at
+build time (`tools/edge_traces.py`); the site's salary calculator ran it in
+the browser until it left the site (the client, 19.12.2026: "too slow
+anyway"; `calculator.html` now redirects home). It is published as a release of
 this repository, the one `toolchain/L4_WASM_RELEASE` names with its sha256,
 and `toolchain/fetch-wasm.sh` (`make wasm`, run by `make site`) downloads it
 to `build/l4wasm/` and refuses any other bytes (MMS-776), so the site build

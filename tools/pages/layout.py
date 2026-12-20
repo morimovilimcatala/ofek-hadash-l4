@@ -17,7 +17,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import akn      # noqa: E402
-import calculator  # noqa: E402
 import calculator_delta  # noqa: E402
 import edge_traces  # noqa: E402
 import contradictions  # noqa: E402
@@ -293,7 +292,6 @@ def page(here: str, title: str, body: str, *, tab: str = "", desc: str = "",
          wide: bool = False, sidebar: str | None = None) -> str:
     nav = [("index.html", "מסמכים", "docs"),
            ("findings.html", "ממצאים", "findings"),
-           *([("calculator.html", "מחשבון שכר", "calculator")] if CALCULATOR else []),
            *([(contradictions.HERE, contradictions.TAB, "contradictions")] if CONTRA else []),
            ("conventions.html", "מוסכמות", "conventions"),
            ("coverage.html", "כיסוי", "coverage"),

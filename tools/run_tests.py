@@ -2,7 +2,7 @@
 
 `make test` used to run the suite in one process: 122 tests in about 16
 minutes on a four-core container, most of it a few classes that run the
-compiler, the calculator's wasm or a walk of the import graph. The classes
+compiler, the L4 wasm or a walk of the import graph. The classes
 do not share state (each reads the tree; a case that writes uses its own
 temporary directory), so each runs in a process of its own and as many run
 at once as there are cores.

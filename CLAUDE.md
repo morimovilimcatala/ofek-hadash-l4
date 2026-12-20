@@ -156,7 +156,7 @@ MMS-810: l4-ide 2dfaca0 warns that such a LEST can never be reached,
   wages-commissioner circular's `… of wages circular 2016-1-13`. A
   declaration another module imports the name from keeps it bare, as do
   `l4/lib/` and `l4/laws/`; where several are imported, the one most
-  imported keeps it (§1.1's, which tools/calculator.py reads, for `salary
+  imported keeps it (§1.1's, which salary-root reads, for `salary
   month`, `combined salary` and the allowance cases), and a module that
   reaches two declarations names in each use the one its type takes — a
   takanon section's own party is `the employer of takanon §1.28`, while a
@@ -284,7 +284,8 @@ all the files to give one answer", and disagreements raised as errors.
 - **The month by the law**, `l4/roots/salary-root.l4` (MMS-525; the client,
   2026-10-22: "if a teacher wants to know his salary he wants to know the
   law, he doesn't care about the underlying documents"): what the
-  calculator asks. §1.1's components, each `salary component amount` —
+  salary calculator asked until it left the site (the client, 19.12.2026:
+  "too slow anyway"). §1.1's components, each `salary component amount` —
   the root's answer where a pay item stands for the component (`the pay
   item of`), §1.1's own figure, marked as such on the page, where none does
   yet — and why: the instrument that governs, the rule, what each one says.
@@ -296,13 +297,9 @@ all the files to give one answer", and disagreements raised as errors.
   holds.
   A new pay item for a §1.1 component is one line in `the pay item of`. Its
   tests, `l4/tests/salary-root-tests.l4`, hold §1.1's worked example and a
-  case the agreement of 24.1.2008 governs. The page ships it and every
-  module it reaches without their `#EVAL`/`#ASSERT` lines
-  (`calculator.without_tests`). Since the roots import whole collections
-  (MMS-538) that is 716 modules, and on a four-core container Node 22
-  loads the law and answers a first case in ~810 s (it was ~290 s for the
-  172-module closure before, and headless Chromium 267 s, MMS-622);
-  `tests/test_calculator`'s limit is 1800 s (the client, 2026-11-16).
+  case the agreement of 24.1.2008 governs. Where the table in force prints
+  no cell for the case (a principal at a grade his table has not), the law
+  gives the month no salary (`the law gives the month no salary`).
 - The site shows each root on its own page (`tools/roots.py`: root.html,
   circulars/root.html, …), read off the module and `make l4`'s results.
   A root imports whole families of instruments, the heaviest check there
@@ -315,16 +312,16 @@ all the files to give one answer", and disagreements raised as errors.
   container cannot hold the roots' tests at 2dfaca0; CI checks them.
   (At the old pin the root took ~21 GB and 25 minutes, and was checked on
   demand only; MMS-551.)
-- Traces and the calculator run l4.wasm, built from
+- The findings' traces run l4.wasm, built from
   l4-ide `unstable` at `toolchain/L4_WASM_COMMIT` (MMS-535) and published
   as the release `toolchain/L4_WASM_RELEASE` names, with its sha256:
   `toolchain/fetch-wasm.sh` puts it in `build/l4wasm/` and refuses any
   other bytes, so a rebuild does not add 21 MB to history (MMS-776). It loads a module
   two importers share, so it loads the root, and a second call on the same
-  imports reuses the first call's type-checked modules: a page pays for
-  checking the root once, not per click. Since l4-ide #1116 (in 2dfaca0) every
+  imports reuses the first call's type-checked modules: a run pays for
+  checking the root once, not per call. Since l4-ide #1116 (in 2dfaca0) every
   directive copies the imports' heap and leaves the original unforced; the
-  patch's `shareImportsHeap` turns that off for a keeping call, so a click
+  patch's `shareImportsHeap` turns that off for a keeping call, so a call
   reuses what the last one forced (MMS-810: later cases ~120 s each
   without it, 5–22 s with it). The law reads no ledger, so no answer changes. Each call still evaluates the
   imports afresh, so a trace through them is the same on every call. The

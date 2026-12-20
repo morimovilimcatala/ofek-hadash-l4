@@ -10,7 +10,7 @@ l4:
 roots:
 	L4_ROOTS=check $(PY) tools/l4run.py l4/roots/*root.l4
 
-# the calculator's evaluator, from its pinned release, into build/l4wasm/
+# the L4 evaluator as WebAssembly, from its pinned release, into build/l4wasm/
 # (toolchain/fetch-wasm.sh, MMS-776); `make site` fetches it too
 wasm:
 	toolchain/fetch-wasm.sh

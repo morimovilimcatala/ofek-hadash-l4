@@ -66,7 +66,7 @@ ROOTS = [
      "השורש — מקור אחד לשאלה מה הדין נותן",
      "לכל פריט שכר, השורש מייבא כל מסמך שמדבר עליו, אוסף מה כל אחד אומר על המקרה, "
      "ושואל את סדר העדיפות — שמקודד פעם אחת — מי גובר ולפי איזה כלל. כל שאלה על הדין "
-     "(המחשבון, עמוד הסתירות) שואלת את השורש, ולא מסמך אחד. היכן ששני מסמכים או יותר "
+     "(שורש השכר, עמוד הסתירות) שואלת את השורש, ולא מסמך אחד. היכן ששני מסמכים או יותר "
      "נותנים תשובות שונות זו סתירה, והבנייה אדומה עד שהשורש מכריע בה בשמו של כלל."),
     ("takanon-root", "takanon/root.html", "takanon",
      "שורש התקנון",
@@ -109,14 +109,16 @@ ROOTS = [
      "החוקים שקובעים רצפה שהסכם, חוזר או התקנון אינם יורדים ממנה — חוק שכר מינימום, חוק הגנת השכר "
      "וחוק פיצויי פיטורים — והרצפה שכל אחד קובע לכל פריט. השורש שוקל אותה אחרונה, מעל המסמך שסדר "
      "העדיפות השאיר גובר: היכן שהחוק נותן יותר, החוק גובר (סעיף 21 לחוק הסכמים קיבוציים)."),
-    # the month by the law (MMS-525): what the calculator asks. It sits in
+    # the month by the law (MMS-525): a teacher's salary as the law gives it,
+    # component by component (the calculator page that asked it left the
+    # site on 19.12.2026). It sits in
     # no collection and registers no instrument; its page carries its code
     # and its tests (MMS-607)
     ("salary-root", "salary-root.html", "",
      "שורש השכר — החודש לפי הדין",
-     "מה שמחשבון השכר שואל: לכל רכיב של סעיף 1.1 לתקנון, הרכיב שגובר — תשובת השורש היכן "
+     "השכר של עובד הוראה לחודש לפי הדין: לכל רכיב של סעיף 1.1 לתקנון, הרכיב שגובר — תשובת השורש היכן "
      "שפריט שכר עומד ברכיב, והסכום של סעיף 1.1 עצמו היכן שאין — ולמה: המסמך שגובר, הכלל, "
-     "ומה כל מסמך אומר. המחשבון מריץ את הקוד הזה בדפדפן."),
+     "ומה כל מסמך אומר."),
     ("circulars-root", "circulars/root.html", "circulars",
      "שורש החוזרים",
      "כל חוזר שמדבר על פריט באוצר המילים המשותף, רשום פעם אחת כמסמך, ומה הוא אומר לכל "
@@ -298,7 +300,7 @@ def tests_block(module: str, heading: str, *, esc, code_html, where: str = "",
 
 
 def page_body(module: str, here: str, coll: str, heading: str, about: str, *,
-              esc, rel, code_html, href_of, coll_name, coll_href, see: str = "") -> str:
+              esc, rel, code_html, href_of, coll_name, coll_href) -> str:
     rs = results(module)
     asserts = [r for r in rs if r.get("kind") == "assertion"]
     held = sum(r.get("value") is True for r in asserts)
@@ -344,7 +346,7 @@ def page_body(module: str, here: str, coll: str, heading: str, about: str, *,
         # the protective statutes' root, in no collection either, registers
         # its statutes and is listed below
         parts.append(f'<p class="lede">הוא שואל את השורש: '
-                     f'<a href="{rel("root.html", here)}">{esc(ROOTS[0][3])}</a>.{see}</p>')
+                     f'<a href="{rel("root.html", here)}">{esc(ROOTS[0][3])}</a>.</p>')
     else:
         items = []
         for m, t in registered(module):

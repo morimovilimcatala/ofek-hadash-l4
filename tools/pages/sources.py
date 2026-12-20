@@ -1,5 +1,5 @@
-"""The calculator, the contradictions page, the statutes' pages and the
-statute record, and findings.json.
+"""The contradictions page, the statutes' pages and the statute record,
+and findings.json.
 """
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import akn      # noqa: E402
-import calculator  # noqa: E402
 import calculator_delta  # noqa: E402
 import edge_traces  # noqa: E402
 import contradictions  # noqa: E402
@@ -33,33 +32,6 @@ from pages.layout import *  # noqa: E402,F401,F403
 from pages.documents import *  # noqa: E402,F401,F403
 from pages.home import *  # noqa: E402,F401,F403
 from pages.findings import *  # noqa: E402,F401,F403
-
-def calculator_page(all_views: dict[str, list["SectionView"]], findings: list[dict]) -> str:
-    """A form for §1.1's salary rule, evaluated in the browser by L4's own
-    evaluator compiled to WebAssembly (tools/calculator.py)."""
-    here = "calculator.html"
-    v = next(v for v in all_views[SALARY[0]] if v.section.num == SALARY[1])
-    s = calculator.spec(v.section, v.l4, {k: clause(v.section, k, k) for k in citations(v.section)},
-                        href=lambda k: f"{v.page}#{k}")
-    s = calculator.ship(s, OUT / "assets")
-    # each instrument the root may name, by its module: its page on the site
-    flat = [x for vs in all_views.values() for x in vs]
-    by_file = {str(x.l4.relative_to(ROOT)): x for x in flat if x.l4}
-    s["pages"] = {}
-    for name, f in modules.wanted()[0].items():
-        x = by_file.get(str(f.relative_to(ROOT)))
-        if x is not None:
-            s["pages"][name] = rel(x.href, here)
-    s["contradictions"] = rel(contradictions.HERE, here)
-    # the document is named: "§1.1 השכר" alone does not say which text it is
-    link = (f'<a href="{v.href}">סעיף {esc(v.section.num)} ("{esc(v.section.heading)}") '
-            f'ב{esc(akn.title(v.doc))}</a>')
-    mine = [f for f in findings if f.get("l4") == str(v.l4.relative_to(ROOT))]
-    body = calculator.body(s, link, mine, rel("findings.html", here),
-                           code_href=rel(roots_page("salary-root"), here))
-    return page(here, f"מחשבון שכר — {TITLE}", body, tab="calculator",
-                desc="השכר החודשי של עובד הוראה לפי סעיף 1.1 לתקנון, מחושב בדפדפן בקוד ה-L4 של האתר")
-
 
 def simulator_group(findings: list[dict], by_file: dict[str, "SectionView"], key_to_view) -> tuple[str, str, int]:
     """Where the ministry's simulator and the text part, by cause: a group of

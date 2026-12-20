@@ -6,7 +6,7 @@
   documents    a document's pages, its sections, a collection's page
   home         index.html
   findings     findings.html
-  sources      calculator.html, contradictions.html, laws/, findings.json
+  sources      contradictions.html, laws/, findings.json
   checks       index.json, diagnostics.html, coverage.html
   conventions  conventions.html
 

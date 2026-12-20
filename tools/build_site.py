@@ -24,9 +24,9 @@ Pages, laid out like the corpus they encode:
                                    the roots (tools/roots.py): each one's code and tests
   <collection>.html               a collection's documents, by year or by family
   findings.html  findings.json     errors in the LAW that encoding exposed
-  salary.html                      a redirect to calculator.html: the salary-structure
-                                   diagram was dropped (the client, 2026-10-22)
-  calculator.html                  §1.1's salary, computed in the browser by L4 (WASM)
+  salary.html, calculator.html     redirects home: the salary-structure diagram
+                                   (the client, 2026-10-22) and the salary calculator
+                                   (19.12.2026) were dropped
   calculator-delta.html            a redirect: the simulator's gaps are a group of
                                    contradictions.html now (MMS-522)
   laws/<name>.html                 a statute the L4 encodes outside the corpus, each section
@@ -70,7 +70,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import akn      # noqa: E402
-import calculator  # noqa: E402
 import calculator_delta  # noqa: E402
 import edge_traces  # noqa: E402
 import contradictions  # noqa: E402
@@ -127,11 +126,6 @@ def build() -> int:
             shutil.copytree(f, OUT / "assets" / f.name)
         else:
             shutil.copy(f, OUT / "assets" / f.name)
-    # the evaluator the calculator runs, beside its glue: the pinned release's
-    # bytes (toolchain/fetch-wasm.sh), not a file of the repository's
-    if CALCULATOR:
-        (OUT / "assets" / "l4wasm").mkdir(exist_ok=True)
-        shutil.copyfile(wasm.WASM, OUT / "assets" / "l4wasm" / "l4.wasm")
     # a finding a weaker-against-stronger card cites lives on that card only
     # (contradictions.homes): it leaves the findings page, its counts and the
     # rows' flags; the whole register still backs the cards' evidence
@@ -209,13 +203,11 @@ def build() -> int:
             (OUT / f"{coll}.html").write_text(collection_page(coll, vs), encoding="utf-8")
     (OUT / "index.html").write_text(index_page(all_views, findings), encoding="utf-8")
     (OUT / "findings.html").write_text(findings_page(findings, by_file, key_to_view), encoding="utf-8")
-    # the salary-structure page was dropped (the client, 2026-10-22): its old
-    # address goes to the calculator, or home where there is none
-    (OUT / "salary.html").write_text(
-        redirect_page("salary.html", "calculator.html" if CALCULATOR else "index.html",
-                      "מחשבון שכר" if CALCULATOR else TITLE), encoding="utf-8")
-    if CALCULATOR:
-        (OUT / "calculator.html").write_text(calculator_page(all_views, findings), encoding="utf-8")
+    # the salary-structure page was dropped (the client, 2026-10-22), and the
+    # salary calculator (the client, 19.12.2026: "too slow anyway"): both old
+    # addresses go home
+    for gone in ("salary.html", "calculator.html"):
+        (OUT / gone).write_text(redirect_page(gone, "index.html", TITLE), encoding="utf-8")
     if DELTA:
         (OUT / calculator_delta.HERE).write_text(
             redirect_page(calculator_delta.HERE, f"{contradictions.HERE}#{calculator_delta.GROUP}",
@@ -235,11 +227,9 @@ def build() -> int:
         return v.href if v is not None else None
     for module, here, coll, heading, about in roots.ROOTS:
         (OUT / here).parent.mkdir(parents=True, exist_ok=True)
-        see = (f' מחשבון השכר מריץ אותו: <a href="{rel("calculator.html", here)}">מחשבון שכר</a>.'
-               if module == "salary-root" and CALCULATOR else "")
         body = roots.page_body(module, here, coll, heading, about, esc=esc, rel=rel,
                                code_html=l4src.numbered_html, href_of=href_of,
-                               coll_name=coll_name, coll_href=coll_hub, see=see)
+                               coll_name=coll_name, coll_href=coll_hub)
         (OUT / here).write_text(page(here, f"{heading} — {TITLE}", body, tab="docs",
                                      desc=about), encoding="utf-8")
     if CONTRA:

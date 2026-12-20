@@ -2,8 +2,8 @@
 in edge cases?").
 
 A finding may name `trace` expressions — every finding of kind `edge-case`
-does; this runs them with `#EVALTRACE` through the l4.wasm the calculator
-runs (the pinned CLI captures no trace), on the finding's file and every
+does; this runs them with `#EVALTRACE` through the pinned l4.wasm
+(the pinned CLI captures no trace), on the finding's file and every
 module it reaches, and returns each expression's value and its
 step-by-step trace. The finding's evidence stays an #ASSERT in the file:
 that is what the build checks; the trace is what the card shows.
@@ -26,7 +26,6 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import calculator
 import wasm
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,8 +47,8 @@ def spec_of(c: dict) -> dict:
     the expressions to trace."""
     f = ROOT / c["l4"]
     files = {}
-    for name in calculator.import_closure(f):
-        m = calculator.module_file(name, f.parent)
+    for name in wasm.import_closure(f):
+        m = wasm.module_file(name, f.parent)
         if m is not None:
             files[name] = m.read_text(encoding="utf-8")
     return {"id": c["id"], "main": f.read_text(encoding="utf-8"), "files": files, "exprs": c["trace"]}

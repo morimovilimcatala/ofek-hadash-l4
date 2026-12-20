@@ -17,7 +17,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import akn      # noqa: E402
-import calculator  # noqa: E402
 import calculator_delta  # noqa: E402
 import edge_traces  # noqa: E402
 import contradictions  # noqa: E402

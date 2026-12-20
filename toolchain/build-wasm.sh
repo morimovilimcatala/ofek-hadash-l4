@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the L4 evaluator as WebAssembly for the site's salary calculator, at
+# Build the L4 evaluator as WebAssembly for the findings' traces, at
 # the revision pinned in toolchain/L4_WASM_COMMIT with toolchain/wasm-trace.patch
 # applied, and write it to tools/assets/l4wasm/ with BUILD.toml beside it,
 # and the release it is published as to toolchain/L4_WASM_RELEASE (MMS-776:
@@ -81,7 +81,7 @@ cp dist-newstyle/jl4-wasm.opt.wasm "$dest/l4.wasm"
 cp dist-newstyle/jl4-wasm.mjs "$dest/l4.mjs"
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 cat > "$dest/BUILD.toml" <<EOF
-# Written by toolchain/build-wasm.sh; do not edit. The site's calculator runs
+# Written by toolchain/build-wasm.sh; do not edit. The findings' traces run
 # l4.wasm (+ the l4.mjs glue GHC's post-link.mjs writes for it).
 l4_commit = "$commit"
 patch = "toolchain/wasm-trace.patch"

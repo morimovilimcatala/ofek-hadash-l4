@@ -18,7 +18,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import akn      # noqa: E402
-import calculator  # noqa: E402
 import calculator_delta  # noqa: E402
 import edge_traces  # noqa: E402
 import contradictions  # noqa: E402
@@ -159,8 +158,6 @@ def section_block(v: SectionView, here: str, headless: bool = False) -> str:
             if f not in found:
                 found.append(f)
     links = [f'<a href="{corpus}">בקורפוס ↗</a>']
-    if (v.doc, v.section.num) == SALARY and CALCULATOR:
-        links.append(f'<a href="{rel("calculator.html", here)}">מחשבון שכר</a>')
     if v.l4:
         links += [f'<a href="{REPO}/blob/main/{v.l4.relative_to(ROOT)}">קוד מקור ↗</a>',
                   f'<a href="{rel(v.render_href, here)}">כפרוזה</a>']

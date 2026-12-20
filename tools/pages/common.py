@@ -19,7 +19,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import akn      # noqa: E402
-import calculator  # noqa: E402
 import calculator_delta  # noqa: E402
 import edge_traces  # noqa: E402
 import contradictions  # noqa: E402
@@ -283,15 +282,6 @@ def rel(target: str, here: str) -> str:
 def school_year(doc: str) -> str:
     return Path(doc).stem.split("_")[0][:7]
 
-
-# The salary rule the calculator asks: §1.1's.
-SALARY = ("takanon/takanon-sherut-ovdei-horaa.xml", "1.1")
-
-
-# the calculator runs L4's evaluator built to WebAssembly (toolchain/build-wasm.sh),
-# fetched from its pinned release (toolchain/fetch-wasm.sh, MMS-776); without
-# it there is no calculator, rather than one that cannot run
-CALCULATOR = wasm.fetch() is not None
 
 DELTA = calculator_delta.load()
 

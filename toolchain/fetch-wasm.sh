@@ -2,7 +2,7 @@
 # Put the pinned l4.wasm at build/l4wasm/l4.wasm (MMS-776): the release
 # toolchain/L4_WASM_RELEASE names, of this repository, checked against the
 # sha256 pinned there. Any other bytes are refused; nothing is installed.
-# `make site`, the calculator's tests, the findings' traces and CI all read
+# `make site`, the evaluator's tests, the findings' traces and CI all read
 # the wasm from there, so the 21 MB file is downloaded once per machine
 # rather than committed to history at every rebuild.
 #

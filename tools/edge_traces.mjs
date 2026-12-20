@@ -1,5 +1,5 @@
 // The evaluation trace of each edge case's expressions (tools/edge_traces.py,
-// MMS-534), from the same l4.wasm the calculator runs:
+// MMS-534), from the pinned l4.wasm (tools/wasm.py):
 //
 //   node tools/edge_traces.mjs <spec.json>
 //

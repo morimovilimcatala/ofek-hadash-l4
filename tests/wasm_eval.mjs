@@ -1,5 +1,5 @@
 // Run the pinned l4.wasm in Node on a list of evaluations, one instance
-// for all of them, as the page keeps one instance for every click:
+// for all of them, as the findings' traces do:
 //
 //   node tests/wasm_eval.mjs <runs.json>
 //
