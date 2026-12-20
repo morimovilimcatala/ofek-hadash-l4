@@ -133,7 +133,7 @@ class Checks(unittest.TestCase):
         self.assertEqual(I.check(p, "all", answers(total={"all": "100"}, parts={"all": "100"})).verdict, "holds")
         self.assertEqual(I.check(p, "all", answers(total={"all": "100"}, parts={"all": "99"})).verdict, "fails")
 
-    def test_a_later_drop_is_dated_only_where_the_governing_instrument_changes(self):
+    def test_a_later_drop_fails_also_where_the_governing_instrument_changes(self):
         p = I.Probe(I.LATER, "monthly-salary", "#0", {}, 1)
         same = answers(earlier={"all": "100"}, later={"all": "90"},
                        **{"earlier gov": {"all": '["a"]'}, "later gov": {"all": '["a"]'}})
@@ -142,7 +142,10 @@ class Checks(unittest.TestCase):
         rose = answers(earlier={"all": "90"}, later={"all": "100"},
                        **{"earlier gov": {"all": '["a"]'}, "later gov": {"all": '["a"]'}})
         self.assertEqual(I.check(p, "all", same).verdict, "fails")
-        self.assertEqual(I.check(p, "all", moved).verdict, "dated")
+        # a change of instrument excuses nothing: only an exception does,
+        # and the failure names both instruments
+        self.assertEqual(I.check(p, "all", moved).verdict, "fails")
+        self.assertIn("as the governing instrument changes", I.check(p, "all", moved).detail)
         self.assertEqual(I.check(p, "all", rose).verdict, "holds")
 
     def test_nonneg(self):

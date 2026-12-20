@@ -33,7 +33,7 @@ from difffuzz_tui import STACKED_CSS, EditScreen, SeedScreen, free_width, header
 
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 VERDICT = {"holds": ("✓", "green"), "fails": ("✗", "bold white on red"), "excepted": ("§", "bold black on yellow"),
-           "dated": ("⌚", "cyan"), "silent": ("·", "dim"), "pending": ("…", "yellow"), "error": ("!", "bold magenta")}
+           "silent": ("·", "dim"), "pending": ("…", "yellow"), "error": ("!", "bold magenta")}
 INV_STYLE = {"seniority": "cyan", "position": "green", "sum": "yellow", "later": "magenta", "nonneg": "blue"}
 
 

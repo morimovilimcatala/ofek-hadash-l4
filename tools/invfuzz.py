@@ -21,9 +21,9 @@ that each instrument's answer, and each of the root's views, should keep:
               (§1.1's components, the items the month adds, the allowances);
               it holds by the root's definition, and what it checks is that
               the pieces each view publishes add up to the total it publishes
-  later       a later month never pays less, unless the instrument that
-              governs changed between the two months (a dated change: shown,
-              not counted)
+  later       a later month never pays less: a drop where the instrument
+              that governs changes between the two months counts too (it
+              names both), unless data/invfuzz-exceptions.toml lists it
   nonneg      never negative: no amount, rate or count is below 0
 and the rights questions' cases include the boundary cases `l4 coverage`
 finds (tools/difffuzz_bounds.py), where a step is most likely.
@@ -233,7 +233,7 @@ def field_of(q: Q.Question, name: str) -> Q.Field:
 
 @dataclass
 class Check:
-    """One source's verdict on one probe: holds, fails, dated, excepted,
+    """One source's verdict on one probe: holds, fails, excepted,
     silent (a side has no answer), pending or error."""
     verdict: str
     detail: str = ""
@@ -411,7 +411,7 @@ def check(probe: Probe, skey: str, got: dict[str, dict[str, D.Answer]], case: di
         g1, g2 = ans.get("earlier gov"), ans.get("later gov")
         drop = f"{a.show()} → {b.show()}"
         if g1 and g2 and g1.raw is not None and g2.raw is not None and g1.raw != g2.raw:
-            return Check("dated", f"{drop}, as the governing instrument changes: {_titles(g1.raw)} → {_titles(g2.raw)}")
+            return Check("fails", f"{drop}, as the governing instrument changes: {_titles(g1.raw)} → {_titles(g2.raw)}")
         who = _titles(g1.raw) if g1 and g1.raw else "the same instrument"
         return Check("fails", f"{drop} under {who}")
     raise ValueError(inv)
@@ -686,7 +686,7 @@ class Run:
 
     def verdict(self, probe: Probe) -> str:
         v = [c.verdict for c in self.checks(probe).values()]
-        for w in ("pending", "fails", "error", "excepted", "dated", "holds"):
+        for w in ("pending", "fails", "error", "excepted", "holds"):
             if w in v:
                 return w
         return "silent"
@@ -818,7 +818,7 @@ def markdown(run: Run) -> str:
     for inv, q, probes in run.pairs():
         c = counts(run, probes)
         lines += [f"## {inv.title}: {q.title} — {c.get('fails', 0)} failing of "
-                  f"{sum(c.values())} checks" + "".join(f", {c[k]} {k}" for k in ("excepted", "dated") if c.get(k)), ""]
+                  f"{sum(c.values())} checks" + "".join(f", {c[k]} {k}" for k in ("excepted",) if c.get(k)), ""]
         bad = [(p, k, ch) for p in probes for k, ch in run.checks(p).items() if ch.verdict in ("fails", "error")]
         if bad:
             lines += ["| try | what changed | from | result | case |", "|---|---|---|---|---|"]
@@ -875,12 +875,12 @@ def report(args: argparse.Namespace) -> int:
         stop.set()
         prog.update(task, completed=1.0, label="done")
     tbl = Table(title=f"invariants, seed {args.seed}", title_justify="left")
-    for h in ("invariant", "question", "holds", "fails", "excepted", "dated", "silent", "error"):
+    for h in ("invariant", "question", "holds", "fails", "excepted", "silent", "error"):
         tbl.add_column(h, justify="left" if h in ("invariant", "question") else "right")
     for inv, q, probes in run.pairs():
         c = counts(run, probes)
         tbl.add_row(inv.key, q.title[:48], *[f"[bold red]{c[k]}[/]" if k == "fails" and c.get(k) else str(c.get(k, 0))
-                                              for k in ("holds", "fails", "excepted", "dated", "silent", "error")])
+                                              for k in ("holds", "fails", "excepted", "silent", "error")])
     con.print(tbl)
     for inv, q, probes in run.pairs():
         for p in probes:

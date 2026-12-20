@@ -617,8 +617,9 @@ another instrument's answer:
   to the agora, where the instrument says it is pro rata;
 - **sum**: the month's salary is the sum of its components, the items the
   month adds and the allowances;
-- **later**: a later month never pays less, unless the instrument that
-  governs the item changes between the two months (shown as dated);
+- **later**: a later month never pays less, also where the instrument that
+  governs the item changes between the two months (the failure names both),
+  unless `data/invfuzz-exceptions.toml` lists the drop with its provision;
 - **nonneg** (never negative): no amount, rate or count is below zero.
 
 Only the law's one answer is checked, never a document type on its own:
