@@ -267,6 +267,7 @@ PAY_ITEMS = [
     ("the 2011 public-sector supplement", "תוספת 2011"),
     ("the 1994 supplement of a full position", "תוספת הסכם הוראה 94"),
     ("the Ofek 2022 supplement of a full position", "תוספת אופק 2022"),
+    ("the 2016 shekel supplement of a full position", "תוספת שקלית 2016"),
     ("the combined salary of a full position", "השכר המשולב למשרה מלאה"),
     ("the pedagogical coordinator's allowance rate", "גמול רכז פדגוגי"),
     ("the mentor's allowance rate", "גמול חונך"),
