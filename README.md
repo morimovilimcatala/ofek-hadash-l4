@@ -35,6 +35,14 @@ collection's types (`l4/shared/tables/tables-common.l4`), and each file checks i
 table against what produces it: the agreement whose annex it is, the round
 that updated it, the steps it prints.
 
+## Explore a decision graph in VS Code
+
+Open the [2021–22 Ofek Hadash eligibility rule](l4/circulars/2021-22_tashpab_02.l4#L333-L340)
+with the L4 extension and click **Show decision graph**. Use **+** to unfold a
+definition, then click a condition to answer it.
+
+![An existing academic teacher qualifies through exceptions committee approval even though they are not certified; the decision graph shows the passing route in green.](docs/images/ofek-decision-graph-exception.png)
+
 ## Layout
 
 | Path | What |
