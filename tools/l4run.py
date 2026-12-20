@@ -519,7 +519,18 @@ GB_PER_MB_AFTER = 0.4
 FIRST_MB = 4.0
 
 
+# The checks the estimate undershoots, which run alone: nothing starts beside
+# them, and they start when nothing else runs (MMS-922). The salary root's
+# tests peaked at 16.0 GB alone on a 15 GB machine (l4 7c8a28c, lean imports,
+# 20.12.2026), against an estimate of 9.65 GB, and ran out of heap capped at
+# 12 GB; beside other checks on GitHub's 16 GB runner they took the machine
+# down ("The runner has received a shutdown signal").
+RUN_ALONE = {"l4/tests/salary-root-tests.l4"}
+
+
 def estimated_gb(path: Path) -> float:
+    if path.resolve().relative_to(ROOT).as_posix() in RUN_ALONE:
+        return float("inf")
     mb = sum(f.stat().st_size for f in imported(path) | {path.resolve()}) / 1e6
     return (GB_BASE + GB_PER_MB_FIRST * min(mb, FIRST_MB)
             + GB_PER_MB_AFTER * max(mb - FIRST_MB, 0.0))

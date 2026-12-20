@@ -35,6 +35,17 @@ class Toolchain(unittest.TestCase):
         self.assertFalse(l4run.verdict({"ok": True, "results": [{"kind": "assertion", "value": "FALSE"}],
                                         "diagnostics": []}, "a.l4"))
 
+    def test_a_check_that_fills_the_machine_runs_alone(self):
+        # MMS-922: the salary root's tests need ~16 GB alone, the whole of
+        # GitHub's runner; scheduled beside other checks they took it down.
+        # An infinite estimate is the whole budget, which runs alone.
+        import l4run
+        for rel in l4run.RUN_ALONE:
+            with self.subTest(file=rel):
+                self.assertTrue((ROOT / rel).exists(), "names a file that does not exist")
+                self.assertEqual(l4run.estimated_gb(ROOT / rel), float("inf"))
+        self.assertLess(l4run.estimated_gb(ROOT / "l4/tests/root-tests.l4"), float("inf"))
+
     def test_the_shelf_release_is_a_build_of_the_pin(self):
         # toolchain/fetch-l4.sh installs the release L4_SHELF names (MMS-558)
         pin = (ROOT / "toolchain/L4_COMMIT").read_text().strip()

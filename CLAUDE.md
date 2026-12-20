@@ -308,7 +308,10 @@ all the files to give one answer", and disagreements raised as errors.
   1.5 GB per MB at c9a3fe3, the root ~1.5 GB, about a minute; at 2dfaca0,
   on GitHub's runner, the root peaks at 8.7 GB in about 7 minutes, against
   8.1 GB and 6 at 9d26421, MMS-810's measure-compiler run): `make l4`
-  reserves each check's estimate out of the machine's memory. An 8 GB
+  reserves each check's estimate out of the machine's memory, and a check
+  the estimate undershoots runs alone (`RUN_ALONE`: the salary root's
+  tests, ~16 GB at 7c8a28c, which beside other checks took GitHub's 16 GB
+  runner down, MMS-922). An 8 GB
   container cannot hold the roots' tests at 2dfaca0; CI checks them.
   (At the old pin the root took ~21 GB and 25 minutes, and was checked on
   demand only; MMS-551.)
