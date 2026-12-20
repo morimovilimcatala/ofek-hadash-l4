@@ -186,7 +186,8 @@ class TheRootIsTheSource(unittest.TestCase):
         one the card's sides show: a statute side is a statute floor; fewer
         than two sides the root weighs is a source it does not weigh; two
         weighed instruments it does not set against each other have no pay
-        item for it yet, or disagree on no figure."""
+        item for it yet, disagree on no figure, or one of them is put out by
+        the takanon before the other is weighed against it."""
         for c in DATA["items"]:
             with self.subTest(card=c["id"]):
                 self.assertNotIn("root_item", c)
@@ -201,7 +202,7 @@ class TheRootIsTheSource(unittest.TestCase):
                 elif len(weighed) < 2:
                     self.assertEqual(why, "not-weighed")
                 else:
-                    self.assertIn(why, ("no-pay-item", "text-only"))
+                    self.assertIn(why, ("no-pay-item", "text-only", "put-out"))
 
     def test_every_rule_the_root_reports_has_its_place(self):
         groups = {g["id"] for g in DATA["groups"]}
