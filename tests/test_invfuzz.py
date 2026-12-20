@@ -128,6 +128,16 @@ class Checks(unittest.TestCase):
         rounded = answers(p={"s": "150.004"}, **{"p'": {"s": "300"}})
         self.assertEqual(I.check(p, "s", rounded).verdict, "holds")
 
+    def test_day_care_scales_only_up_to_a_full_post(self):
+        # past a full post the full-post amount stands, and nothing more
+        past = I.Probe(I.POSITION, "daycare", "#0", {"position fraction": 0.5}, 1.25)
+        self.assertEqual(I.check(past, "s", answers(p={"s": "150"}, **{"p'": {"s": "300"}})).verdict, "holds")
+        self.assertEqual(I.check(past, "s", answers(p={"s": "150"}, **{"p'": {"s": "375"}})).verdict, "fails")
+        above = I.Probe(I.POSITION, "daycare", "#1", {"position fraction": 1.4}, 1.25)
+        self.assertEqual(I.check(above, "s", answers(p={"s": "300"}, **{"p'": {"s": "300"}})).verdict, "holds")
+        down = I.Probe(I.POSITION, "daycare", "#2", {"position fraction": 1.4}, 0.5)
+        self.assertEqual(I.check(down, "s", answers(p={"s": "300"}, **{"p'": {"s": "150"}})).verdict, "holds")
+
     def test_sum(self):
         p = I.Probe(I.SUM, "monthly-salary", "#0", {}, None)
         self.assertEqual(I.check(p, "all", answers(total={"all": "100"}, parts={"all": "100"})).verdict, "holds")
@@ -179,10 +189,11 @@ class Exceptions(unittest.TestCase):
             run.answers[(q.key, I.digest(case))] = {m.key: D.Answer(by_label[label]) for m in q.asked()}
 
     def test_an_exception_covers_a_step_into_its_range(self):
+        # 400 past a full post fails even with day care's cap at a full post
         exc = I.Exception_("position", "daycare", frozenset(), "cap", when={"position fraction": [1.0001, 10]})
         run = I.Run(seed=1, n=1, only="daycare", bounds=False, exceptions=(exc,))
         p = I.Probe(I.POSITION, "daycare", "#x", {"children under five": 1, "position fraction": 0.5}, 1.25)
-        self.fill(run, p, {"p": "150", "p'": "300"})
+        self.fill(run, p, {"p": "150", "p'": "400"})
         self.assertEqual(run.checks(p)["law"].verdict, "excepted")
         inside = I.Probe(I.POSITION, "daycare", "#y", {"children under five": 1, "position fraction": 0.5}, 0.75)
         self.fill(run, inside, {"p": "150", "p'": "200"})

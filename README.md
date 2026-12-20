@@ -614,7 +614,9 @@ another instrument's answer:
   grade) never lowers what is paid or given, and a fact that only takes
   away (a child's age) never raises it;
 - **position** (scales with position): an amount paid by the share of a position scales with it,
-  to the agora, where the instrument says it is pro rata;
+  to the agora, where the instrument says it is pro rata; where the law pays
+  it pro rata only up to a full post and the full-post amount above one
+  (day care), it scales with the position up to a full post;
 - **sum**: the month's salary is the sum of its components, the items the
   month adds and the allowances;
 - **later**: a later month never pays less, also where the instrument that

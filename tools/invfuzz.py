@@ -16,7 +16,9 @@ that each instrument's answer, and each of the root's views, should keep:
               never gets more days or a mother's position the younger lacks
   position    an amount the instrument pays by the position scales with it:
               a(p)·p' = a(p')·p, each side allowed its own rounding to the
-              question's unit (an agora, where an amount is rounded)
+              question's unit (an agora, where an amount is rounded); for
+              an amount the law pays pro rata only up to a full post
+              (FULL_POST_CAP), with min(p, 1) for p
   sum         the month's salary is the sum of the parts the root publishes
               (§1.1's components, the items the month adds, the allowances);
               it holds by the root's definition, and what it checks is that
@@ -173,6 +175,13 @@ SALARY_MONOTONE = {"the seniority the tables count": +1, "the grade in the table
 PRORATA: dict[str, tuple[str, frozenset[str] | None, Fraction]] = {
     "daycare": ("position fraction", None, Fraction(1, 100)),
     "sick-hours": ("position", None, Fraction(0)),
+}
+# question key -> the provisions that pay it pro rata only up to a full post,
+# and the full-post amount as it stands above one: its position check
+# scales with min(p, 1), so a step past a full post expects no rise
+FULL_POST_CAP: dict[str, tuple[str, ...]] = {
+    "daycare": ("2011-10-10_teachers_maonot-childcare-reimbursement#art_4__para_d",
+                "takanon-sherut-ovdei-horaa/1.14#chp_1א___sec_1_14__hc_2__para_2"),
 }
 POSITIONS = [0.5, 0.75, 1, 1.25]
 
@@ -396,6 +405,8 @@ def check(probe: Probe, skey: str, got: dict[str, dict[str, D.Answer]], case: di
         unit = PRORATA[probe.qkey][2] if probe.qkey in PRORATA else Fraction(1, 100)
         p = Fraction(str((case or probe.base)[name]))
         p2 = Fraction(str(param))
+        if probe.qkey in FULL_POST_CAP:
+            p, p2 = min(p, Fraction(1)), min(p2, Fraction(1))
         if abs(y * p - x * p2) > unit / 2 * (p + p2):
             want = x * p2 / p if p else None
             return Check("fails", f"{a.show()} at {float(p):g} but {b.show()} at {float(p2):g}"
