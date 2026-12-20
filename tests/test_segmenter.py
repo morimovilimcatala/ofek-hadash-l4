@@ -83,5 +83,42 @@ class RenderPageHeadings(unittest.TestCase):
         self.assertEqual(site_mod.without_render_ordinals(prose), prose)
 
 
+class RenderedClauseMatching(unittest.TestCase):
+    """A segment's prose view is the `l4 render` clause of each name it
+    declares, found by name (MMS-926): a name holding a `"` is printed with
+    &quot;, and a function's term carries its parameters."""
+
+    RENDER = ('<ol class="clauses">'
+              '<li class="clause rule"><span class="term">May join for התשפ&quot;ה</span> if x.</li>'
+              '<li class="clause rule"><span class="term">Days from circular תשפ&quot;ה/1 to [d]</span> equals d.</li>'
+              '<li class="clause rule"><span class="term">The work week of [e]</span> is w.</li>'
+              '<li class="clause rule"><span class="term">The work week of the agreement</span> is v.</li>'
+              '</ol>')
+
+    def setUp(self):
+        from pages import model
+        self.model = model
+        self.clauses = model._Clauses(self.RENDER).out
+
+    def find(self, name: str, names: set[str]) -> list[str]:
+        return self.model.clauses_named(self.clauses, names, self.model._norm(name))
+
+    def test_a_name_with_a_quote_meets_its_clause(self):
+        names = {self.model._norm('may join for התשפ"ה')}
+        self.assertEqual(len(self.find('may join for התשפ"ה', names)), 1)
+
+    def test_a_term_with_parameters_is_its_function_s(self):
+        names = {self.model._norm('days from circular תשפ"ה/1 to')}
+        got = self.find('days from circular תשפ"ה/1 to', names)
+        self.assertEqual(len(got), 1)
+        self.assertIn("equals d", got[0])
+
+    def test_another_declaration_s_whole_name_is_not_taken(self):
+        names = {self.model._norm("the work week of"), self.model._norm("the work week of the agreement")}
+        got = self.find("the work week of", names)
+        self.assertEqual(len(got), 1)
+        self.assertIn("is w", got[0])
+
+
 if __name__ == "__main__":
     unittest.main()
