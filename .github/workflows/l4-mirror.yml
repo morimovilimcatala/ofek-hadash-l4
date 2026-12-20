@@ -1,0 +1,61 @@
+# Copy the shelf release toolchain/L4_SHELF names into a release of this
+# repository, l4-<tag>, so that CI does not depend on Legalese's shelf
+# keeping it (MMS-918: the shelf was renamed on 19.12.2026 and every run
+# 404'd for a day). toolchain/fetch-l4.sh tries this copy before the shelf.
+#
+# Runs when the pin moves and by hand (Actions → l4-mirror → Run workflow).
+# Each archive must have the sha256 L4_SHELF pins, or nothing is published;
+# an existing release of the tag is left as it is.
+name: l4-mirror
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - toolchain/L4_SHELF
+      - .github/workflows/l4-mirror.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Copy the pinned archives from the shelf
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          field() { awk -v k="$1" '$1 == k { print $2 }' toolchain/L4_SHELF; }
+          tag="$(field tag)"
+          release="l4-$tag"
+          if gh release view "$release" >/dev/null 2>&1; then
+            echo "release $release exists; nothing to do"
+            exit 0
+          fi
+          files=()
+          for platform in linux-x64 darwin-arm64; do
+            want="$(field "$platform")"
+            name="l4-$tag-$platform.tar.gz"
+            got=""
+            for url in \
+              "https://github.com/legalese/l4-ide-unstable-releases/releases/download/$tag/$name" \
+              "https://github.com/legalese/prereleases/releases/download/$tag/$name"; do
+              if curl -fsSL --retry 4 -o "$RUNNER_TEMP/$name" "$url"; then
+                got="$(sha256sum "$RUNNER_TEMP/$name" | cut -d' ' -f1)"
+                [ "$got" = "$want" ] && break
+              fi
+            done
+            echo "$name: $got"
+            [ "$got" = "$want" ] || { echo "toolchain/L4_SHELF pins $want for $platform"; exit 1; }
+            files+=("$RUNNER_TEMP/$name")
+          done
+          gh release create "$release" "${files[@]}" \
+            --target "$GITHUB_SHA" \
+            --title "$release" \
+            --notes "The l4 CLI of Legalese's shelf release $tag (legalese/l4-ide@$(cat toolchain/L4_COMMIT)), copied unchanged; sha256 as toolchain/L4_SHELF pins them. toolchain/fetch-l4.sh installs from here first."

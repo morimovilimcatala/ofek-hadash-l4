@@ -52,6 +52,23 @@ class Toolchain(unittest.TestCase):
         self.assertIn("toolchain/fetch-l4.sh", wf)
         self.assertNotIn("build-l4.sh", wf)
 
+    def test_the_pin_survives_the_shelf_losing_it(self):
+        # MMS-918: the shelf's rename 404'd every run for a day. Every workflow
+        # that installs l4 restores the archive by L4_SHELF's hash first, and
+        # fetch-l4.sh tries this repository's copy (l4-mirror.yml) before the
+        # shelf, holding each source to the pinned sha256
+        for name in ("site", "fuzz", "hunt"):
+            wf = (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                self.assertIn("hashFiles('toolchain/L4_SHELF')", wf)
+                self.assertLess(wf.index("path: ~/.cache/l4-shelf"), wf.index("run: toolchain/fetch-l4.sh"))
+        fetch = (ROOT / "toolchain/fetch-l4.sh").read_text(encoding="utf-8")
+        mirror = fetch.index("morimovilimcatala/ofek-hadash-l4/releases/download/l4-$tag/")
+        self.assertLess(mirror, fetch.index("legalese/l4-ide-unstable-releases/releases/download/"))
+        wf = (ROOT / ".github/workflows/l4-mirror.yml").read_text(encoding="utf-8")
+        self.assertIn('release="l4-$tag"', wf)
+        self.assertIn("toolchain/L4_SHELF", wf)
+
     def test_every_file_checks_and_every_assert_holds(self):
         import l4run
         for f in l4run.files():

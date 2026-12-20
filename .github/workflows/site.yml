@@ -1,10 +1,11 @@
 # Install the pinned L4 compiler, check every encoding, build the site and
 # publish it to GitHub Pages (Settings → Pages → Source: GitHub Actions).
 #
-# The compiler is Legalese's own build of toolchain/L4_COMMIT from
-# legalese/prereleases, checked against the sha256 in toolchain/L4_SHELF
+# The compiler is Legalese's own build of toolchain/L4_COMMIT from their
+# shelf, checked against the sha256 in toolchain/L4_SHELF
 # (toolchain/fetch-l4.sh, MMS-558): seconds, where building it from source
-# took ~40 min on a cold runner.
+# took ~40 min on a cold runner. It comes from the cache, this repository's
+# copy (l4-mirror.yml) or the shelf, whichever answers first (MMS-918).
 name: site
 
 on:
@@ -39,6 +40,14 @@ jobs:
       - name: Read the toolchain pin
         id: pin
         run: echo "l4=$(cat toolchain/L4_COMMIT)" >> "$GITHUB_OUTPUT"
+
+      # the shelf archive, kept by L4_SHELF's hash: a run whose sources
+      # all fail still installs the pin from here (MMS-918)
+      - name: Restore the l4 archive
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/l4-shelf
+          key: l4-shelf-${{ hashFiles('toolchain/L4_SHELF') }}
 
       # the binary and the libraries it resolves IMPORT prelude from, both
       # from the release toolchain/L4_SHELF names; a mismatch fails the job

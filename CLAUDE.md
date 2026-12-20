@@ -499,13 +499,18 @@ which the pinned compiler reads as `(the call)%` (MMS-510) — write `(N%)`. Loo
 that alters what a page looks like — a passing test is not a look.
 
 The compiler is l4-ide at the revision in `toolchain/L4_COMMIT`, installed by
-`toolchain/fetch-l4.sh` from legalese/prereleases (MMS-558), Legalese's shelf
+`toolchain/fetch-l4.sh` from legalese/l4-ide-unstable-releases (MMS-558;
+named legalese/prereleases until 19.12.2026), Legalese's shelf
 of standalone builds from `unstable` (the client, 2026-10-24: "a recent
 unstable binary which will run much cooler"). `toolchain/L4_SHELF` names the
 release and pins each archive's sha256; the script refuses a release that is
 not a build of the pin, an archive whose hash differs, or a platform the
 shelf does not build (linux-x64 and darwin-arm64 are), and never falls back
-to another build. The shelf's linux-x64 builds from 20.11.2026 on link
+to another build. It takes the archive from the first source that has it
+with the pinned hash (MMS-918): the cache CI keeps by `L4_SHELF`'s hash,
+this repository's release `l4-<tag>` (copied from the shelf by
+`.github/workflows/l4-mirror.yml` whenever the pin moves), then the shelf,
+so the shelf renaming or dropping a release no longer stops CI. The shelf's linux-x64 builds from 20.11.2026 on link
 glibc 2.43 (MMS-803): CI runs them on ubuntu-26.04, and an older Linux
 (this repository's ubuntu-24.04 containers, glibc 2.39) builds the pin
 from source with `toolchain/build-l4.sh` instead, which needs `libgmp-dev`
