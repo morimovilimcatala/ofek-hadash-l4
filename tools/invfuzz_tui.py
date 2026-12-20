@@ -39,7 +39,10 @@ INV_STYLE = {"seniority": "cyan", "position": "green", "sum": "yellow", "later":
 
 def verdict_cell(c: I.Check) -> Text:
     mark, style = VERDICT[c.verdict]
-    return Text(mark, style=style, justify="center")
+    # at the column's left edge, under its header's first letter, as every
+    # other column's text is: a one-cell mark centred under an even-length
+    # header can only miss its middle by half a cell
+    return Text(mark, style=style, justify="left")
 
 
 class InvApp(App):
@@ -203,7 +206,7 @@ class InvApp(App):
         pt.add_column("try", key="probe", width=widths[0])
         pt.add_column("what changed", key="step", width=widths[1])
         for s, w in zip(sources, widths[2:]):
-            pt.add_column(Text(s.label, justify="center"), key=s.key, width=w)
+            pt.add_column(Text(s.label), key=s.key, width=w)
         pt.add_column("case", key="facts", width=free_width(pt, widths))
         for p, m, step in zip(probes, marks, steps):
             checks = self.run_.checks(p)
@@ -240,7 +243,8 @@ class InvApp(App):
         _, vstyle = VERDICT[verdict]
         tbl = Table(box=None, padding=(0, 1), show_header=True, header_style="dim")
         tbl.add_column("")
-        tbl.add_column("", width=3)
+        # the mark under a header of its own, at its left edge like the try list's
+        tbl.add_column("check", width=5)
         for label in asks:
             tbl.add_column(I.SHOWN.get(label, label), justify="right")
         tbl.add_column("why", style="dim", ratio=1)
