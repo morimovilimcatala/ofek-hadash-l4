@@ -35,16 +35,27 @@ class Toolchain(unittest.TestCase):
         self.assertFalse(l4run.verdict({"ok": True, "results": [{"kind": "assertion", "value": "FALSE"}],
                                         "diagnostics": []}, "a.l4"))
 
-    def test_a_check_that_fills_the_machine_runs_alone(self):
-        # MMS-922: the salary root's tests need ~16 GB alone, the whole of
-        # GitHub's runner; scheduled beside other checks they took it down.
-        # An infinite estimate is the whole budget, which runs alone.
+    def test_a_file_too_big_for_one_run_is_run_in_batches(self):
+        # MMS-922: the salary root's tests need ~16 GB in one run, the whole
+        # of GitHub's runner; each batch of its directives runs alone. The
+        # batches keep every line where it was and, together, hold each
+        # directive exactly once.
         import l4run
-        for rel in l4run.RUN_ALONE:
+        for rel, (size, gb) in l4run.BATCHED.items():
             with self.subTest(file=rel):
-                self.assertTrue((ROOT / rel).exists(), "names a file that does not exist")
-                self.assertEqual(l4run.estimated_gb(ROOT / rel), float("inf"))
-        self.assertLess(l4run.estimated_gb(ROOT / "l4/tests/root-tests.l4"), float("inf"))
+                path = ROOT / rel
+                self.assertTrue(path.exists(), "names a file that does not exist")
+                self.assertEqual(l4run.estimated_gb(path), gb)
+                text = path.read_text(encoding="utf-8")
+                count = sum(1 for line in text.split("\n") if l4run.DIRECTIVE.match(line))
+                kept = []
+                for first in range(1, count + 1, size):
+                    batch = l4run.lean_text(text, lambda k: first <= k <= first + size - 1)
+                    self.assertEqual(len(batch.split("\n")), len(text.split("\n")))
+                    kept += [i for i, line in enumerate(batch.split("\n")) if l4run.DIRECTIVE.match(line)]
+                every = [i for i, line in enumerate(text.split("\n")) if l4run.DIRECTIVE.match(line)]
+                self.assertEqual(kept, every)
+        self.assertEqual(l4run.lean_text("#ASSERT TRUE\n#EVAL 1"), "\n")
 
     def test_the_shelf_release_is_a_build_of_the_pin(self):
         # toolchain/fetch-l4.sh installs the release L4_SHELF names (MMS-558)

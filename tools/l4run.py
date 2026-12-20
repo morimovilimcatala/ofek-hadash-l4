@@ -296,16 +296,23 @@ LEAN = ROOT / "build" / "l4-lean"
 DIRECTIVE = re.compile(r"^(\s*)#(ASSERT|EVAL|EVALTRACE|TRACE|CHECK)\b")
 
 
-def lean_text(text: str) -> str:
+def lean_text(text: str, keep=lambda k: False) -> str:
     """`text` with each directive blanked, with the lines it runs on to
     (indented deeper than it, up to the next line that is not; a comment
     among them is kept) and the annotation lines right above it. Line
-    numbers do not move."""
+    numbers do not move. `keep(k)` keeps the k-th directive (from 1) as it
+    is: a batch of a file's own directives (BATCHED)."""
     out: list[str] = []
     depth = None
+    k = 0
     for line in text.split("\n"):
         m = DIRECTIVE.match(line)
         if m:
+            k += 1
+            if keep(k):
+                depth = None
+                out.append(line)
+                continue
             depth = len(m.group(1))
             i = len(out) - 1
             while i >= 0 and out[i].lstrip().startswith("@"):
@@ -446,15 +453,10 @@ def compile_one(path: Path, exe: str, lean: bool) -> tuple[dict, int, str, str, 
     record, the signal that killed the run (0 if none), the render, the
     graph, and which of render and state-graph failed ("" if neither)."""
     with Compile(path, exe, lean) as c:
-        r = c("run", "--json", f"--fixed-now={FIXED_NOW}")
-        killed_by = -r.returncode if r.returncode < 0 else 0
-        try:
-            data = json.loads(r.stdout)
-        except json.JSONDecodeError:
-            killed = f"killed by signal {killed_by}" if killed_by else ""
-            data = {"file": path.name, "ok": False, "results": [],
-                    "diagnostics": [{"severity": "error",
-                                     "message": (r.stdout + r.stderr).strip() or killed}]}
+        if batched(path):
+            data, killed_by = run_in_batches(path, exe, lean)
+        else:
+            data, killed_by = run_record(path, c("run", "--json", f"--fixed-now={FIXED_NOW}"))
         data["diagnostics"] = diagnostics(data.get("diagnostics"))
         # each result keeps the line it came from, so a reader can find it by
         # its text when a later edit has moved it (the roots are checked on
@@ -478,6 +480,57 @@ def compile_one(path: Path, exe: str, lean: bool) -> tuple[dict, int, str, str, 
         text, graphed = graph(path, c)
         failed = "render" if rr.returncode != 0 else "" if graphed else "state-graph"
         return data, killed_by, rr.stdout if rr.returncode == 0 else "", text, failed
+
+
+def run_record(path: Path, r: subprocess.CompletedProcess) -> tuple[dict, int]:
+    """`l4 run --json`'s record, and the signal that killed it (0 if none)."""
+    killed_by = -r.returncode if r.returncode < 0 else 0
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        killed = f"killed by signal {killed_by}" if killed_by else ""
+        data = {"file": path.name, "ok": False, "results": [],
+                "diagnostics": [{"severity": "error",
+                                 "message": (r.stdout + r.stderr).strip() or killed}]}
+    return data, killed_by
+
+
+def run_in_batches(path: Path, exe: str, lean: bool) -> tuple[dict, int]:
+    """A BATCHED file's run: each batch of its directives in a run of its
+    own, one after another, under the compacting collector, and the batches'
+    records merged into one: every result, each diagnostic once, and `ok`
+    only if every batch's is. A batch killed by a signal stops the run."""
+    size = batched(path)[0]
+    text = path.read_text(encoding="utf-8")
+    count = sum(1 for line in text.split("\n") if DIRECTIVE.match(line))
+    env = {**os.environ, "JL4_LIBRARY_PATH": str(LEAN / "modules")} if lean else modules.env()
+    env["GHCRTS"] = (env.get("GHCRTS", "") + " -c").strip()
+    merged: dict = {}
+    seen: set[str] = set()
+    for first in range(1, max(count, 1) + 1, size):
+        last = first + size - 1
+        (LEAN / "runs").mkdir(parents=True, exist_ok=True)
+        d = Path(tempfile.mkdtemp(dir=LEAN / "runs"))
+        try:
+            (d / path.name).write_text(lean_text(text, lambda k: first <= k <= last),
+                                        encoding="utf-8")
+            r = subprocess.run([exe, "run", "--json", f"--fixed-now={FIXED_NOW}", path.name],
+                               cwd=d, capture_output=True, text=True, env=env)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        data, killed_by = run_record(path, r)
+        if not merged:
+            merged = {**data, "results": [], "diagnostics": []}
+        merged["ok"] = bool(merged.get("ok")) and bool(data.get("ok"))
+        merged["results"] += data.get("results") or []
+        for diag in data.get("diagnostics") or []:
+            k = json.dumps(diag, sort_keys=True, ensure_ascii=False)
+            if k not in seen:
+                seen.add(k)
+                merged["diagnostics"].append(diag)
+        if killed_by:
+            return merged, killed_by
+    return merged, 0
 
 
 NO_RULES = "No regulative rules found"
@@ -519,18 +572,29 @@ GB_PER_MB_AFTER = 0.4
 FIRST_MB = 4.0
 
 
-# The checks the estimate undershoots, which run alone: nothing starts beside
-# them, and they start when nothing else runs (MMS-922). The salary root's
-# tests peaked at 16.0 GB alone on a 15 GB machine (l4 7c8a28c, lean imports,
-# 20.12.2026), against an estimate of 9.65 GB, and ran out of heap capped at
-# 12 GB; beside other checks on GitHub's 16 GB runner they took the machine
-# down ("The runner has received a shutdown signal").
-RUN_ALONE = {"l4/tests/salary-root-tests.l4"}
+# The checks too big for one process, run in batches (MMS-922). The salary
+# root's tests peaked at 16.0 GB in one `l4 run` (l4 7c8a28c, lean imports,
+# 20.12.2026), all of GitHub's 16 GB runner, which took the runner down: its
+# imports hold 2.4 GB live, and every check forces more of them, which stays
+# live to the end of the run (checks 11-40 hold 2.7 GB alone, 5.9 GB after
+# checks 1-10 in one run; all 163, 14.8 GB). So each batch of a file's
+# directives is its own `l4 run`, one after another, with every other
+# directive blanked (`lean_text`'s `keep`, so no line moves), under GHC's
+# compacting collector (`-c`), which holds about the live data where the
+# default copying one holds twice it: checks 101-163 alone peak at 7.9 GB
+# with it, 14.1 without, in 7:00 against 5:04. Their records are merged
+# into the file's one record. The value is the batch's size and the
+# estimate the scheduler reserves for one batch.
+BATCHED = {"l4/tests/salary-root-tests.l4": (40, 9.0)}
+
+
+def batched(path: Path) -> tuple[int, float] | None:
+    return BATCHED.get(path.resolve().relative_to(ROOT).as_posix())
 
 
 def estimated_gb(path: Path) -> float:
-    if path.resolve().relative_to(ROOT).as_posix() in RUN_ALONE:
-        return float("inf")
+    if batched(path):
+        return batched(path)[1]
     mb = sum(f.stat().st_size for f in imported(path) | {path.resolve()}) / 1e6
     return (GB_BASE + GB_PER_MB_FIRST * min(mb, FIRST_MB)
             + GB_PER_MB_AFTER * max(mb - FIRST_MB, 0.0))
