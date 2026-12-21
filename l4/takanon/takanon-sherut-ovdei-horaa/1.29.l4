@@ -82,6 +82,7 @@ DECLARE `grading file` HAS
     `years as a general teacher`              IS A NUMBER  @desc years worked as a general (כולל) teacher in an elementary school, for (י)(6)
     `registered nurse`                        IS A BOOLEAN
     `permanent teaching licence`              IS A BOOLEAN
+    `any teaching licence`                    IS A BOOLEAN @desc a teaching licence of any kind, permanent or not
     `teaches nursing`                         IS A BOOLEAN
     `Israeli matriculation or pre-academic preparatory` IS A BOOLEAN
     `a professional instructor`               IS A BOOLEAN @desc employed as a professional instructor rather than a teacher or kindergarten teacher
@@ -346,7 +347,7 @@ DECIDE `the route is met` r file IF
             (GIVEN file YIELD `found met` file "י(35)" AND file's `recognised seniority in teaching` AT LEAST 20),
         @ref akn:chp_1ב__sec_1_29__ssec_1_29_2_4/p53
         `grade route` `certified teacher` "י(36)" "a nursing teacher who is a registered nurse without a teaching licence" ""
-            (GIVEN file YIELD file's `registered nurse` AND (NOT file's `permanent teaching licence`) AND file's `teaches nursing`),
+            (GIVEN file YIELD file's `registered nurse` AND (NOT file's `any teaching licence`) AND file's `teaches nursing`),
         @ref akn:chp_1ב__sec_1_29__ssec_1_29_2_4/p54
         `route` `certified teacher` "י(37)" "a para-medical worker (speech therapist, occupational therapist and the like) certified in the profession, without pedagogical education" ""
 
@@ -449,7 +450,7 @@ DECIDE `the route is met` r file IF
         `route` `de facto certified professional instructor` "יז(4)" "a practical engineer's (הנדסאי) certificate" "",
         @ref akn:chp_1ב__sec_1_29__ssec_1_29_2_7/p12
         `grade route` `de facto certified professional instructor` "יז(5)" "a nursing teacher who is a registered nurse without a teaching licence" ""
-            (GIVEN file YIELD file's `registered nurse` AND (NOT file's `permanent teaching licence`) AND file's `teaches nursing`),
+            (GIVEN file YIELD file's `registered nurse` AND (NOT file's `any teaching licence`) AND file's `teaches nursing`),
         @ref akn:chp_1ב__sec_1_29__ssec_1_29_2_7/p13
         `route` `de facto certified professional instructor` "יז(6)" "a technician's certificate" "",
         @ref akn:chp_1ב__sec_1_29__ssec_1_29_2_7/p14
@@ -587,6 +588,7 @@ DECIDE `the salary grade` file IS
         `years as a general teacher`            IS 0
         `registered nurse`                      IS TRUE
         `permanent teaching licence`            IS FALSE
+        `any teaching licence`                  IS FALSE
         `teaches nursing`                       IS TRUE
         `Israeli matriculation or pre-academic preparatory` IS FALSE
         `a professional instructor`             IS FALSE
@@ -602,6 +604,7 @@ DECIDE `the salary grade` file IS
         `years as a general teacher`            IS 0
         `registered nurse`                      IS TRUE
         `permanent teaching licence`            IS TRUE
+        `any teaching licence`                  IS TRUE
         `teaches nursing`                       IS TRUE
         `Israeli matriculation or pre-academic preparatory` IS FALSE
         `a professional instructor`             IS FALSE
@@ -1725,12 +1728,15 @@ DECIDE `a permanent uncertified teacher's certification` IS
 -- figure in the corpus); the M.Ed. points replace the B.Ed. points; a BA
 -- studied at a university earns no equivalent grading.
 @ref akn:chp_1ב__sec_1_29__ssec_1_29_6__ssec_3_2_4 akn:chp_1ב__sec_1_29__ssec_1_29_6__ssec_3_2_4/p2 akn:chp_1ב__sec_1_29__ssec_1_29_6__ssec_3_2_4__para_1 akn:chp_1ב__sec_1_29__ssec_1_29_6__ssec_3_2_4__para_2
-GIVEN `points for a B.Ed.` IS A NUMBER, `points for an M.Ed.` IS A NUMBER, `has an M.Ed.` IS A BOOLEAN, `studied for a university BA` IS A BOOLEAN
+GIVEN `points for a B.Ed.` IS A NUMBER, `points for an M.Ed.` IS A NUMBER, `has an M.Ed.` IS A BOOLEAN
 GIVETH A NUMBER
-DECIDE `points for college studies` `points for a B.Ed.` `points for an M.Ed.` `has an M.Ed.` `studied for a university BA` IS
-    IF `studied for a university BA`
-    THEN 0
-    ELSE IF `has an M.Ed.` THEN `points for an M.Ed.` ELSE `points for a B.Ed.`
+DECIDE `points for college studies` `points for a B.Ed.` `points for an M.Ed.` `has an M.Ed.` IS
+    IF `has an M.Ed.` THEN `points for an M.Ed.` ELSE `points for a B.Ed.`
+
+-- Note 2: studies toward a university B.A. earn no equivalent grading; it
+-- takes nothing from the college points above.
+@ref akn:chp_1ב__sec_1_29__ssec_1_29_6__ssec_3_2_4__para_2
+`points for studies toward a university BA` MEANS 0
 
 -- F-1.29-l: 1.3 bars every degree holder, while 3.2.4 awards points for
 -- the B.Ed. and M.Ed. degrees themselves.
@@ -2436,16 +2442,24 @@ DECLARE `basis of an owner's grade` IS ONE OF
     `three original Ministry payslips` @desc (ז), for one employed in official education
 
 @ref akn:chp_1ב__sec_1_29__ssec_1_29_6_4/p67 akn:chp_1ב__sec_1_29__ssec_1_29_6_4/p68 akn:chp_1ב__sec_1_29__ssec_1_29_6_4/p72
+-- (ז)'s payslips serve only for one "המועסקים או שהועסקו בחינוך הרשמי
+-- (למעט מורים שהועסקו בסמינרים)".
 GIVEN b IS A `basis of an owner's grade`
+      `employed in official education, not in a seminary` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `the owner may grade on` b IF
-    NOT (b EQUALS `a foreign degree`)
+DECIDE `the owner may grade on` b `employed in official education, not in a seminary` IF
+    CONSIDER b
+    WHEN `a foreign degree` THEN FALSE
+    WHEN `three original Ministry payslips` THEN `employed in official education, not in a seminary`
+    OTHERWISE TRUE
 
 @ref akn:chp_1ב__sec_1_29__ssec_1_29_6_4/p69
+-- (ד) sets one year for a new employee who never taught; of one who did,
+-- it says nothing.
 GIVEN `taught before` IS A BOOLEAN
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `seniority an owner sets for a new teaching employee` `taught before` IS
-    IF `taught before` THEN 0 ELSE 1
+    IF `taught before` THEN NOTHING ELSE JUST 1
 
 @ref akn:chp_1ב__sec_1_29__ssec_1_29_6_4/p71
 GIVEN `the Ministry's determination at the previous owner` IS A NUMBER, `the receiving owner's own view` IS A NUMBER
