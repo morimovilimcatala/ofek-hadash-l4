@@ -138,13 +138,21 @@ DECLARE `holiday line` HAS
 -- days because of the matriculation exams make the hours up during the year
 -- "as set out in section 2, and in addition to the number of days stated
 -- there" (F-2007-08_tashsach_03-c: §2 states neither; read as §1ב's 22 days).
+-- A line's run ("ראשון עד שישי (כולל)") is of working days: the weekly rest
+-- days inside it are not days to work.
 @ref akn:art_1__para_a
-GIVEN s IS A `sector of circular תשס"ח/3`
+GIVEN s IS A `sector of circular תשס"ח/3`, rest IS A LIST OF NUMBER @desc the school's weekly rest days, by `Weekday of`
 GIVETH A LIST OF DATE
-DECIDE `the holiday days to work` s IS
+DECIDE `the holiday days to work` s rest IS
     concat (map (GIVEN l YIELD map (GIVEN n YIELD Date n)
-                                   (`serials from` (Day (l's `line from`)) `to` (Day (l's `line to`))))
+                                   (filter (GIVEN n YIELD NOT elem (`Weekday of` n) rest)
+                                           (`serials from` (Day (l's `line from`)) `to` (Day (l's `line to`)))))
                 (`the table of` s))
+
+-- Saturday 28.6.2008 falls in the Jewish sector's 22.6-11.7 line and is
+-- not a day to work; the list is the table's 27 days.
+#ASSERT NOT elem (Date 28 6 2008) (`the holiday days to work` `Jewish sector in circular תשס"ח/3` (LIST `Sat`))
+#ASSERT count (`the holiday days to work` `Jewish sector in circular תשס"ח/3` (LIST `Sat`)) EQUALS `days the table lists` `Jewish sector in circular תשס"ח/3` (LIST `Sat`)
 
 `days returned in the holidays` MEANS 27
 
@@ -221,6 +229,20 @@ DECIDE `the last day for the other 22 days` `grade` IS
     IF `grade` AT LEAST 11 THEN Date 31 5 2008 ELSE Date 20 6 2008
 
 `days returned during the year` MEANS 22
+
+-- The window opens "החל מה – 1.1.08" for every grade: a day of return
+-- counts under §1ב only inside it.
+@ref akn:art_1__para_b
+`the first day for the other 22 days` MEANS Date 1 1 2008
+
+GIVEN `grade` IS A NUMBER, d IS A DATE
+GIVETH A BOOLEAN
+DECIDE `a day §1ב lets the other 22 days be returned on` `grade` d IF
+    d AT LEAST `the first day for the other 22 days` AND d AT MOST `the last day for the other 22 days` `grade`
+
+#ASSERT `a day §1ב lets the other 22 days be returned on` 12 (Date 15 5 2008)
+#ASSERT NOT `a day §1ב lets the other 22 days be returned on` 12 (Date 15 6 2008)
+#ASSERT NOT `a day §1ב lets the other 22 days be returned on` 8 (Date 31 12 2007)
 
 -- 27 days in the holidays (§1א) and 22 during the year (§1ב) make the 49.
 #ASSERT `days returned in the holidays` PLUS `days returned during the year` EQUALS 49
