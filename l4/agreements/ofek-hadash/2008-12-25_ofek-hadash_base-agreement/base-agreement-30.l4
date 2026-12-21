@@ -6,6 +6,7 @@
 -- next month's salary; and pension contributions.
 
 IMPORT prelude
+IMPORT `base-agreement-29`
 IMPORT `base-agreement-31`
 IMPORT `1998-12-17_histadrut-hamorim_provident-fund`
 
@@ -68,28 +69,54 @@ DECIDE `pay for a school-activity hour` r p IS
     THEN `the school-activity rate` TIMES `the hour value for` `a school-activities hour` p
     ELSE 0
 
+DECLARE `when the school-activity hour is done` IS ONE OF
+    `a school activity on the teacher's free day`
+    `a school activity in place of a stay hour that day, the stay hour not done`
+    `a school activity in place of a stay hour that day, the stay hour done on another day`
+    `a school activity at another time`
+
+-- (ה)–(ו): the stay hour's regular pay for the hour the activity replaced:
+-- none under (ה), the 100% as well under (ו), the stay hour being done on
+-- another day. They are §29(ד)–(ה)'s words for a substitution hour, so the
+-- share is §29's rule (imported), read on the day the activity is done.
+@ref akn:art_30__para_e akn:art_30__para_f
+GIVEN w IS A `when the school-activity hour is done`
+GIVETH A NUMBER
+DECIDE `the stay hour's own pay kept beside a school-activity hour, as a share of the hour` w IS
+    `the stay hour's own pay kept, as a share of the hour`
+        (CONSIDER w
+         WHEN `a school activity on the teacher's free day` THEN `on the teacher's free day`
+         WHEN `a school activity in place of a stay hour that day, the stay hour not done` THEN `in place of a stay hour that day, the stay hour not done`
+         WHEN `a school activity in place of a stay hour that day, the stay hour done on another day` THEN `in place of a stay hour that day, the stay hour done on another day`
+         WHEN `a school activity at another time` THEN `on a working day, not in place of a stay hour`)
+
 DECLARE `section 30 action` IS ONE OF
     `report the school-activity hours done`
     `approve the report in base agreement §30`
     `pay the school-activity hours`
 
--- (ז)–(ח): payment depends on the teacher's report of the hours, approved
--- by the principal; it is made in the salary of the month after the one
--- the hours were done in, if the report was in by the Ministry's deadline.
--- Time is counted in days from the end of the month the hours were done in.
+-- (ז)–(ח): payment depends on the teacher's report of the hours, and the
+-- report needs the principal's approval: a condition of the payment, not a
+-- duty to approve (the principal MAY, and an unapproved report is not
+-- paid). It is made in the salary of the month after the one the hours
+-- were done in, if the report was in by the Ministry's deadline: that
+-- salary's day is a fixed day (`WITHIN 0 OF`), not a span from the
+-- approval. Time is counted in days from the end of the month the hours
+-- were done in.
 @ref akn:art_30__para_g akn:art_30__para_h
-GIVEN `report deadline` IS A NUMBER @desc the day the Ministry set for the report, counted from the end of the month
+GIVEN `report deadline` IS A NUMBER @desc the day the Ministry set for the report, counted from the end of the month the hours were done in
+      `the next month's salary day` IS A NUMBER @desc the day the salary of the month after the hours is paid, counted from the end of the month the hours were done in; set by the payroll, not by this section
 GIVETH A DEONTIC Party `section 30 action`
-DECIDE `paying for school activities` `report deadline` IS
+DECIDE `paying for school activities` `report deadline` `the next month's salary day` IS
     PARTY `the teaching employee`
     MAY   `report the school-activity hours done`
     WITHIN `report deadline`
     HENCE (PARTY `the school principal`
-           MUST  `approve the report in base agreement §30`
+           MAY   `approve the report in base agreement §30`
            HENCE (PARTY `the State`
                   MUST  `pay the school-activity hours`
-                  WITHIN 31
-                  LEST BREACH BY `the State` BECAUSE "section 30(ח): paid in the salary of the next month"))
+                  WITHIN 0 OF `the next month's salary day`
+                  LEST BREACH BY `the State` BECAUSE "section 30(ח): paid in the salary of the month after the hours were done"))
 
 -- (ט): pension contributions on the pay (5% employer, 5% employee), by the
 -- principles of the agreement of 17.12.98 — the one with הסתדרות המורים
@@ -122,8 +149,10 @@ DECIDE `ten hours of each` a IS 10
 
 #ASSERT `pay for a school-activity hour` `another teaching employee in base agreement §30` `a teacher at school activities` EQUALS 68.75
 #ASSERT `pay for a school-activity hour` `the principal in base agreement §30` `a teacher at school activities` EQUALS 0
+#ASSERT `the stay hour's own pay kept beside a school-activity hour, as a share of the hour` `a school activity in place of a stay hour that day, the stay hour not done` EQUALS 0
+#ASSERT `the stay hour's own pay kept beside a school-activity hour, as a share of the hour` `a school activity in place of a stay hour that day, the stay hour done on another day` EQUALS 1
 
-#TRACE `paying for school activities` 10 AT 0 WITH
+#TRACE `paying for school activities` 10 31 AT 0 WITH
     PARTY `the teaching employee` DOES `report the school-activity hours done` AT 5
     PARTY `the school principal` DOES `approve the report in base agreement §30` AT 7
     PARTY `the State` DOES `pay the school-activity hours` AT 30
