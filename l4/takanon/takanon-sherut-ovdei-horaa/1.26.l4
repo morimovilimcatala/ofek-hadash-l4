@@ -49,7 +49,8 @@ DECLARE `training action` IS ONE OF
     `settle the final account` HAS `settlement month` IS A NUMBER
     `deliver the transcript` HAS `transcript month` IS A NUMBER
     `refund the tuition` HAS `refund month` IS A NUMBER
-    `notify a change in the study plan`
+    `notify the training supervisor of a change in the study plan or the approved institution`
+    `issue the conditional hours approvals` HAS `approvals month` IS A NUMBER
     `stop the grant`
     `apply to the exceptions committee` HAS `exceptions application month` IS A NUMBER
     `pay into the training fund` HAS `fund payment month` IS A NUMBER
@@ -599,6 +600,21 @@ DECIDE `allowance courses an institution for others may offer` `learners who are
            IF `learners who are not teachers` AT LEAST 500  THEN 2
            OTHERWISE 0
 
+-- The count above is the most such an institution may offer; it may offer
+-- them only "לפי שיקול דעתו של גף השתלמות עובדי הוראה ויש למערכת החינוך
+-- עניין בלימודים אלה".
+@ref akn:chp_1ב__sec_1_26__ssec_1_26_1_2/p19
+GIVEN `learners who are not teachers` IS A NUMBER
+      `the training department allows it` IS A BOOLEAN
+      `the education system has an interest in the studies` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `allowance courses an institution for others offers` `learners who are not teachers` `the training department allows it` `the education system has an interest in the studies` IS
+    IF `the training department allows it` AND `the education system has an interest in the studies`
+    THEN `allowance courses an institution for others may offer` `learners who are not teachers`
+    ELSE 0
+
+#ASSERT `allowance courses an institution for others offers` 700 FALSE TRUE EQUALS 0
+
 `the bands give 1,000 learners two numbers of courses` MEANS
     `the courses the bands give for` 1000 EQUALS LIST 2, 4
 #ASSERT `the bands give 1,000 learners two numbers of courses`
@@ -788,12 +804,13 @@ DECLARE `workshop teacher` IS ONE OF
 -- teachers (1) names; for others two workshop hours count one (a lecture
 -- hour counts one); workshops not for teachers, recognised in advance on the
 -- personal track, count two hours for one for everyone, and without that
--- recognition count nothing.
+-- recognition count nothing, their lecture hours included.
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_1_2/p42 akn:chp_1ב__sec_1_26__ssec_1_26_1_2/p43 akn:chp_1ב__sec_1_26__ssec_1_26_1_2/p44
 GIVEN t IS A `workshop teacher`, `workshop hours` IS A NUMBER, `lecture hours` IS A NUMBER, `the workshop is meant for teachers` IS A BOOLEAN, `recognised in advance on the personal track` IS A BOOLEAN
 GIVETH A NUMBER
 DECIDE `training hours from art and craft workshops` t `workshop hours` `lecture hours` `the workshop is meant for teachers` `recognised in advance on the personal track` IS
-    `lecture hours` PLUS
+    (IF `the workshop is meant for teachers` OR `recognised in advance on the personal track` THEN `lecture hours` ELSE 0)
+    PLUS
         (BRANCH IF `the workshop is meant for teachers` AND (NOT t EQUALS `another teacher in takanon §1.26`)
                 THEN `workshop hours`
                 IF `the workshop is meant for teachers` OR `recognised in advance on the personal track`
@@ -1601,15 +1618,18 @@ DECIDE `sending a personal-track approval on` c IS
     MUST  `send the approval where 1.26.1.5א routes it` d
           PROVIDED d EQUALS `where the training department's approval goes` c
 
--- 1.26.1.5ג: the personnel units confirm the total units on part B of the
--- annex 1 form; one copy to the teacher, one to the treasury (official
--- teachers) or the owner.
+-- 1.26.1.5ג: the personnel units — the district personnel departments, the
+-- grading and certification branch at head office, the other teaching
+-- personnel departments — confirm the total units on part B of the annex 1
+-- form; one copy to the teacher, one to the treasury (official teachers) or
+-- the owner. The unit is the one the approval was routed to (an input).
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_1_5__para_c
+GIVEN u IS A `1.26 party` @desc the personnel unit the approval went to under 1.26.1.5א
 GIVETH A DEONTIC `1.26 party` `training action`
-DECIDE `confirming the total units` IS
-    PARTY `the district personnel department in takanon §1.26`
+DECIDE `confirming the total units` u IS
+    PARTY u
     MUST  `confirm the total units on part B of the form`
-    HENCE (PARTY `the district personnel department in takanon §1.26` MUST `send the final approval`)
+    HENCE (PARTY u MUST `send the final approval`)
 
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_1_5__para_c
 GIVEN `an official teacher` IS A BOOLEAN
@@ -1640,14 +1660,19 @@ DECIDE `where a section 6 claim goes` c IS
 -- district to the grading and certification branch in Jerusalem; the
 -- independent education centre to the recognised-education division.
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_1_5__para_d/p2
+-- The grading branch takes the claims of an OWNER under settlement education
+-- or the northern district ("בעלויות שבפיקוח ..."), whoever the employee is.
 GIVEN c IS A `employee category of takanon §1.26`
+      `the owner is supervised by settlement education or the northern district` IS A BOOLEAN
 GIVETH A STRING
-DECIDE `where the owner forwards a section 6 claim` c IS
-    CONSIDER c
-    WHEN `a post-primary teacher of the northern district, or of settlement education` THEN "the grading and certification branch, Jerusalem"
-    WHEN `a teacher in independent education` THEN "the recognised-education division, Jerusalem"
-    WHEN `a teacher at a teacher-training institution` THEN "the teacher-training branch"
-    OTHERWISE "the teaching personnel department of the district (Jerusalem, South, Centre, Tel Aviv or Haifa)"
+DECIDE `where the owner forwards a section 6 claim` c `the owner is supervised by settlement education or the northern district` IS
+    IF `the owner is supervised by settlement education or the northern district`
+    THEN "the grading and certification branch, Jerusalem"
+    ELSE CONSIDER c
+         WHEN `a post-primary teacher of the northern district, or of settlement education` THEN "the grading and certification branch, Jerusalem"
+         WHEN `a teacher in independent education` THEN "the recognised-education division, Jerusalem"
+         WHEN `a teacher at a teacher-training institution` THEN "the teacher-training branch"
+         OTHERWISE "the teaching personnel department of the district (Jerusalem, South, Centre, Tel Aviv or Haifa)"
 
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_1_5__para_d/p2
 GIVEN `item of section 6` IS A STRING
@@ -2111,11 +2136,13 @@ GIVETH A NUMBER
 DECIDE `travel refunded by the owner` `fare by public transport` `an urban journey` IS
     IF `an urban journey` THEN 0 ELSE `fare by public transport`
 
+-- 4.1.2: "להודיע למפקח על ההשתלמויות ... על כל שינוי בתוכנית הלימודים
+-- ובמוסד הלימודים שאושר".
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_2__ssec_4_1_1
 GIVETH A DEONTIC `1.26 party` `training action`
 DECIDE `reporting a change in the studies` IS
     PARTY `the teacher of takanon §1.26`
-    MUST  `notify a change in the study plan`
+    MUST  `notify the training supervisor of a change in the study plan or the approved institution`
     HENCE (PARTY `the professional development division` MAY `stop the grant`)
 
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_2__ssec_4_1_1
@@ -2229,6 +2256,16 @@ DECIDE `the November transcript` IS
     MUST  `deliver the transcript` m PROVIDED m AT MOST `month number` November
     WITHIN `month number` November
     LEST  BREACH BY `the teacher of takanon §1.26` BECAUSE "5.2.3: without the transcript the grant is cancelled and what was paid is deducted from the salary"
+
+-- 5.2.2: the division issues the conditional hours approvals to those
+-- eligible by the end of June after the request.
+@ref akn:chp_1ב__sec_1_26__ssec_1_26_2__ssec_5_2_2
+GIVETH A DEONTIC `1.26 party` `training action`
+DECIDE `the June approvals` IS
+    PARTY `the professional development division`
+    MUST  `issue the conditional hours approvals` m PROVIDED m AT MOST `month number` June
+    WITHIN `month number` June
+    LEST  BREACH BY `the professional development division` BECAUSE "5.2.2: the conditional approvals are issued by the end of June"
 
 @desc A request for an hours grant, on one timeline of days (placeholder dates where the text has none).
 DECLARE `hours-grant request` HAS
@@ -2604,8 +2641,12 @@ DECIDE `paid out on leaving the fund` w `own savings` `employer's share` `expens
     WHEN `death, to the heirs` THEN `own savings` PLUS `employer's share` MINUS `expenses`
     OTHERWISE (`own savings` PLUS 0.89 TIMES `employer's share`) TIMES 0.97
 
+-- "אלא אם הוחלט אחרת": not returned unless it is decided otherwise.
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_3/p39
-`the employer's payments go back to the employer when a member leaves` MEANS FALSE
+GIVEN `it was decided otherwise` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `the employer's payments go back to the employer when a member leaves` `it was decided otherwise` IF
+    `it was decided otherwise`
 
 -- 11: freezing the rights.
 @ref akn:chp_1ב__sec_1_26__ssec_1_26_3/p40
