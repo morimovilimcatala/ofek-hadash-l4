@@ -581,15 +581,21 @@ DECIDE `the mentor stipend base` c `combined salary` `Oz LeTmura supplement` `th
 -- training units is 19, beside double-degree units; the 19th unit counts
 -- only courses starting no earlier than school year תשע"ט or the year the
 -- teacher began under the reform, the later of them. Sections 18(d)-(h)(1)
--- apply to it too (not encoded here).
+-- apply to it too (not encoded here). So units from courses that may not
+-- count towards the 19th reach only section 18(1)'s cap, and the 19th comes
+-- from the courses that may (`a course may count towards the 19th unit`).
 @ref akn:art_16/p1
-GIVEN `the day` IS A DATE, `units earned` IS A NUMBER
+GIVEN `the day` IS A DATE
+      `units earned in courses that may not count towards the 19th unit` IS A NUMBER
+      `units earned in courses that may count towards the 19th unit` IS A NUMBER
       `the cap under section 18(1)` IS A NUMBER @desc the cap of training units of section 18(1) of Oz LeTmura, which this agreement does not restate
 GIVETH A NUMBER
-DECIDE `training units recognised` `the day` `units earned` `the cap under section 18(1)` IS
+DECIDE `training units recognised` `the day` `units earned in courses that may not count towards the 19th unit` `units earned in courses that may count towards the 19th unit` `the cap under section 18(1)` IS
     IF `the day` AT LEAST Date 1 9 2019
-    THEN min `units earned` 19
-    ELSE min `units earned` `the cap under section 18(1)`
+    THEN min 19 (min `units earned in courses that may not count towards the 19th unit` `the cap under section 18(1)`
+                 PLUS `units earned in courses that may count towards the 19th unit`)
+    ELSE min (`units earned in courses that may not count towards the 19th unit` PLUS `units earned in courses that may count towards the 19th unit`)
+             `the cap under section 18(1)`
 
 @ref akn:art_16/p1
 GIVEN `course start` IS A DATE, `start of the teacher's first reform year` IS A DATE
@@ -597,6 +603,11 @@ GIVETH A BOOLEAN
 DECIDE `a course may count towards the 19th unit` `course start` `start of the teacher's first reform year` IF
         `course start` AT LEAST Date 1 9 2018
     AND `course start` AT LEAST `start of the teacher's first reform year`
+
+-- (2)(ב): 19 units from courses before תשע"ט are 18 recognised; one from a
+-- later course makes the 19th.
+#ASSERT `training units recognised` (Date 1 9 2019) 19 0 18 EQUALS 18
+#ASSERT `training units recognised` (Date 1 9 2019) 18 1 18 EQUALS 19
 
 §§ `17 מענק חד פעמי`
 
@@ -1287,11 +1298,12 @@ DECIDE `an employee of` c IS
                 (`the mentor stipend base` c 10000 1000 160 1900 EQUALS NOTHING) EQUALS `is a principal` c)
             `every category`
 
--- §16 over units 15 to 22: never more than 19 from 1.9.2019, and never
--- more than earned.
+-- §16 over units 15 to 22: never more than 19 from 1.9.2019, never more
+-- than earned, and the 19th only from a course that may count towards it.
 #ASSERT all (GIVEN u YIELD
-                    `training units recognised` (Date 1 9 2019) u 16 EQUALS min u 19
-                AND `training units recognised` (Date 1 9 2018) u 16 AT MOST u)
+                    `training units recognised` (Date 1 9 2019) 0 u 18 EQUALS min u 19
+                AND `training units recognised` (Date 1 9 2019) u 0 18 EQUALS min u 18
+                AND `training units recognised` (Date 1 9 2018) 0 u 16 AT MOST u)
             (range 15 22)
 
 -- §17 over three months of every kind and a position of 0.5, 1 or 1.2:
