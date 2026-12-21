@@ -175,6 +175,7 @@ DECLARE `1999 employee facts` HAS
     `in a transient post` IS A BOOLEAN @desc Tel Aviv: "משרת חולפת"
     `completed a year with the authority` IS A BOOLEAN @desc local authorities
     `chose an accrual pension on tenure` IS A BOOLEAN @desc the Technion
+    `on probation for tenure` IS A BOOLEAN @desc the Technion: "עובד בנסיון לקביעות", by the special agreement of 30.5.79
     `completed his probation` IS A BOOLEAN @desc religious councils: 6 months, or 9 where extended
     `on a fixed-term personal contract` IS A BOOLEAN @desc Haifa
 
@@ -273,6 +274,36 @@ DECIDE `permanent in Haifa by the 1999 definition` f IF
     AND f's `in a standard post`
     AND (f's `appointed or tenured by the determining date` OR f's `months in that post` `is above` 24)
 
+-- Jerusalem's "עובד קיים", as printed: a standard post of up to a year
+-- not yet appointed, or a non-standard post of up to 4 years. One in a
+-- standard post more than a year and not yet appointed meets neither
+-- definition and is left with no status, as the text leaves him.
+@ref akn:chp_2__art_1__para_c__hc_1/p1
+GIVEN f IS A `1999 employee facts`
+GIVETH A BOOLEAN
+DECIDE `existing in Jerusalem by the 1999 definition` f IF
+        f's `employed at the determining date`
+    AND (   (    f's `in a standard post`
+             AND f's `months in that post` AT MOST 12
+             AND NOT f's `appointed or tenured by the determining date`)
+         OR ((NOT f's `in a standard post`) AND f's `months in that post` AT MOST 48))
+
+-- Haifa's "עובד קיים": a standard post without a letter of tenure, save
+-- the one of more than 24 months, "וכן" one on a fixed-term personal
+-- contract. One on such a contract in a standard post more than 24 months
+-- meets both definitions; the status reads him existing, the "וכן" naming
+-- him expressly (convention precedence.specific, as for Tel Aviv's
+-- transient post).
+@ref akn:chp_2__art_1__para_c__hc_4/p2
+GIVEN f IS A `1999 employee facts`
+GIVETH A BOOLEAN
+DECIDE `existing in Haifa by the 1999 definition` f IF
+        f's `employed at the determining date`
+    AND (   (    f's `in a standard post`
+             AND NOT f's `appointed or tenured by the determining date`
+             AND NOT f's `months in that post` `is above` 24)
+         OR f's `on a fixed-term personal contract`)
+
 -- (ד) the Hebrew University: "עובד", save hourly and daily workers (no
 -- pension insurance) and seniors on a special contract; "עובד קבוע":
 -- appointed permanent by the determining date — or employed at it 10 years
@@ -297,7 +328,7 @@ GIVEN f IS A `1999 employee facts`
 GIVETH A BOOLEAN
 DECIDE `permanent at the Technion by the 1999 definition` f IF
         f's `employed at the determining date`
-    AND f's `appointed or tenured by the determining date`
+    AND (f's `appointed or tenured by the determining date` OR f's `on probation for tenure`)
     AND NOT f's `chose an accrual pension on tenure`
 
 -- (ו) the religious councils: "עובד קבוע": one who completed by the
@@ -358,6 +389,8 @@ DECIDE `the 1999 status of` e f `appointed yet` IS
             CONSIDER e
             WHEN `the State's service` THEN f's `insured in an accrual pension at the determining date`
             WHEN `the Tel Aviv municipality` THEN `existing in Tel Aviv by the 1999 definition, as printed` f
+            WHEN `the Jerusalem municipality` THEN `existing in Jerusalem by the 1999 definition` f
+            WHEN `the Haifa municipality` THEN `existing in Haifa by the 1999 definition` f
             WHEN `the Hebrew University` THEN f's `insured in an accrual pension at the determining date`
             WHEN `the Technion` THEN f's `insured in an accrual pension at the determining date` OR f's `chose an accrual pension on tenure`
             WHEN `the Employment Service` THEN f's `insured in an accrual pension at the determining date`
@@ -1508,6 +1541,29 @@ DECIDE `an example employee` employed appointed permit accrual manual months tra
         `in a transient post`                                  IS transient
         `completed a year with the authority`                  IS TRUE
         `chose an accrual pension on tenure`                   IS FALSE
+        `on probation for tenure`                              IS FALSE
+        `completed his probation`                              IS TRUE
+        `on a fixed-term personal contract`                    IS FALSE
+
+GIVEN employed IS A BOOLEAN, appointed IS A BOOLEAN, accrual IS A BOOLEAN, months IS A NUMBER, probation IS A BOOLEAN, standard IS A BOOLEAN
+GIVETH A `1999 employee facts`
+DECIDE `an example employee on tenure probation` employed appointed accrual months probation standard IS
+    `1999 employee facts` WITH
+        `left out of "עובד" at his employer`                    IS FALSE
+        `employed at the determining date`                     IS employed
+        `insured in an accrual pension at the determining date` IS accrual
+        `appointed or tenured by the determining date`         IS appointed
+        `employed under a written permit of §§37, 38 or 39א`   IS FALSE
+        `on probation in a standard post`                      IS FALSE
+        `appointed or tenured after the determining date`      IS FALSE
+        `a manual worker`                                      IS FALSE
+        `months employed by the employer`                      IS months
+        `in a standard post`                                   IS standard
+        `months in that post`                                  IS months
+        `in a transient post`                                  IS FALSE
+        `completed a year with the authority`                  IS TRUE
+        `chose an accrual pension on tenure`                   IS FALSE
+        `on probation for tenure`                              IS probation
         `completed his probation`                              IS TRUE
         `on a fixed-term personal contract`                    IS FALSE
 
@@ -1522,6 +1578,17 @@ DECIDE `an example employee` employed appointed permit accrual manual months tra
 #ASSERT `the 1999 status of` `the State's service` `an employee taken on after the determining date` FALSE EQUALS `a new employee`
 #ASSERT `the 1999 status of` `a local authority of the Centre` `an employee in an accrual pension with no letter or permit` FALSE EQUALS `an existing employee`
 #ASSERT `the 1999 status of` `a local authority of the Centre` `a State employee's facts` FALSE EQUALS `a permanent employee`
+
+-- The Technion: one on probation for tenure is permanent ("לרבות עובד
+-- בנסיון לקביעות").
+`a Technion employee on probation for tenure` MEANS `an example employee on tenure probation` TRUE FALSE TRUE 60 TRUE TRUE
+`a Haifa employee in a non-standard post` MEANS `an example employee on tenure probation` TRUE FALSE TRUE 60 FALSE FALSE
+#ASSERT `the 1999 status of` `the Technion` `a Technion employee on probation for tenure` FALSE EQUALS `a permanent employee`
+
+-- Jerusalem: a standard post of 60 months, never appointed, is neither
+-- permanent nor existing; Haifa: a non-standard post is neither.
+#ASSERT `the 1999 status of` `the Jerusalem municipality` `an employee in an accrual pension with no letter or permit` FALSE EQUALS `not an employee of the 1999 agreement`
+#ASSERT `the 1999 status of` `the Haifa municipality` `a Haifa employee in a non-standard post` FALSE EQUALS `not an employee of the 1999 agreement`
 
 -- F-pension-1999-b's evidence: the permit holder in an accrual pension
 -- meets both definitions as printed.
