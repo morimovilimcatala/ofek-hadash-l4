@@ -64,6 +64,7 @@ DECLARE `completion agreement action` IS ONE OF
     `approve completion hours for a teacher who meets §33א(א) and wants them`
     `give the completion-hours approval in writing to the teacher and the principal`
     `stop the additional employment`
+    `be absent a whole working day once in two weeks, or half a working day once a week`
     `act to recognise the cluster-management allowance as a fixed supplement for the pensions law`
     `continue negotiating the reform for the further populations of §155(ב)`
     `send written notice of the overpayment a month before the deduction`
@@ -439,15 +440,14 @@ DECIDE `a non-academic substitute must commit to an academic education` `the emp
 
 §§ `8 תיקון סעיף 15 להסכם הכולל`
 
--- The end of §15(ה): the stay hours serve, among other things, the grade
--- coordinator's role.
+-- The end of §15(ה): the stay hours serve, among other things ("בין
+-- היתר"), the grade coordinator's role. The text names one use and
+-- excludes none, so the rule says the coordinator's role is among the
+-- stay hours' uses and says nothing of any other role's.
 @ref akn:art_8/p1
-GIVEN `the role` IS A STRING
-GIVETH A BOOLEAN
-DECIDE `the stay hours serve the role` `the role` IF
-    `the role` EQUALS "ממונה שכבה"
+`the stay hours serve, among other things, the grade coordinator's role` MEANS TRUE
 
-#ASSERT `the stay hours serve the role` "ממונה שכבה"
+#ASSERT `the stay hours serve, among other things, the grade coordinator's role`
 
 §§ `9 אורך שעה פרטנית ושעת שהיה`
 
@@ -593,16 +593,26 @@ DECIDE `a mother teacher's week on` w `a mother teacher` `position fraction` d I
 #ASSERT `hours of the week` (`a mother teacher's week on` (`a week of` 26 5 5) TRUE 1 `1 September 2011`) EQUALS 34
 #ASSERT `hours of the week` (`a mother teacher's week on` (`a week of` 26 5 5) TRUE 1 (DATE_FROM_DMY 31 8 2011)) EQUALS 33.5
 
--- (ב): §24(ב): a mother teacher who, by agreement and for the system's
--- needs, does not take off the frontal hour has her position computed as
--- if she taught one frontal hour more than she does.
-@ref akn:art_16__para_b
-GIVEN `frontal hours taught` IS A NUMBER, `took off the frontal hour` IS A BOOLEAN
+-- (ב), (ד): §24(ב), from 1.9.2011: a mother teacher who, by her consent
+-- and for the system's needs, does not take off (א)'s frontal hour has her
+-- position computed as if she taught one frontal hour more than she does.
+-- Any other teacher, one who took the hour off, one who kept it without
+-- both conditions, and any day before 1.9.2011: the hours she teaches.
+@ref akn:art_16__para_b akn:art_16__para_d
+GIVEN `frontal hours taught` IS A NUMBER, `a mother teacher` IS A BOOLEAN, `took off the frontal hour` IS A BOOLEAN, `kept it by her consent, for the system's needs` IS A BOOLEAN, d IS A DATE
 GIVETH A NUMBER
-DECIDE `the frontal hours a mother teacher's position is computed on` `frontal hours taught` `took off the frontal hour` IS
-    IF `took off the frontal hour` THEN `frontal hours taught` ELSE `frontal hours taught` PLUS 1
+DECIDE `the frontal hours a mother teacher's position is computed on` `frontal hours taught` `a mother teacher` `took off the frontal hour` `kept it by her consent, for the system's needs` d IS
+    IF      d `is on or after` `1 September 2011`
+        AND `a mother teacher`
+        AND NOT `took off the frontal hour`
+        AND `kept it by her consent, for the system's needs`
+    THEN `frontal hours taught` PLUS 1
+    ELSE `frontal hours taught`
 
-#ASSERT `the frontal hours a mother teacher's position is computed on` 26 FALSE EQUALS 27
+#ASSERT `the frontal hours a mother teacher's position is computed on` 26 TRUE FALSE TRUE `1 September 2011` EQUALS 27
+#ASSERT `the frontal hours a mother teacher's position is computed on` 26 TRUE FALSE FALSE `1 September 2011` EQUALS 26
+#ASSERT `the frontal hours a mother teacher's position is computed on` 26 FALSE FALSE TRUE `1 September 2011` EQUALS 26
+#ASSERT `the frontal hours a mother teacher's position is computed on` 26 TRUE FALSE TRUE (DATE_FROM_DMY 31 8 2011) EQUALS 26
 
 -- (ג): in §27(ט), the part-time mother's reduction is in frontal and stay
 -- hours, by the annexes (an input there).
@@ -801,10 +811,23 @@ DECIDE `the part of the position §33(ד)(2)–(4) apply to` `position together 
     `not below zero` (`position together with the completion hours` MINUS 1)
 
 `a completion-hours approval lasts school years` MEANS 1
-`completion hours may cover the part of the year before a late approval` MEANS TRUE
+
+-- (ו): only where the approval came after the school year began, only in
+-- coordination with the principal, and only for the part of the year
+-- before the approval in which he met (א).
+GIVEN `approved after the school year began` IS A BOOLEAN, `in coordination with the principal` IS A BOOLEAN, `met §33א(א) in that part of the year` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `completion hours may cover the part of the year before a late approval` `approved after the school year began` `in coordination with the principal` `met §33א(א) in that part of the year` IF
+        `approved after the school year began`
+    AND `in coordination with the principal`
+    AND `met §33א(א) in that part of the year`
+
 `completion hours are paid as a larger position` MEANS TRUE
 
 #ASSERT `the part of the position §33(ד)(2)–(4) apply to` 1.1 EQUALS 0.1 TIMES 1
+#ASSERT `completion hours may cover the part of the year before a late approval` TRUE TRUE TRUE
+#ASSERT NOT `completion hours may cover the part of the year before a late approval` TRUE FALSE TRUE
+#ASSERT NOT `completion hours may cover the part of the year before a late approval` TRUE TRUE FALSE
 
 §§ `22 תיקון סעיף 36 להסכם הכולל — מורה בעל תואר ראשון`
 
@@ -2076,14 +2099,30 @@ DECIDE `a first deputy's frontal hours in a multi-stage special-education school
 
 §§ `55 הוספת סעיף 90א להסכם הכולל — העסקת סגן ראשון ברפורמה`
 
--- §90א: a first deputy on the reform's terms is employed in his whole
--- position, 40 weekly hours, in his school; and one employed on the eve in
--- another institution or an upper division must stop it, as a principal
--- (§63א above).
+-- §90א(א): a first deputy on the reform's terms is employed in his whole
+-- position, 40 weekly hours, in his school.
 @ref akn:art_55/p1
 `a first deputy's whole position in weekly hours, as §90א states it` MEANS 40
 
 #ASSERT `a first deputy's whole position in weekly hours, as §90א states it` EQUALS `a first deputy's weekly hours`
+
+-- §90א(ב): an existing first deputy who moved, or a teacher appointed first
+-- deputy on the reform's terms, who on the eve was employed in another
+-- institution, or in an upper division (a "salary union" of §149
+-- included), must stop that employment. Unlike §63א(ב), the upper division
+-- has no exception for a multi-stage special-education school. The duty is
+-- §63א(ב)'s, imposed on the first deputy (called, not copied).
+@ref akn:art_55/p1
+GIVEN `employed in another institution or in any upper division on the eve` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `a first deputy must stop the additional employment` `employed in another institution or in any upper division on the eve` IF
+    `a manager must stop the additional employment` `employed in another institution or in any upper division on the eve`
+
+@ref akn:art_55/p1
+`a first deputy stopping the additional employment` MEANS `a principal stopping the additional employment`
+
+#ASSERT `a first deputy must stop the additional employment` TRUE
+#ASSERT NOT `a first deputy must stop the additional employment` FALSE
 
 §§ `56 תיקון סעיף 92 להסכם הכולל — טבלאות סגני מנהלים ראשונים`
 
@@ -2157,6 +2196,29 @@ GIVEN `the pay converted as if he stayed in his role` IS A NUMBER, `pay at each 
 GIVETH A MAYBE NUMBER
 DECIDE `pay as first deputy of one appointed from off the reform` `the pay converted as if he stayed in his role` `pay at each grade` IS
     `the pay of the grade nearest at or above` `the pay converted as if he stayed in his role` `pay at each grade`
+
+-- (3): on unpaid leave (a sabbatical included) or another absence with no
+-- pay at all on the eve of his move, the conversion of (1) is on the pay
+-- he would have had for September of the year of his move, in his former
+-- role off the reform, and without role allowances: §65(ד)(3)'s rule for a
+-- principal (§44 above), called.
+@ref akn:art_59/p1
+GIVEN `on unpaid leave or another unpaid absence on the eve` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `X and T take a first deputy's role allowances of the determining month` `on unpaid leave or another unpaid absence on the eve` IF
+    `X and T take the role allowances of the determining month` `on unpaid leave or another unpaid absence on the eve`
+
+@ref akn:art_59/p1
+GIVEN `on unpaid leave or another unpaid absence on the eve` IS A BOOLEAN, `the determining month` IS A DATE, `the year of his move to the reform` IS A NUMBER
+GIVETH A DATE
+DECIDE `the month a first deputy's pay is converted on` `on unpaid leave or another unpaid absence on the eve` `the determining month` `the year of his move to the reform` IS
+    IF `on unpaid leave or another unpaid absence on the eve`
+    THEN DATE_FROM_DMY 1 9 `the year of his move to the reform`
+    ELSE `the determining month`
+
+#ASSERT NOT `X and T take a first deputy's role allowances of the determining month` TRUE
+#ASSERT `the month a first deputy's pay is converted on` TRUE (DATE_FROM_DMY 1 6 2012) 2012 EQUALS DATE_FROM_DMY 1 9 2012
+#ASSERT `the month a first deputy's pay is converted on` FALSE (DATE_FROM_DMY 1 6 2012) 2012 EQUALS DATE_FROM_DMY 1 6 2012
 
 §§ `60 תיקון סעיף 94 להסכם הכולל — גמול מחנך כיתה לסגן ראשון`
 
@@ -2435,20 +2497,40 @@ DECIDE `a kindergarten's hours that day` `day of the week` IS
 #ASSERT `a kindergarten teacher's position base` `a complementing kindergarten teacher` EQUALS 33.8
 
 -- (ב): §133א: an integration kindergarten teacher's week is an integration
--- teacher's (§19). §133ב(א): a mother kindergarten teacher may be absent a
--- whole day every two weeks, or half a day each week, without loss of pay
--- or position; (ב) one who by agreement, for the system's needs, is never
--- absent so in the whole year gets 10% more position that year, even above
--- 100%.
+-- teacher's (§19).
 @ref akn:art_75__para_b
 `an integration kindergarten teacher's week is an integration teacher's` MEANS TRUE
 
-GIVEN position IS A NUMBER, `took no absence all year` IS A BOOLEAN
-GIVETH A NUMBER
-DECIDE `a mother kindergarten teacher's position for the year` position `took no absence all year` IS
-    IF `took no absence all year` THEN position `increased by` (10%) ELSE position
+-- §133ב(א): a mother kindergarten teacher is entitled to be absent a whole
+-- working day once every two weeks, or instead half a working day once a
+-- week, with neither her pay nor her position cut for it. The text sets
+-- no time for the absence: a permission, with no deadline.
+@ref akn:art_75__para_b
+GIVEN `a mother kindergarten teacher` IS A BOOLEAN
+GIVETH A DEONTIC Party `completion agreement action`
+DECIDE `a mother kindergarten teacher's absence under §133ב` `a mother kindergarten teacher` IS
+    IF `a mother kindergarten teacher`
+    THEN PARTY `the teaching employee`
+         MAY   `be absent a whole working day once in two weeks, or half a working day once a week`
+    ELSE FULFILLED
 
-#ASSERT `a mother kindergarten teacher's position for the year` 1 TRUE EQUALS 1.1
+@ref akn:art_75__para_b
+`the pay or position cut for a mother kindergarten teacher's absence under §133ב` MEANS 0
+
+-- §133ב(ב): one who, by her consent and for the system's needs, is employed
+-- so that she takes no absence under (א) in the whole school year gets 10%
+-- more position that year, even above 100%. One who took none without both
+-- conditions gets no increase.
+@ref akn:art_75__para_b
+GIVEN position IS A NUMBER, `took no absence all year` IS A BOOLEAN, `employed so by her consent, for the system's needs` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `a mother kindergarten teacher's position for the year` position `took no absence all year` `employed so by her consent, for the system's needs` IS
+    IF `took no absence all year` AND `employed so by her consent, for the system's needs`
+    THEN position `increased by` (10%)
+    ELSE position
+
+#ASSERT `a mother kindergarten teacher's position for the year` 1 TRUE TRUE EQUALS 1.1
+#ASSERT `a mother kindergarten teacher's position for the year` 1 TRUE FALSE EQUALS 1
 
 -- (ג): §134 as replaced: age hours off the position base — an existing
 -- kindergarten teacher of 50 to 55 (not 55), 2 a week; of 55 and up, 4; a
