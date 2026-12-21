@@ -285,9 +285,13 @@ DECIDE `the Ofek 2022 supplement counts for` p IF
 -- 5.4's own rule does.
 @ref akn:art_5__para_5-5
 `the Ofek 2022 supplement is in the determining salary by section 8 and by 5.4` MEANS
-        `the determining salary counts it under section 8` `after the transition date of 31.7.2009` (`a supplement the Government states section 8 counts` FALSE)
+        `the determining salary counts it under section 8` `after the transition date of 31.7.2009` (`a supplement the Government states section 8 counts` `the agreement of 19.10.2022 was signed on or after 1.6.2023`)
     AND `the Ofek 2022 supplement counts for` `the determining salary of a budgetary pension in the agreement of 19.10.2022`
 
+`the agreement of 19.10.2022 was signed on or after 1.6.2023` MEANS
+    (DATE_FROM_DMY 19 10 2022) `is on or after` (DATE_FROM_DMY 1 6 2023)
+
+#ASSERT NOT `the agreement of 19.10.2022 was signed on or after 1.6.2023`
 #ASSERT `the Ofek 2022 supplement is in the determining salary by section 8 and by 5.4`
 
 @ref akn:art_5__para_5-6
@@ -580,22 +584,31 @@ DECIDE `the annex that pays escorting on a free or short day` d IS
 §§ `14 יום היערכות`
 
 -- 14.1: a teacher who took part in the preparation day (of up to six
--- hours) may leave undone up to two individual hours in the first week and
--- up to four stay hours (for work meetings) in the first two months: at
--- most six in all, and never more than the hours worked that day. "עד"
--- here caps a count of hours and takes the number in (the exception is
--- recorded under thresholds.until).
+-- hours) may leave undone up to two individual hours in the first week of
+-- the teacher's work in the school year (14.1.1) and up to four stay hours
+-- devoted to work meetings in its first two months (14.1.2): at most six in
+-- all, and never more than the hours worked that day. Hours left undone
+-- outside those windows are not covered. "עד" here caps a count of hours
+-- and takes the number in (the exception is recorded under
+-- thresholds.until).
 @ref akn:art_14 akn:art_14__para_14-1 akn:art_14__para_14-1/p2 akn:art_14__para_14-1__subpara_14-1-1 akn:art_14__para_14-1__subpara_14-1-2 akn:art_14__para_14-1/p3
-GIVEN `hours worked on the preparation day` IS A NUMBER, `individual hours left undone` IS A NUMBER, `stay hours left undone` IS A NUMBER
+GIVEN `hours worked on the preparation day` IS A NUMBER, `individual hours left undone` IS A NUMBER, `stay hours left undone` IS A NUMBER, `the individual hours left undone fall in the first week of the teacher's work in the school year` IS A BOOLEAN, `the stay hours left undone are work meetings in the first two months of the teacher's work in the school year` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `a teacher may leave these hours undone after a preparation day` `hours worked on the preparation day` `individual hours left undone` `stay hours left undone` IF
+DECIDE `a teacher may leave these hours undone after a preparation day` `hours worked on the preparation day` `individual hours left undone` `stay hours left undone` `the individual hours left undone fall in the first week of the teacher's work in the school year` `the stay hours left undone are work meetings in the first two months of the teacher's work in the school year` IF
         `individual hours left undone` AT MOST 2
+    AND (   `individual hours left undone` EQUALS 0
+         OR `the individual hours left undone fall in the first week of the teacher's work in the school year`)
     AND `stay hours left undone` AT MOST 4
+    AND (   `stay hours left undone` EQUALS 0
+         OR `the stay hours left undone are work meetings in the first two months of the teacher's work in the school year`)
     AND `individual hours left undone` PLUS `stay hours left undone` AT MOST `hours worked on the preparation day`
 
-#ASSERT `a teacher may leave these hours undone after a preparation day` 6 2 4
-#ASSERT NOT `a teacher may leave these hours undone after a preparation day` 5 2 4
-#ASSERT NOT `a teacher may leave these hours undone after a preparation day` 6 3 3
+#ASSERT `a teacher may leave these hours undone after a preparation day` 6 2 4 TRUE TRUE
+#ASSERT NOT `a teacher may leave these hours undone after a preparation day` 5 2 4 TRUE TRUE
+#ASSERT NOT `a teacher may leave these hours undone after a preparation day` 6 3 3 TRUE TRUE
+#ASSERT NOT `a teacher may leave these hours undone after a preparation day` 6 2 0 FALSE TRUE
+#ASSERT NOT `a teacher may leave these hours undone after a preparation day` 6 0 4 TRUE FALSE
+#ASSERT `a teacher may leave these hours undone after a preparation day` 6 0 4 FALSE TRUE
 
 -- 14.2: a kindergarten teacher's preparation day is held as one of the
 -- professional-development meetings with the inspector, in August, and
@@ -1199,8 +1212,8 @@ DECIDE `the school-role allowance` units `position share` `a principal` `fills t
 
 DECLARE `school-role action` IS ONE OF
     `set as a school role a role the base agreement already pays an allowance for`
-    `set the school roles and their units`
-    `set the key that allocates the units to each school`
+    `set the school roles and their units at the start of each school year`
+    `set the key that allocates the units to each school for every school year`
 
 -- 22.3: the allowance replaces none of the existing ones, and no role with
 -- an allowance of its own in the base agreement may be a school role.
@@ -1209,14 +1222,16 @@ DECLARE `school-role action` IS ONE OF
     PARTY `the principal`
     SHANT `set as a school role a role the base agreement already pays an allowance for`
 
--- 22.5 and 22.7: the roles and units are set at the start of every school
--- year, for a full year as a rule, and may differ from year to year; the
--- teacher has no right to go on in a role after the year (22.6).
+-- 22.5 and 22.7: the principal sets the roles and units at the start of
+-- every school year, for a full year as a rule, and they may differ from
+-- year to year; the teacher has no right to go on in a role after the year
+-- (22.6). "At the start of the school year, every year" says when and how
+-- often and sets no length, so the permission has no WITHIN (convention
+-- dates.no-deadline).
 @ref akn:art_22__para_22-5 akn:art_22__para_22-5/p2 akn:art_22__para_22-7
 `setting the school roles` MEANS
     PARTY `the principal`
-    MAY   `set the school roles and their units`
-    WITHIN 1
+    MAY   `set the school roles and their units at the start of each school year`
 
 `a school role carries over to the next school year` MEANS FALSE
 
@@ -1253,11 +1268,14 @@ DECIDE `the role allowances may all be paid` `role allowances` `one of them is a
 #ASSERT `the role allowances may all be paid` 3 TRUE FALSE
 #ASSERT NOT `the role allowances may all be paid` 3 FALSE FALSE
 
+-- 22.14: the Ministry sets the key every school year. "Every school year"
+-- says how often, not by when (convention dates.no-deadline).
 @ref akn:art_22__para_22-14
 `allocating the units` MEANS
     PARTY `the Ministry of Education`
-    MUST  `set the key that allocates the units to each school`
-    WITHIN 12
+    MUST  `set the key that allocates the units to each school for every school year`
+    -- no deadline, so no LEST (MMS-810); the text's breach:
+    -- LEST  BREACH BY `the Ministry of Education` BECAUSE "22.14: the Ministry sets the key allocating the units to each school every school year"
 
 §§ `23 שימור רמת מורכבות למנהל שהועבר`
 
@@ -1318,33 +1336,44 @@ DECIDE `the complexity level the table salary is by` p `the new school's level` 
 §§ `24–25 גמול שילוב וגמול פיצול — הסכמה עקרונית`
 
 DECLARE `19.10.2022 negotiation action` IS ONE OF
-    `set the number of included pupils and the integration allowance's rate`
-    `set the number of classes and the split allowance's rate`
+    `set, with the other party, the number of included pupils and the integration allowance's rate`
+    `set, with the other party, the number of classes and the split allowance's rate`
 
 -- §24: a percentage allowance for a class educator or kindergarten head in
 -- ordinary education whose class holds more than a number of included
 -- pupils (entitled to a personal basket, as §2 of the second schedule to
 -- the Special Education Law, 1988, means one); §25: for a teacher of many
--- classes. The parties set the numbers and rates by 1.9.2023 and no later
--- than 31.12.2023, within the budget allocated; the allowances are paid
--- from 1.9.2024. The deadline is the later date, in days from the signing.
+-- classes. The parties set the numbers and rates between them ("ייקבעו בין
+-- הצדדים") by 1.9.2023 and no later than 31.12.2023, within the budget
+-- allocated, so the duty is each party's; the allowances are paid from
+-- 1.9.2024. The deadline is the later date, in days from the signing.
 -- (The approved agreement of 29.6.2025, §21, freezes both in תשפ"ו.)
 `days from the signing to 31.12.2023` MEANS
     DATE_SERIAL (DATE_FROM_DMY 31 12 2023) MINUS DATE_SERIAL (DATE_FROM_DMY 19 10 2022)
 
 @ref akn:art_24 akn:art_24/p1 akn:art_24/p2
 `setting the integration allowance` MEANS
-    PARTY `the State`
-    MUST  `set the number of included pupils and the integration allowance's rate`
-    WITHIN `days from the signing to 31.12.2023`
-    LEST  BREACH BY `the State` BECAUSE "§24: the number of included pupils and the allowance's rate are set by 31.12.2023"
+    (PARTY `the State`
+     MUST  `set, with the other party, the number of included pupils and the integration allowance's rate`
+     WITHIN `days from the signing to 31.12.2023`
+     LEST  BREACH BY `the State` BECAUSE "§24: the parties set the number of included pupils and the allowance's rate by 31.12.2023")
+    RAND
+    (PARTY `the teachers' union`
+     MUST  `set, with the other party, the number of included pupils and the integration allowance's rate`
+     WITHIN `days from the signing to 31.12.2023`
+     LEST  BREACH BY `the teachers' union` BECAUSE "§24: the parties set the number of included pupils and the allowance's rate by 31.12.2023")
 
 @ref akn:art_25 akn:art_25/p1
 `setting the split allowance` MEANS
-    PARTY `the State`
-    MUST  `set the number of classes and the split allowance's rate`
-    WITHIN `days from the signing to 31.12.2023`
-    LEST  BREACH BY `the State` BECAUSE "§25: the number of classes and the allowance's rate are set by 31.12.2023"
+    (PARTY `the State`
+     MUST  `set, with the other party, the number of classes and the split allowance's rate`
+     WITHIN `days from the signing to 31.12.2023`
+     LEST  BREACH BY `the State` BECAUSE "§25: the parties set the number of classes and the allowance's rate by 31.12.2023")
+    RAND
+    (PARTY `the teachers' union`
+     MUST  `set, with the other party, the number of classes and the split allowance's rate`
+     WITHIN `days from the signing to 31.12.2023`
+     LEST  BREACH BY `the teachers' union` BECAUSE "§25: the parties set the number of classes and the allowance's rate by 31.12.2023")
 
 `the integration and split allowances are paid from` MEANS DATE_FROM_DMY 1 9 2024
 
@@ -1442,6 +1471,18 @@ DECIDE `chapter D applies to an employee on` t IF
 -- follow-up committee set up on 15.4.2002. Amounts in millions of shekels.
 @ref akn:art_28 akn:art_28/p1
 `the further yearly budget of the welfare fund` MEANS 17
+
+`the further yearly budget of the welfare fund is transferred from` MEANS `1 September 2023`
+
+GIVEN d IS A DATE
+GIVETH A NUMBER
+DECIDE `the further budget of the welfare fund for the year beginning` d IS
+    IF d `is on or after` `the further yearly budget of the welfare fund is transferred from`
+    THEN `the further yearly budget of the welfare fund`
+    ELSE 0
+
+#ASSERT `the further budget of the welfare fund for the year beginning` `1 September 2023` EQUALS 17
+#ASSERT `the further budget of the welfare fund for the year beginning` (DATE_FROM_DMY 1 9 2022) EQUALS 0
 
 §§ `29 ימי חופשה`
 
@@ -1568,7 +1609,7 @@ DECIDE `the days carried to the next year` `days not taken at the end of the yea
 §§ `30 חוזים מיוחדים`
 
 DECLARE `data action` IS ONE OF
-    `send the union the share of employees on special contracts by district and institution`
+    `send the union, every January, the share of employees on special contracts by district and institution`
 
 -- ¶1: the collective agreements between the parties, and every other
 -- arrangement, practice or provision for teaching employees, do not apply
@@ -1581,18 +1622,24 @@ GIVETH A BOOLEAN
 DECIDE `the collective agreements apply to the employee` `employed on a special contract under the letter of 19.10.2022` IF
     NOT `employed on a special contract under the letter of 19.10.2022`
 
+-- ¶2 names a month of every year, not a length from an event the rule can
+-- count from, so the duty carries the month in its action and its number
+-- beside it, and has no WITHIN (convention dates.no-deadline).
 @ref akn:art_30/p2
 `the yearly data on special contracts` MEANS
     PARTY `the State`
-    MUST  `send the union the share of employees on special contracts by district and institution`
-    WITHIN 31
+    MUST  `send the union, every January, the share of employees on special contracts by district and institution`
+    -- no deadline, so no LEST (MMS-810); the text's breach:
+    -- LEST  BREACH BY `the State` BECAUSE "§30: every January the data on special contracts go to the union"
+
+`the month the yearly data on special contracts are sent` MEANS 1
 
 §§ `31 שכר מנהלים וסגני מנהלים ראשונים — שכר גלובאלי`
 
 DECLARE `claim action` IS ONE OF
     `raise a claim about the managers' global salary`
     `raise further economic demands for 1.1.2020–31.12.2026`
-    `strike or lock out over a matter this agreement settles`
+    `strike, lock out or otherwise disrupt work in an organised way, itself or by any of its units, over a matter this agreement settles`
 
 @ref akn:art_31 akn:art_31__para_31-1
 `the managers' salary pays for all their management work, whenever it is done` MEANS TRUE
@@ -1604,25 +1651,44 @@ DECLARE `claim action` IS ONE OF
 
 §§ `32 מיצוי תביעות`
 
--- 32.1: the agreement exhausts every claim for 1.1.2020–31.12.2026, save the
--- numbers and rates of §§24–25, within their budget, on which the parties
--- negotiate. 32.2: the exhaustion provisions already binding stand.
+-- 32.1: the agreement exhausts every claim of both parties for
+-- 1.1.2020–31.12.2026, and no further economic demands for the period are
+-- negotiated; save the numbers and rates of §§24–25, within their budget,
+-- on which the parties negotiate: there the exhaustion bars nothing, and
+-- the duty to set them is §§24–25's (`setting the integration allowance`,
+-- `setting the split allowance`). 32.2: the exhaustion provisions already
+-- binding stand.
 @ref akn:art_32 akn:art_32__para_32-1 akn:art_32__para_32-1/p2 akn:art_32__para_32-2
-`no further economic demands` MEANS
-    PARTY `the teachers' union`
-    SHANT `raise further economic demands for 1.1.2020–31.12.2026`
+GIVEN `the demand is about the numbers and rates of the §§24–25 allowances, within their budget` IS A BOOLEAN
+GIVETH A DEONTIC Party `claim action`
+DECIDE `no further economic demands` `the demand is about the numbers and rates of the §§24–25 allowances, within their budget` IS
+    IF `the demand is about the numbers and rates of the §§24–25 allowances, within their budget`
+    THEN FULFILLED
+    ELSE (PARTY `the State`
+          SHANT `raise further economic demands for 1.1.2020–31.12.2026`)
+         RAND
+         (PARTY `the teachers' union`
+          SHANT `raise further economic demands for 1.1.2020–31.12.2026`)
 
 `this agreement takes away from the exhaustion provisions already binding` MEANS FALSE
 
 §§ `33 שקט תעשייתי`
 
+-- 33.1: in the agreement's period (§3) neither party, nor any of its
+-- units, takes a strike or lock-out, whole or partial, or any other
+-- organised harm to the work over the matters this agreement settles;
+-- §§24–25 take nothing from it.
 @ref akn:art_33 akn:art_33__para_33-1
-`industrial peace` MEANS
-    (PARTY `the State`
-     SHANT `strike or lock out over a matter this agreement settles`)
-    RAND
-    (PARTY `the teachers' union`
-     SHANT `strike or lock out over a matter this agreement settles`)
+GIVEN d IS A DATE
+GIVETH A DEONTIC Party `claim action`
+DECIDE `industrial peace` d IS
+    IF `in the agreement's period` d
+    THEN (PARTY `the State`
+          SHANT `strike, lock out or otherwise disrupt work in an organised way, itself or by any of its units, over a matter this agreement settles`)
+         RAND
+         (PARTY `the teachers' union`
+          SHANT `strike, lock out or otherwise disrupt work in an organised way, itself or by any of its units, over a matter this agreement settles`)
+    ELSE FULFILLED
 
 @ref akn:art_33__para_33-2
 `this agreement takes away from the industrial-peace provisions already binding` MEANS FALSE
