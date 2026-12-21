@@ -51,7 +51,7 @@ DECLARE `2016 agreement action` IS ONE OF
     `agree how the 1.1.2018 allocation is made`
     `negotiate the mutual claims for the period from 1.1.2016`
     `negotiate further economic demands for the 2016 agreement's period`
-    `strike, lock out or disrupt work over a matter the 2016 agreement settles`
+    `strike, lock out or disrupt work over a matter the 2016 agreement settles or over §5(ב)'s negotiation`
 
 § `הסכם 2016 — 22.2.2016`
 
@@ -231,11 +231,17 @@ GIVETH A `manner the 1.1.2018 allocation is made in`
 DECIDE `how the 1.1.2018 allocation is made` `the parties agreed by 1.1.2018` IS
     IF `the parties agreed by 1.1.2018` THEN `as the parties agreed in the agreement of 22.2.2016` ELSE `a percentage pay supplement`
 
+-- The manner is agreed "בין הצדדים": the State and the union together,
+-- each free to agree until the allocation's day.
 @ref akn:art_5__para_a__subpara_3
 `agreeing on the 1.1.2018 allocation` MEANS
-    PARTY `the State`
-    MAY   `agree how the 1.1.2018 allocation is made`
-    WITHIN DATE_SERIAL (DATE_FROM_DMY 1 1 2018) MINUS DATE_SERIAL `the 2016 agreement was signed on`
+    (PARTY `the State`
+     MAY   `agree how the 1.1.2018 allocation is made`
+     WITHIN DATE_SERIAL (DATE_FROM_DMY 1 1 2018) MINUS DATE_SERIAL `the 2016 agreement was signed on`)
+    RAND
+    (PARTY `the teachers' union`
+     MAY   `agree how the 1.1.2018 allocation is made`
+     WITHIN DATE_SERIAL (DATE_FROM_DMY 1 1 2018) MINUS DATE_SERIAL `the 2016 agreement was signed on`)
 
 -- (א) ¶2: "uniform shekel": every teaching employee the agreement covers is
 -- entitled, for the same period of work, to the same amount as every other
@@ -294,21 +300,23 @@ DECLARE `component of the 2016 salary base` HAS
     `paid on a monthly, weekly or daily basis` IS A BOOLEAN
     `paid in the month of 2015`             IS A NUMBER @desc the month of 2015 it was paid in, 1 to 12; any other value for a month outside 2015
     `component amount`                     IS A NUMBER
+    `counted though first paid after December 2015` IS A BOOLEAN @desc for a component first paid after December 2015: the parties agreed it counts in the base (§6(ב) "אלא אם יוסכם אחרת"); FALSE for every other component
 
 -- (א): the base is the monthly average, over the twelve months January to
 -- December 2015, of the combined salary, every supplement computed on it,
 -- supplement 94 and supplement 87, save supplements not paid on a monthly,
 -- weekly or daily basis. (ב): only those components, and only as paid in
 -- those months; a component first paid after December 2015 is not in it,
--- unless the parties agree otherwise.
+-- unless the parties agree otherwise: then it counts as they agreed.
 @ref akn:art_6__para_a akn:art_6__para_a/p2 akn:art_6__para_b
 GIVEN c IS A `component of the 2016 salary base`
 GIVETH A BOOLEAN
 DECIDE `counts in the 2016 salary base` c IF
         NOT c's `component kind` EQUALS `another component in the agreement of 22.2.2016`
     AND c's `paid on a monthly, weekly or daily basis`
-    AND c's `paid in the month of 2015` AT LEAST 1
-    AND c's `paid in the month of 2015` AT MOST 12
+    AND (    (    c's `paid in the month of 2015` AT LEAST 1
+              AND c's `paid in the month of 2015` AT MOST 12)
+         OR  c's `counted though first paid after December 2015`)
 
 GIVEN cs IS A LIST OF `component of the 2016 salary base`
 GIVETH A NUMBER
@@ -319,11 +327,14 @@ DECIDE `the 2016 salary base` cs IS
 -- A year of a combined salary of 10,000 and supplement 94 of 300, and a
 -- yearly grant: a base of 10,300; a component first paid in 2016 is out.
 `a year of the 2016 salary base` MEANS
-    append (map (GIVEN m YIELD `component of the 2016 salary base` `the combined salary in the agreement of 22.2.2016` TRUE m 10000) (LIST 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12))
-           (append (map (GIVEN m YIELD `component of the 2016 salary base` `supplement 94 in the agreement of 22.2.2016` TRUE m 300) (LIST 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12))
-                   (LIST `component of the 2016 salary base` `a supplement computed on the combined salary` FALSE 6 1200,
-                         `component of the 2016 salary base` `a supplement computed on the combined salary` TRUE 13 500))
+    append (map (GIVEN m YIELD `component of the 2016 salary base` `the combined salary in the agreement of 22.2.2016` TRUE m 10000 FALSE) (LIST 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12))
+           (append (map (GIVEN m YIELD `component of the 2016 salary base` `supplement 94 in the agreement of 22.2.2016` TRUE m 300 FALSE) (LIST 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12))
+                   (LIST `component of the 2016 salary base` `a supplement computed on the combined salary` FALSE 6 1200 FALSE,
+                         `component of the 2016 salary base` `a supplement computed on the combined salary` TRUE 13 500 FALSE))
 #ASSERT `the 2016 salary base` `a year of the 2016 salary base` EQUALS 10300
+-- The same new component, the parties having agreed it counts: it does.
+#ASSERT `counts in the 2016 salary base` (`component of the 2016 salary base` `a supplement computed on the combined salary` TRUE 13 500 TRUE)
+#ASSERT NOT `counts in the 2016 salary base` (`component of the 2016 salary base` `a supplement computed on the combined salary` TRUE 13 500 FALSE)
 
 -- The cost of an allocation, in shekels a month: its rate of the base.
 GIVEN a IS A `2016 allocation`, `the salary base` IS A NUMBER
@@ -512,10 +523,10 @@ DECIDE `the grade under §8 of the 2016 agreement on` t d IS
 @ref akn:art_9__para_c akn:art_9__para_c/p2 akn:art_9__para_c/p3
 `industrial peace under the 2016 agreement` MEANS
     (PARTY `the State`
-     SHANT `strike, lock out or disrupt work over a matter the 2016 agreement settles`)
+     SHANT `strike, lock out or disrupt work over a matter the 2016 agreement settles or over §5(ב)'s negotiation`)
     RAND
     (PARTY `the teachers' union`
-     SHANT `strike, lock out or disrupt work over a matter the 2016 agreement settles`)
+     SHANT `strike, lock out or disrupt work over a matter the 2016 agreement settles or over §5(ב)'s negotiation`)
 
 -- (ד): the union's notice of a labour dispute of 6.12.2015 is void.
 @ref akn:art_9__para_d
