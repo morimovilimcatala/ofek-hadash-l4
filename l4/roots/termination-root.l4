@@ -6,8 +6,9 @@
 --
 -- What it composes: takanon §1.28 (who signs, the 31 May deadline, the bars
 -- of the Women's Employment Law, the right to severance and its amount),
--- the procedure section §1.28 names for the stage (§3.5 for primary is
--- wired; the others are named), the Oz agreement's §49 and annex ה' for a
+-- the procedure section §1.28 names for each stage (§3.5, which §2.1.5
+-- applies to kindergartens too; §5.5; §6.5; §7.3.4 and §7.6.4 for the
+-- management posts), the Oz agreement's §49 and annex ה' for a
 -- permanent Oz teacher dismissed for pedagogical reasons, and the two
 -- statutes whose floors apply: the Advance Notice Law (days of notice) and
 -- the Severance Pay Law (§12's amount, §31: the larger governs).
@@ -21,6 +22,10 @@ IMPORT prelude
 IMPORT vocabulary
 IMPORT `takanon-1-28`
 IMPORT `takanon-3-5`
+IMPORT `takanon-5-5`
+IMPORT `takanon-6-5`
+IMPORT `takanon-7-3`
+IMPORT `takanon-7-6`
 IMPORT `oz-founding-49`
 IMPORT `advance-notice-law`
 IMPORT `severance-pay-law`
@@ -42,6 +47,10 @@ DECLARE `termination case` HAS
     `the council finds the work deficient` IS A BOOLEAN @desc the council of supervisors' finding (§3.5ב.3)
     `already warned by the director-general` IS A BOOLEAN
     `improved in the year after the warning` IS A BOOLEAN
+    `proposed by the supervision`          IS A BOOLEAN @desc the supervisor asks for the dismissal (§5.5(3)(ג)), or the general supervisor's own initiative (§6.5.12(א))
+    `proposed by the principal or owner with the supervisor's consent` IS A BOOLEAN @desc §6.5.12(א)
+    `a deputy principal`                   IS A BOOLEAN @desc for the management posts: a deputy (§7.3.4), else a principal (§7.6.4)
+    `within the school year`               IS A BOOLEAN @desc for a deputy in trial: the removal falls within a school year, not at its end (§7.3.4(3)-(4))
     `day of the dismissal notice`          IS A NUMBER @desc day of the calendar year (1 January = 1), as §1.28 counts it
     `months of work completed`             IS A NUMBER
     `paid monthly`                         IS A BOOLEAN @desc on a salary, not a wage
@@ -61,8 +70,9 @@ DECLARE `termination answer` HAS
     `31 May is the last day for the notice` IS A MAYBE BOOLEAN @desc §1.28.2.1ג
     `the notice is in time`               IS A MAYBE BOOLEAN @desc by 31 May where that deadline applies
     `the dismissal is barred`             IS A MAYBE BOOLEAN @desc §1.28.2.1ט, which brings in the Women's Employment Law
-    `the next step for a tenured primary teacher` IS A MAYBE `council outcome` @desc §3.5ב.3; nothing outside that case
-    `may be proposed for dismissal`       IS A MAYBE BOOLEAN @desc §3.5ב.6 for a tenured primary teacher; nothing outside that case
+    `the next step for a tenured primary teacher` IS A MAYBE `council outcome` @desc §3.5ב.3, for a primary or kindergarten teacher (§2.1.5); nothing outside that case
+    `may be proposed for dismissal`       IS A MAYBE BOOLEAN @desc a tenured teacher dismissed for pedagogical reasons, by the stage's rule: §3.5ב.6 (primary, and kindergarten by §2.1.5), §5.5(3)(ג) (middle), §6.5.12(א) (post-primary); a warning first in each; nothing elsewhere
+    `who may remove from the management post` IS A MAYBE `removal from a management post` @desc §7.3.4(3)-(5) for a deputy, §7.6.4(17) for a principal; nothing outside the management posts
     `days of notice the law asks`         IS A MAYBE NUMBER @desc the Advance Notice Law, §§3-5
     `days of notice the takanon gives`    IS A MAYBE NUMBER @desc from the notice to 1 September, where the 31 May deadline applies
     `the notice meets the law`            IS A MAYBE BOOLEAN @desc asked of every kind only
@@ -71,6 +81,11 @@ DECLARE `termination answer` HAS
     `severance by the Severance Pay Law`  IS A MAYBE NUMBER @desc §12
     `severance owed`                      IS A MAYBE NUMBER @desc every kind: the larger, §31; one kind: that kind's; nothing owed without the right
     `not answered here`                   IS A LIST OF STRING @desc what the question needs and the instruments asked, as this root composes them, do not answer
+
+@desc Who may remove a teaching employee from a management post.
+DECLARE `removal from a management post` IS ONE OF
+    `a deputy's removal under §7.3.4` HAS `deputy removed by` IS A `removal authority`
+    `a principal's removal under §7.6.4` HAS `principal removed by` IS A Party
 
 §§ `הכללים`
 
@@ -95,7 +110,7 @@ DECIDE `the §1.28 dismissal case of` c IS
 GIVEN c IS A `termination case`
 GIVETH A BOOLEAN
 DECIDE `a tenured primary teacher dismissed pedagogically` c IF
-        c's `stage` EQUALS `primary in takanon §1.28`
+        (c's `stage` EQUALS `primary in takanon §1.28` OR c's `stage` EQUALS `kindergarten in takanon §1.28`)
     AND c's `tenured`
     AND c's `for pedagogical reasons`
 
@@ -118,17 +133,50 @@ GIVETH A BOOLEAN
 DECIDE `the 31 May deadline applies to` c IF
     `31 May is the last day for dismissal of` (c's `stage`) (c's `tenured` OR c's `on probation`)
 
+-- Each stage's rule on whether a warned, tenured teacher may now be
+-- proposed for pedagogical dismissal; a warning comes first in each
+-- (§3.5ב.6, §5.5(3)(א), §6.5.11-12). The Oz annex ה' has its own stages.
+GIVEN c IS A `termination case`
+GIVETH A MAYBE BOOLEAN
+DECIDE `the stage's rule on proposing the dismissal of` c IS
+    IF NOT (c's `tenured` AND c's `for pedagogical reasons`)
+    THEN NOTHING
+    ELSE CONSIDER c's `stage`
+         WHEN `kindergarten in takanon §1.28` THEN JUST `by §3.5`
+         WHEN `primary in takanon §1.28`      THEN JUST `by §3.5`
+         WHEN `middle school`                 THEN
+             JUST (c's `already warned by the director-general`
+                   AND `dismissal proceeds under the procedure` (c's `improved in the year after the warning`) (c's `proposed by the supervision`))
+         WHEN `post-primary in takanon §1.28` THEN
+             IF `Oz §49 sets the procedure for` c
+             THEN NOTHING
+             ELSE JUST (c's `already warned by the director-general`
+                        AND `dismissal of a warned permanent teacher may be proposed`
+                                (c's `improved in the year after the warning`)
+                                (c's `proposed by the supervision`)
+                                (c's `proposed by the principal or owner with the supervisor's consent`))
+         OTHERWISE NOTHING
+    WHERE
+        `by §3.5` MEANS
+                c's `already warned by the director-general`
+            AND `a tenured teacher may be proposed for dismissal` (c's `improved in the year after the warning`)
+
+GIVEN c IS A `termination case`
+GIVETH A MAYBE `removal from a management post`
+DECIDE `the removal from the management post of` c IS
+    IF NOT (c's `stage` EQUALS `management posts`)
+    THEN NOTHING
+    ELSE IF c's `a deputy principal`
+         THEN JUST (`a deputy's removal under §7.3.4` (`who may remove the deputy` (NOT c's `tenured`) (c's `within the school year`)))
+         ELSE JUST (`a principal's removal under §7.6.4` `who grants tenure or dismisses from management`)
+
 GIVEN c IS A `termination case`
 GIVETH A LIST OF STRING
 DECIDE `what is not composed for` c IS
-    `the stage's procedure`
-    WHERE
-        `the stage's procedure` MEANS
-            IF  (c's `stage` EQUALS `primary in takanon §1.28`)
-             OR (c's `stage` EQUALS `post-primary in takanon §1.28` AND c's `under the Oz agreement` AND c's `for pedagogical reasons`)
-            THEN LIST "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
-            ELSE LIST "the steps of the stage's own procedure (its section is named; its rules are not composed here)",
-                      "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
+    IF `Oz §49 sets the procedure for` c
+    THEN LIST "the stages of Oz annex ה' (they are encoded in its own file, not composed here)",
+              "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
+    ELSE LIST "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
 
 GIVEN c IS A `termination case`
 GIVETH A BOOLEAN
@@ -158,6 +206,14 @@ DECIDE `Oz §49 sets the procedure for` c IF
     AND c's `for pedagogical reasons`
     AND `the pedagogical dismissal procedure section 49 sets for` (c's `tenured`) EQUALS JUST `the Ministry's procedure annexed as annex ה'`
 
+-- §1.28.2.1's list, with §3.5 after §2.1.5, which applies it to kindergartens.
+GIVEN c IS A `termination case`
+GIVETH A LIST OF STRING
+DECIDE `the takanon's sections for` c IS
+    IF c's `stage` EQUALS `kindergarten in takanon §1.28`
+    THEN append (`the takanon sections on dismissal at` (c's `stage`)) (LIST "3.5")
+    ELSE `the takanon sections on dismissal at` (c's `stage`)
+
 -- The sections that set the procedure, by the instruments asked: the
 -- takanon's list; the agreements' §49 where it applies; every kind, §49 in
 -- place of §6.5 where it applies.
@@ -166,8 +222,8 @@ GIVETH A LIST OF STRING
 DECIDE `the procedure sections asked for` c IS
     CONSIDER c's `the instruments asked`
     WHEN `every collection, with precedence` THEN
-        IF `Oz §49 sets the procedure for` c THEN `Oz §49 and annex ה'` ELSE `the takanon sections on dismissal at` (c's `stage`)
-    WHEN `the takanon alone` THEN `the takanon sections on dismissal at` (c's `stage`)
+        IF `Oz §49 sets the procedure for` c THEN `Oz §49 and annex ה'` ELSE `the takanon's sections for` c
+    WHEN `the takanon alone` THEN `the takanon's sections for` c
     WHEN `the agreements alone` THEN
         IF `Oz §49 sets the procedure for` c THEN `Oz §49 and annex ה'` ELSE EMPTY
     OTHERWISE EMPTY
@@ -204,10 +260,9 @@ DECIDE `the dismissal under the law` c IS
             THEN JUST (`the council's outcome` (c's `the council finds the work deficient`) (c's `already warned by the director-general`))
             ELSE NOTHING
         `may be proposed for dismissal`       IS
-            IF `the takanon is asked for` c AND `a tenured primary teacher dismissed pedagogically` c
-            THEN JUST (    c's `already warned by the director-general`
-                       AND `a tenured teacher may be proposed for dismissal` (c's `improved in the year after the warning`))
-            ELSE NOTHING
+            IF `the takanon is asked for` c THEN `the stage's rule on proposing the dismissal of` c ELSE NOTHING
+        `who may remove from the management post` IS
+            IF `the takanon is asked for` c THEN `the removal from the management post of` c ELSE NOTHING
         `days of notice the law asks`         IS IF `the statutes are asked for` c THEN JUST `the law's days` ELSE NOTHING
         `days of notice the takanon gives`    IS
             IF `the takanon is asked for` c AND `the 31 May deadline applies to` c THEN JUST `the takanon's days` ELSE NOTHING

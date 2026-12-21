@@ -92,8 +92,10 @@ it, whether the Women's Employment Law bars it, the next step for a tenured
 primary teacher (§3.5), the days of notice the Advance Notice Law asks
 against the days the takanon gives, and the severance owed (takanon §1.28
 against the Severance Pay Law §12, the larger governing); asked of one
-kind, only that kind's answer, to compare the agreements with the takanon. It composes the
-§3.5 procedure for primary and Oz §49 for a permanent Oz teacher; the other
-stages' procedures (§§2.1.5, 5.5, 6.5, 7.3.4, 7.6.4) are named, and wiring
-each is the next step. A dismissal for misconduct is under the Civil
+kind, only that kind's answer, to compare the agreements with the takanon. It composes every stage's
+procedure §1.28 names: §3.5 for primary and, by §2.1.5, kindergarten
+teachers; §5.5 for middle schools; §6.5 for post-primary, or Oz §49 and
+annex ה' for a permanent Oz teacher; §7.3.4 and §7.6.4 for who may remove a
+deputy or a principal. The stages inside Oz annex ה' are encoded in its own
+file and not composed here. A dismissal for misconduct is under the Civil
 Service (Discipline) Law, outside the corpus.
