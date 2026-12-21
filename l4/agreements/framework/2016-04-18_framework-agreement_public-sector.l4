@@ -410,6 +410,7 @@ DECLARE `2016 framework pay component` HAS
     `paid monthly, weekly or daily`               IS A BOOLEAN
     `updated by the cost-of-living agreements`    IS A BOOLEAN
     `set to grow at the framework's rates`        IS A BOOLEAN
+    `has an updating mechanism of its own`        IS A BOOLEAN @desc "יש להן מנגנון עדכון אחר"; growing at the framework's rates is not one (6.1(2) ¶2)
     `an expense reimbursement`                    IS A BOOLEAN
     `paid in 2015`                                IS A BOOLEAN
     `first paid after December 2015`              IS A BOOLEAN
@@ -426,7 +427,18 @@ DECIDE `in the base of the 2016 framework cost frame` c IF
     AND (c's `paid in 2015` OR (c's `first paid after December 2015` AND c's `agreed into the base`))
     AND (   c's `one of 6.2's three`
          OR (    c's `paid monthly, weekly or daily`
-             AND (c's `updated by the cost-of-living agreements` OR c's `set to grow at the framework's rates`)))
+             AND NOT `left out as updated by a mechanism of its own, under 2016` c))
+
+-- 6.1(2) and 12.1(ב)(2): out only where it is NOT updated by the
+-- cost-of-living agreements AND has another mechanism; one with no
+-- updating mechanism at all stays in. One set to grow at the framework's
+-- rates has no other mechanism (6.1(2) ¶2).
+GIVEN c IS A `2016 framework pay component`
+GIVETH A BOOLEAN
+DECIDE `left out as updated by a mechanism of its own, under 2016` c IF
+        NOT c's `updated by the cost-of-living agreements`
+    AND c's `has an updating mechanism of its own`
+    AND NOT c's `set to grow at the framework's rates`
 
 GIVEN `the twelve months of 2015` IS A LIST OF NUMBER
 GIVETH A NUMBER
@@ -539,10 +551,42 @@ GIVETH A BOOLEAN
 DECIDE `a special supplement of the 2016 framework` c `the minimum-wage top-up` IF
         NOT c's `counted for the hour value`
     AND c's `paid monthly, weekly or daily`
-    AND c's `updated by the cost-of-living agreements`
+    AND NOT `left out as updated by a mechanism of its own, under 2016` c
     AND NOT `the minimum-wage top-up`
     AND NOT c's `bound to the hour value or the pension salary`
     AND NOT c's `an expense reimbursement`
+
+-- A fixed monthly supplement with no updating mechanism at all, outside
+-- the hour value, is in 6.1's base and is a special supplement of 9.1; one
+-- with a mechanism of its own is neither.
+`a fixed supplement with no mechanism, for 2016` MEANS `2016 framework pay component` WITH
+    `paid monthly, weekly or daily`               IS TRUE
+    `updated by the cost-of-living agreements`    IS FALSE
+    `set to grow at the framework's rates`        IS FALSE
+    `has an updating mechanism of its own`        IS FALSE
+    `an expense reimbursement`                    IS FALSE
+    `paid in 2015`                                IS TRUE
+    `first paid after December 2015`              IS FALSE
+    `agreed into the base`                        IS FALSE
+    `counted for the hour value`                  IS FALSE
+    `bound to the hour value or the pension salary` IS FALSE
+    `one of 6.2's three`                          IS FALSE
+`a supplement with a mechanism of its own, for 2016` MEANS `2016 framework pay component` WITH
+    `paid monthly, weekly or daily`               IS TRUE
+    `updated by the cost-of-living agreements`    IS FALSE
+    `set to grow at the framework's rates`        IS FALSE
+    `has an updating mechanism of its own`        IS TRUE
+    `an expense reimbursement`                    IS FALSE
+    `paid in 2015`                                IS TRUE
+    `first paid after December 2015`              IS FALSE
+    `agreed into the base`                        IS FALSE
+    `counted for the hour value`                  IS FALSE
+    `bound to the hour value or the pension salary` IS FALSE
+    `one of 6.2's three`                          IS FALSE
+#ASSERT `in the base of the 2016 framework cost frame` `a fixed supplement with no mechanism, for 2016`
+#ASSERT `a special supplement of the 2016 framework` `a fixed supplement with no mechanism, for 2016` FALSE
+#ASSERT NOT `in the base of the 2016 framework cost frame` `a supplement with a mechanism of its own, for 2016`
+#ASSERT NOT `a special supplement of the 2016 framework` `a supplement with a mechanism of its own, for 2016` FALSE
 
 -- 9.2: each special supplement is updated on the frame's own days and to
 -- its own figures — 1% from 1.7.2016, completed to 2.75% from 1.3.2017, to
@@ -577,10 +621,12 @@ DECIDE `a special supplement of 2016 on` d `the base sum` IS
 `the 2016 shekel supplement starts on` MEANS DATE_FROM_DMY 1 7 2016
 `the share of the base C takes for the 2016 shekel supplement` MEANS 1%
 
-GIVEN `the group's base without the special supplements` IS A NUMBER
+-- The share is 1%, save the social workers' 0.79% (§21, below).
+GIVEN `the group is the social workers` IS A BOOLEAN
+      `the group's base without the special supplements` IS A NUMBER
 GIVETH A NUMBER
-DECIDE `C of the 2016 shekel supplement` `the group's base without the special supplements` IS
-    `the share of the base C takes for the 2016 shekel supplement` TIMES `the group's base without the special supplements`
+DECIDE `C of the 2016 shekel supplement` `the group is the social workers` `the group's base without the special supplements` IS
+    `the share of the base C takes for the 2016 shekel supplement, for` `the group is the social workers` TIMES `the group's base without the special supplements`
 
 GIVEN C IS A NUMBER
       `the group's full-position months in 2015` IS A NUMBER @desc A per shekel of the supplement
@@ -590,12 +636,12 @@ DECIDE `the shekel sum that makes A + B = C` C `the group's full-position months
     C DIVIDED BY (`the group's full-position months in 2015` PLUS `the growth of 6.2(1)–(2) per shekel`)
 
 `an example group's 2016 shekel supplement` MEANS
-    `the shekel sum that makes A + B = C` (`C of the 2016 shekel supplement` 12000000) 1500 100
+    `the shekel sum that makes A + B = C` (`C of the 2016 shekel supplement` FALSE 12000000) 1500 100
 
 `the example's A + B` MEANS
     `an example group's 2016 shekel supplement` TIMES 1500 PLUS `an example group's 2016 shekel supplement` TIMES 100
 
-#ASSERT `the example's A + B` EQUALS `C of the 2016 shekel supplement` 12000000
+#ASSERT `the example's A + B` EQUALS `C of the 2016 shekel supplement` FALSE 12000000
 
 -- 10.3: a part-time employee has it in proportion to his position.
 @ref akn:art_10__para_10-3
@@ -1423,6 +1469,17 @@ DECIDE `what a youth-education employee has from the 2016 framework` `the rise u
 
 #ASSERT `the social workers' 2016 frame` EQUALS 7.29%
 #ASSERT 1% MINUS `the expertise-pay cut of the 2016 frame` EQUALS 0.79%
+
+-- "בהגדרה C שבסעיף 10 לעיל במקום 1% יבוא 0.79% לגבי העובדים האמורים".
+GIVEN `the group is the social workers` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `the share of the base C takes for the 2016 shekel supplement, for` `the group is the social workers` IS
+    IF `the group is the social workers`
+    THEN `the share of the base C takes for the 2016 shekel supplement` MINUS `the expertise-pay cut of the 2016 frame`
+    ELSE `the share of the base C takes for the 2016 shekel supplement`
+
+#ASSERT `C of the 2016 shekel supplement` TRUE 1000000 EQUALS 7900
+#ASSERT `C of the 2016 shekel supplement` FALSE 1000000 EQUALS 10000
 
 -- §22: 22.1 the talks on the structure of employment go on; 22.2 the
 -- parties will cooperate to improve the service; 22.3 these matters are
