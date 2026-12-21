@@ -305,6 +305,7 @@ DECLARE `2001 framework pay component` HAS
     `the 2001 component is paid monthly, weekly or daily` IS A BOOLEAN
     `the 2001 component is updated by the cost-of-living agreements` IS A BOOLEAN @desc false where it has a mechanism of its own
     `the 2001 component is counted for the hour value` IS A BOOLEAN
+    `the 2001 component is paid by the supplement's payment date` IS A BOOLEAN @desc a cost-of-living increment paid up to the day the supplement of §3 is paid ("המשולמת עד מועד תשלום התוספת"); a later one is not; true of the combined salary and the seniority supplement
 
 GIVEN c IS A `2001 framework pay component`
 GIVETH A BOOLEAN
@@ -318,7 +319,8 @@ GIVEN c IS A `2001 framework pay component`
 GIVETH A BOOLEAN
 DECIDE `in the base of the 2001 framework supplement` c IF
         NOT `one of 3.3.1–3.3.4` c
-    AND (   c's `the 2001 component's kind` EQUALS `the combined salary, the seniority supplement or a cost-of-living increment, for 2001`
+    AND (   (    c's `the 2001 component's kind` EQUALS `the combined salary, the seniority supplement or a cost-of-living increment, for 2001`
+             AND c's `the 2001 component is paid by the supplement's payment date`)
          OR c's `the 2001 component is counted for the hour value`)
 
 -- 3.4: a claim of the Histadrut that a supplement of 3.3.1–3.3.4 belongs
@@ -441,10 +443,16 @@ DECIDE `in a grade 5.2 lists` `his scale` `his grade is in his scale's span in 5
 -- offset from when he stops being owed the completion; 5.5.3 not offset
 -- while the completion is paid again.
 @ref akn:art_5__para_5-4 akn:art_5__para_5-5
-GIVEN `hour-value pay on the eve of the rise` IS A NUMBER, `hour-value pay after the rise` IS A NUMBER
+GIVEN `his scale` IS A STRING
+      `his grade was in his scale's span in 5.2` IS A BOOLEAN
+      `he rose past the span's top grade` IS A BOOLEAN @desc to a grade above the maximum 5.2's table prints for his scale
+      `hour-value pay on the eve of the rise` IS A NUMBER
+      `hour-value pay after the rise` IS A NUMBER
 GIVETH A NUMBER
-DECIDE `the 2001 framework personal supplement` `hour-value pay on the eve of the rise` `hour-value pay after the rise` IS
-    `not below zero` (`hour-value pay on the eve of the rise` MINUS `hour-value pay after the rise`)
+DECIDE `the 2001 framework personal supplement` `his scale` `his grade was in his scale's span in 5.2` `he rose past the span's top grade` `hour-value pay on the eve of the rise` `hour-value pay after the rise` IS
+    IF `in a grade 5.2 lists` `his scale` `his grade was in his scale's span in 5.2` AND `he rose past the span's top grade`
+    THEN `not below zero` (`hour-value pay on the eve of the rise` MINUS `hour-value pay after the rise`)
+    ELSE 0
 
 @ref akn:art_5__para_5-5__subpara_5-5-1
 `the 2001 framework personal supplement counts for the minimum-wage completion` MEANS FALSE
@@ -1198,17 +1206,27 @@ DECIDE `a fund's change applies to his supplement` `the change was made on` `he 
     `the 2001 component is paid monthly, weekly or daily` IS TRUE
     `the 2001 component is updated by the cost-of-living agreements` IS TRUE
     `the 2001 component is counted for the hour value` IS TRUE
+    `the 2001 component is paid by the supplement's payment date` IS TRUE
+`a cost-of-living increment paid after the supplement, for 2001` MEANS `2001 framework pay component` WITH
+    `the 2001 component's kind` IS `the combined salary, the seniority supplement or a cost-of-living increment, for 2001`
+    `the 2001 component is paid monthly, weekly or daily` IS TRUE
+    `the 2001 component is updated by the cost-of-living agreements` IS TRUE
+    `the 2001 component is counted for the hour value` IS FALSE
+    `the 2001 component is paid by the supplement's payment date` IS FALSE
 `a shekel supplement outside the hour value, for 2001` MEANS `2001 framework pay component` WITH
     `the 2001 component's kind` IS `another supplement in shekels or in percent, for 2001`
     `the 2001 component is paid monthly, weekly or daily` IS TRUE
     `the 2001 component is updated by the cost-of-living agreements` IS TRUE
     `the 2001 component is counted for the hour value` IS FALSE
+    `the 2001 component is paid by the supplement's payment date` IS TRUE
 `a supplement with a mechanism of its own, for 2001` MEANS `2001 framework pay component` WITH
     `the 2001 component's kind` IS `another supplement in shekels or in percent, for 2001`
     `the 2001 component is paid monthly, weekly or daily` IS TRUE
     `the 2001 component is updated by the cost-of-living agreements` IS FALSE
     `the 2001 component is counted for the hour value` IS FALSE
+    `the 2001 component is paid by the supplement's payment date` IS TRUE
 
+#ASSERT NOT `in the base of the 2001 framework supplement` `a cost-of-living increment paid after the supplement, for 2001`
 #ASSERT `in the base of the 2001 framework supplement` `the seniority supplement, for 2001`
 #ASSERT NOT `in the base of the 2001 framework supplement` `a shekel supplement outside the hour value, for 2001`
 #ASSERT `§4 of 2001 raises the component` `a shekel supplement outside the hour value, for 2001`
@@ -1225,8 +1243,10 @@ DECIDE `a fund's change applies to his supplement` `the change was made on` `he 
 #ASSERT `in a grade 5.2 lists` "מינהלי" TRUE
 #ASSERT NOT `in a grade 5.2 lists` "עובדי הוראה" TRUE
 #ASSERT count `the scales and grade spans of 5.2` EQUALS 14
-#ASSERT `the 2001 framework personal supplement` 5000 4900 EQUALS 100
-#ASSERT `the 2001 framework personal supplement` 5000 5100 EQUALS 0
+#ASSERT `the 2001 framework personal supplement` "אחיות" TRUE TRUE 5000 4900 EQUALS 100
+#ASSERT `the 2001 framework personal supplement` "אחיות" TRUE TRUE 5000 5100 EQUALS 0
+#ASSERT `the 2001 framework personal supplement` "אחיות" TRUE FALSE 5000 4900 EQUALS 0
+#ASSERT `the 2001 framework personal supplement` "עובדי הוראה" TRUE TRUE 5000 4900 EQUALS 0
 #ASSERT `the 2001 framework personal supplement after an increase` 100 60 FALSE EQUALS 40
 #ASSERT `the 2001 framework personal supplement after an increase` 100 60 TRUE EQUALS 100
 
