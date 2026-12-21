@@ -229,6 +229,11 @@ DECIDE `the 2011 framework cost frame for` `the year` `the body's pension update
 -- completed to 4.25% — not, at this stage, for those bodies (¶2); 5.1.3
 -- from 1.1.2013, completed to 6.25%. "השלמה ל-" makes the figure the
 -- whole allocation from its day.
+-- 5.1.3 prints no exception, but 4.1.1 ¶2 leaves those bodies without
+-- 2009's cost, so their frame in all is 4.46% and not 6.25%: the
+-- encoding reads 5.1.3 as completing 5.1.2's allocation, and holds those
+-- bodies at 2.25% while 5.1.2's "בשלב זה" holds (a question for the
+-- lawyer, MMS-932's report; not yet a convention).
 @ref akn:art_5__para_5-1 akn:art_5__para_5-1__subpara_5-1-1 akn:art_5__para_5-1__subpara_5-1-1/p2 akn:art_5__para_5-1__subpara_5-1-1/p3 akn:art_5__para_5-1__subpara_5-1-2 akn:art_5__para_5-1__subpara_5-1-2/p2 akn:art_5__para_5-1__subpara_5-1-3 akn:art_5__para_5-1/p2
 GIVEN d IS A DATE
       `the body's pension update was changed by amendment 50` IS A BOOLEAN
@@ -743,11 +748,18 @@ DECIDE `a general arrangement the 2011 framework keeps` `it pays another benefit
     PARTY `the follow-up committee`
     MUST  `decide a disagreement over a general day-care arrangement under the framework`
 
+-- 11.8: for a child of 5 or more, the arrangement in force where it
+-- applied on the signing day goes on, "ובלבד שלא יחולו הסדרים כפולים";
+-- subject to §29 where it applies.
 @ref akn:art_11__para_11-8
 GIVEN `the child's age in whole years` IS A NUMBER
+      `the arrangement was in force on the signing day` IS A BOOLEAN
+      `another arrangement pays for the same child` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `an older child's day-care arrangement goes on under the 2011 framework` `the child's age in whole years` IF
-    `the child's age in whole years` AT LEAST `the age a child of the 2011 framework has not yet reached`
+DECIDE `an older child's day-care arrangement goes on under the 2011 framework` `the child's age in whole years` `the arrangement was in force on the signing day` `another arrangement pays for the same child` IF
+        `the child's age in whole years` AT LEAST `the age a child of the 2011 framework has not yet reached`
+    AND `the arrangement was in force on the signing day`
+    AND NOT `another arrangement pays for the same child`
 
 §§ `12 הפרשות לקופת גמל לקצבה`
 
@@ -807,21 +819,30 @@ DECIDE `the rates in a new accrual pension fund under §12.2 on` d `the rates on
 -- grows by 0.5% from 1.1.2011 (carried out like (1)) and by 0.5% more from
 -- 1.1.2013; ¶3: never above 7.5% and 7%; ¶4: the employer's rises even
 -- where the employee's deduction, at his request, is 7% on the signing
--- day.
+-- day. The condition is one: both rates below their caps (on the eve, the
+-- rates the case starts from); where it fails, neither grows, save the
+-- employer's under ¶4.
 @ref akn:art_12__para_12-2__subpara_a__cls_2 akn:art_12__para_12-2__subpara_a__cls_2/p2 akn:art_12__para_12-2__subpara_a__cls_2__pnt_1 akn:art_12__para_12-2__subpara_a__cls_2__pnt_1/p2 akn:art_12__para_12-2__subpara_a__cls_2__pnt_2 akn:art_12__para_12-2__subpara_a__cls_2/p3 akn:art_12__para_12-2__subpara_a__cls_2/p4
-GIVEN d IS A DATE, `the rates on 31.12.2010` IS A `2011 framework fund rates` @desc the employer's: benefits and disability insurance together
+GIVEN d IS A DATE
+      `the rates on 31.12.2010` IS A `2011 framework fund rates` @desc the employer's: benefits and disability insurance together
+      `his deduction was 7% at his request on the signing day` IS A BOOLEAN
 GIVETH A `2011 framework fund rates`
-DECIDE `the rates in managers' insurance under §12.2 on` d `the rates on 31.12.2010` IS
+DECIDE `the rates in managers' insurance under §12.2 on` d `the rates on 31.12.2010` `his deduction was 7% at his request on the signing day` IS
     `2011 framework fund rates` WITH
-        `the employer's for benefits` IS IF later THEN `an employer's rate grown by half a point to` employer1 (7.5%) ELSE employer1
-        `the employee's deduction`    IS IF later THEN `an employer's rate grown by half a point to` employee1 (7%) ELSE employee1
+        `the employer's for benefits` IS IF later AND employerGrows THEN `an employer's rate grown by half a point to` employer1 (7.5%) ELSE employer1
+        `the employee's deduction`    IS IF later AND bothGrow THEN `an employer's rate grown by half a point to` employee1 (7%) ELSE employee1
     WHERE
         started MEANS d `is on or after` (DATE_FROM_DMY 1 1 2011)
         later MEANS d `is on or after` (DATE_FROM_DMY 1 1 2013)
         employer0 MEANS `the rates on 31.12.2010`'s `the employer's for benefits`
         employee0 MEANS `the rates on 31.12.2010`'s `the employee's deduction`
-        employer1 MEANS IF started THEN `an employer's rate grown by half a point to` employer0 (7.5%) ELSE employer0
-        employee1 MEANS IF started THEN `an employer's rate grown by half a point to` employee0 (7%) ELSE employee0
+        bothGrow MEANS employer0 LESS THAN 7.5% AND employee0 LESS THAN 7%
+        employerGrows MEANS bothGrow
+                         OR (    employer0 LESS THAN 7.5%
+                             AND employee0 EQUALS 7%
+                             AND `his deduction was 7% at his request on the signing day`)
+        employer1 MEANS IF started AND employerGrows THEN `an employer's rate grown by half a point to` employer0 (7.5%) ELSE employer0
+        employee1 MEANS IF started AND bothGrow THEN `an employer's rate grown by half a point to` employee0 (7%) ELSE employee0
 
 -- (ב) on the salary components not in the salary insured for an accrual
 -- pension and not expense reimbursements, from 1.1.2011, the rates of
@@ -1032,10 +1053,15 @@ GIVETH A BOOLEAN
 DECIDE `§16.1(3) leaves a further havraa reduction possible in` `the year` `the bill was enacted` IF
     `the year` AT LEAST 2011 AND (NOT `the bill was enacted`)
 
-GIVEN `the 2010 reduction` IS A NUMBER, `the 2009 reduction was made` IS A BOOLEAN
+-- (2)'s exception is partial: where 2009's reduction of havraa or salary
+-- fell short of half the full 2009 havraa pay, the 2010 reduction is kept
+-- "ועד להשלמה לסכום האמור", up to the shortfall, and the rest paid back.
+GIVEN `the 2010 reduction` IS A NUMBER
+      `the full 2009 havraa pay` IS A NUMBER
+      `the 2009 reduction made` IS A NUMBER @desc of havraa pay or salary, for any reason
 GIVETH A NUMBER
-DECIDE `the 2010 havraa reduction paid back` `the 2010 reduction` `the 2009 reduction was made` IS
-    IF `the 2009 reduction was made` THEN `the 2010 reduction` ELSE 0
+DECIDE `the 2010 havraa reduction paid back` `the 2010 reduction` `the full 2009 havraa pay` `the 2009 reduction made` IS
+    `not below zero` (`the 2010 reduction` MINUS `not below zero` ((`the full 2009 havraa pay` DIVIDED BY 2) MINUS `the 2009 reduction made`))
 
 `why the havraa law is not here` MEANS
     `outside the corpus` "החוק לתשלום חלקי של דמי הבראה בשירות הציבורי בשנים 2009 ו-2010 (הוראת שעה), התשס\"ט-2009"
@@ -1521,10 +1547,12 @@ GIVETH A BOOLEAN
 DECIDE `actively insured in managers' insurance under annex ג'` `months of contributions in the three before the day` IF
     `months of contributions in the three before the day` AT LEAST 3
 
-GIVEN d IS A DATE, `the rates on 31.12.2010` IS A `2011 framework fund rates`
+GIVEN d IS A DATE
+      `the rates on 31.12.2010` IS A `2011 framework fund rates`
+      `his deduction was 7% at his request on the signing day` IS A BOOLEAN
 GIVETH A `2011 framework fund rates`
-DECIDE `the managers' insurance rates under annex ג' on` d `the rates on 31.12.2010` IS
-    `the rates in managers' insurance under §12.2 on` d `the rates on 31.12.2010`
+DECIDE `the managers' insurance rates under annex ג' on` d `the rates on 31.12.2010` `his deduction was 7% at his request on the signing day` IS
+    `the rates in managers' insurance under §12.2 on` d `the rates on 31.12.2010` `his deduction was 7% at his request on the signing day`
 
 `the days a new employee has to tell the employer of his managers' insurance` MEANS 14
 
@@ -1792,7 +1820,8 @@ DECIDE `the annex ד' row for` y m IS
 #ASSERT NOT `entitled to the 2011 framework day-care supplement for the child` TRUE 5
 #ASSERT `a general arrangement the 2011 framework keeps` TRUE 350 550
 #ASSERT NOT `a general arrangement the 2011 framework keeps` TRUE 350 500
-#ASSERT `an older child's day-care arrangement goes on under the 2011 framework` 6
+#ASSERT `an older child's day-care arrangement goes on under the 2011 framework` 6 TRUE FALSE
+#ASSERT NOT `an older child's day-care arrangement goes on under the 2011 framework` 6 TRUE TRUE
 
 -- §12.2(א)(1): 6% and 5% become 6.5% and 5.5% in 2011, 7% and 6% in 2013;
 -- a deduction of 5.8% goes to 6%; a rate above the cap stays.
@@ -1805,10 +1834,18 @@ DECIDE `the annex ד' row for` y m IS
 #ASSERT `an employer's rate grown by half a point to` (7%) (6.5%) EQUALS 7%
 -- (א)(2): 7% and 6.8% become 7.5% and 7% in 2011, and stay there.
 `7% and 6.8%` MEANS `2011 framework fund rates` WITH `the employer's for benefits` IS 7%, `the employee's deduction` IS 6.8%
-#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2011) `7% and 6.8%`)'s `the employer's for benefits` EQUALS 7.5%
-#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2013) `7% and 6.8%`)'s `the employee's deduction` EQUALS 7%
-#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2013) `6% and 5%`)'s `the employer's for benefits` EQUALS 7%
-#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2010) `6% and 5%`)'s `the employer's for benefits` EQUALS 6%
+#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2011) `7% and 6.8%` FALSE)'s `the employer's for benefits` EQUALS 7.5%
+#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2013) `7% and 6.8%` FALSE)'s `the employee's deduction` EQUALS 7%
+#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2013) `6% and 5%` FALSE)'s `the employer's for benefits` EQUALS 7%
+#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2010) `6% and 5%` FALSE)'s `the employer's for benefits` EQUALS 6%
+-- The condition is both: an employer already at 7.5% leaves a 5%
+-- deduction where it was; a 7% deduction at his request still raises the
+-- employer's (¶4), and not otherwise.
+`7.5% and 5%` MEANS `2011 framework fund rates` WITH `the employer's for benefits` IS 7.5%, `the employee's deduction` IS 5%
+`6% and 7%` MEANS `2011 framework fund rates` WITH `the employer's for benefits` IS 6%, `the employee's deduction` IS 7%
+#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2013) `7.5% and 5%` FALSE)'s `the employee's deduction` EQUALS 5%
+#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2013) `6% and 7%` TRUE)'s `the employer's for benefits` EQUALS 7%
+#ASSERT (`the rates in managers' insurance under §12.2 on` (DATE_FROM_DMY 1 6 2013) `6% and 7%` FALSE)'s `the employer's for benefits` EQUALS 6%
 -- (ב): 5% and 5% become 5.5% and 5.5%, then 6% and 6%.
 `5% and 5%` MEANS `2011 framework fund rates` WITH `the employer's for benefits` IS 5%, `the employee's deduction` IS 5%
 #ASSERT (`the rates on uninsured components under §12.2(ב) on` (DATE_FROM_DMY 1 6 2013) `5% and 5%`)'s `the employer's for benefits` EQUALS 6%
@@ -1853,8 +1890,9 @@ DECIDE `the row's column A is a twelfth of 4.1.1's rate a month` r IF
 
 -- §16: none reduced after the bill; 2010's back where 2009's was made.
 #ASSERT NOT `§16.1(3) leaves a further havraa reduction possible in` 2011 TRUE
-#ASSERT `the 2010 havraa reduction paid back` 800 TRUE EQUALS 800
-#ASSERT `the 2010 havraa reduction paid back` 800 FALSE EQUALS 0
+#ASSERT `the 2010 havraa reduction paid back` 800 2000 1000 EQUALS 800
+#ASSERT `the 2010 havraa reduction paid back` 800 2000 0 EQUALS 0
+#ASSERT `the 2010 havraa reduction paid back` 800 2000 600 EQUALS 400
 
 -- §18: a claim pending in a court is not exhausted.
 #ASSERT `the 2011 framework exhausts the claim` FALSE FALSE (DATE_FROM_DMY 1 1 2012)
