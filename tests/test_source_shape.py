@@ -92,7 +92,7 @@ UNDATED_OBLIGATIONS = 0
 # out held stands as its own rule, opening on a named input (MMS-800): takanon
 # 3.1.4א's payment under 4ב.2 and 6.20.8.3's third of a position are two such
 # duties, with no time of their own.
-UNDATED_DUTIES_WITHOUT_LEST = 1469
+UNDATED_DUTIES_WITHOUT_LEST = 1470
 
 
 class Deadlines(unittest.TestCase):
