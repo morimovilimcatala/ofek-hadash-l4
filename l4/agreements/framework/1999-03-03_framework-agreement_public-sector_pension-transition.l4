@@ -55,6 +55,7 @@ IMPORT `national-insurance-law`
 DECLARE `1999 transition action` IS ONE OF
     `publish the determining date under the Pensions Law`
     `sign the completeness agreement with the pension funds`
+    `agree the completeness agreement's text`
     `discuss returning the employer's share on a component the budgetary pension pays`
     `notify the employer of the chosen pension funds`
     `support the steps the transition agreement needs`
@@ -175,6 +176,7 @@ DECLARE `1999 employee facts` HAS
     `in a transient post` IS A BOOLEAN @desc Tel Aviv: "משרת חולפת"
     `completed a year with the authority` IS A BOOLEAN @desc local authorities
     `chose an accrual pension on tenure` IS A BOOLEAN @desc the Technion
+    `on probation for tenure` IS A BOOLEAN @desc the Technion: "עובד בנסיון לקביעות", by the special agreement of 30.5.79
     `completed his probation` IS A BOOLEAN @desc religious councils: 6 months, or 9 where extended
     `on a fixed-term personal contract` IS A BOOLEAN @desc Haifa
 
@@ -273,6 +275,36 @@ DECIDE `permanent in Haifa by the 1999 definition` f IF
     AND f's `in a standard post`
     AND (f's `appointed or tenured by the determining date` OR f's `months in that post` `is above` 24)
 
+-- Jerusalem's "עובד קיים", as printed: a standard post of up to a year
+-- not yet appointed, or a non-standard post of up to 4 years. One in a
+-- standard post more than a year and not yet appointed meets neither
+-- definition and is left with no status, as the text leaves him.
+@ref akn:chp_2__art_1__para_c__hc_1/p1
+GIVEN f IS A `1999 employee facts`
+GIVETH A BOOLEAN
+DECIDE `existing in Jerusalem by the 1999 definition` f IF
+        f's `employed at the determining date`
+    AND (   (    f's `in a standard post`
+             AND f's `months in that post` AT MOST 12
+             AND NOT f's `appointed or tenured by the determining date`)
+         OR ((NOT f's `in a standard post`) AND f's `months in that post` AT MOST 48))
+
+-- Haifa's "עובד קיים": a standard post without a letter of tenure, save
+-- the one of more than 24 months, "וכן" one on a fixed-term personal
+-- contract. One on such a contract in a standard post more than 24 months
+-- meets both definitions; the status reads him existing, the "וכן" naming
+-- him expressly (convention precedence.specific, as for Tel Aviv's
+-- transient post).
+@ref akn:chp_2__art_1__para_c__hc_4/p2
+GIVEN f IS A `1999 employee facts`
+GIVETH A BOOLEAN
+DECIDE `existing in Haifa by the 1999 definition` f IF
+        f's `employed at the determining date`
+    AND (   (    f's `in a standard post`
+             AND NOT f's `appointed or tenured by the determining date`
+             AND NOT f's `months in that post` `is above` 24)
+         OR f's `on a fixed-term personal contract`)
+
 -- (ד) the Hebrew University: "עובד", save hourly and daily workers (no
 -- pension insurance) and seniors on a special contract; "עובד קבוע":
 -- appointed permanent by the determining date — or employed at it 10 years
@@ -297,7 +329,7 @@ GIVEN f IS A `1999 employee facts`
 GIVETH A BOOLEAN
 DECIDE `permanent at the Technion by the 1999 definition` f IF
         f's `employed at the determining date`
-    AND f's `appointed or tenured by the determining date`
+    AND (f's `appointed or tenured by the determining date` OR f's `on probation for tenure`)
     AND NOT f's `chose an accrual pension on tenure`
 
 -- (ו) the religious councils: "עובד קבוע": one who completed by the
@@ -358,6 +390,8 @@ DECIDE `the 1999 status of` e f `appointed yet` IS
             CONSIDER e
             WHEN `the State's service` THEN f's `insured in an accrual pension at the determining date`
             WHEN `the Tel Aviv municipality` THEN `existing in Tel Aviv by the 1999 definition, as printed` f
+            WHEN `the Jerusalem municipality` THEN `existing in Jerusalem by the 1999 definition` f
+            WHEN `the Haifa municipality` THEN `existing in Haifa by the 1999 definition` f
             WHEN `the Hebrew University` THEN f's `insured in an accrual pension at the determining date`
             WHEN `the Technion` THEN f's `insured in an accrual pension at the determining date` OR f's `chose an accrual pension on tenure`
             WHEN `the Employment Service` THEN f's `insured in an accrual pension at the determining date`
@@ -380,7 +414,18 @@ DECIDE `the 1999 status of` e f `appointed yet` IS
 GIVEN `the month the amendment comes into force` IS A DATE @desc any day of that month
 GIVETH A DATE
 DECIDE `the latest determining date the Finance Minister may publish` `the month the amendment comes into force` IS
-    `the first of the month after` 2 `months after the month of` `the month the amendment comes into force`
+    DATE_FROM_SERIAL (DATE_SERIAL (`the first of the month after` 2 `months after the month of` `the month the amendment comes into force`) MINUS 1)
+
+-- "לא יהא מאוחר מתום חודשיים ... ובלבד שמועד כאמור לא יהא בתחולה
+-- רטרואקטיבית": a date he may publish is no later than that, and not
+-- before the day he publishes it.
+GIVEN `the date published` IS A DATE
+      `the day it is published` IS A DATE
+      `the month the amendment comes into force` IS A DATE
+GIVETH A BOOLEAN
+DECIDE `a determining date the Finance Minister may publish` `the date published` `the day it is published` `the month the amendment comes into force` IF
+        `the date published` `is on or before` `the latest determining date the Finance Minister may publish` `the month the amendment comes into force`
+    AND `the date published` `is on or after` `the day it is published`
 
 `publishing the State's determining date` MEANS
     PARTY `the Treasury`
@@ -420,7 +465,10 @@ DECIDE `the first of the month after` n `months after the month of` d IS
 
 #ASSERT `the local authorities' determining date` EQUALS DATE_FROM_DMY 1 7 1999
 #ASSERT `the earlier determining date the union's notice sets` (DATE_FROM_DMY 20 11 1999) EQUALS DATE_FROM_DMY 1 2 2000
-#ASSERT `the latest determining date the Finance Minister may publish` (DATE_FROM_DMY 1 10 2002) EQUALS DATE_FROM_DMY 1 1 2003
+#ASSERT `the latest determining date the Finance Minister may publish` (DATE_FROM_DMY 1 10 2002) EQUALS DATE_FROM_DMY 31 12 2002
+#ASSERT NOT `a determining date the Finance Minister may publish` (DATE_FROM_DMY 1 1 2003) (DATE_FROM_DMY 1 11 2002) (DATE_FROM_DMY 1 10 2002)
+#ASSERT NOT `a determining date the Finance Minister may publish` (DATE_FROM_DMY 1 11 2002) (DATE_FROM_DMY 15 11 2002) (DATE_FROM_DMY 1 10 2002)
+#ASSERT `a determining date the Finance Minister may publish` (DATE_FROM_DMY 1 12 2002) (DATE_FROM_DMY 15 11 2002) (DATE_FROM_DMY 1 10 2002)
 
 §§ `פרק ב' §§3–9 — קופת גמל, חוק הפנסיה, החזר הוצאות, קרנות הפנסיה`
 
@@ -440,12 +488,20 @@ DECLARE `1999 pension vehicle` IS ONE OF
     `a pension fund that is not an insurance fund`
     `managers' insurance`
 
+-- (ב): the new employee active in managers' insurance has "קופת גמל
+-- לקצבה ... (שהינה קופת ביטוח או שאינה קופת ביטוח)", either kind: which
+-- one is his fact.
 GIVEN `active in managers' insurance` IS A BOOLEAN
+      `a new employee` IS A BOOLEAN
+      `the new employee's fund is not an insurance fund` IS A BOOLEAN
 GIVETH A `1999 pension vehicle`
-DECIDE `the fund of the 1999 agreement for` `active in managers' insurance` IS
-    IF `active in managers' insurance`
+DECIDE `the fund of the 1999 agreement for` `active in managers' insurance` `a new employee` `the new employee's fund is not an insurance fund` IS
+    IF `active in managers' insurance` AND NOT (`a new employee` AND `the new employee's fund is not an insurance fund`)
     THEN `managers' insurance`
     ELSE `a pension fund that is not an insurance fund`
+
+#ASSERT `the fund of the 1999 agreement for` TRUE FALSE TRUE EQUALS `managers' insurance`
+#ASSERT `the fund of the 1999 agreement for` TRUE TRUE TRUE EQUALS `a pension fund that is not an insurance fund`
 
 GIVEN `months of contributions in the three before` IS A NUMBER
 GIVETH A BOOLEAN
@@ -750,12 +806,20 @@ DECIDE `returning the employer's share on a pensioned component` `paid a budgeta
 
 -- §10: the employers agree to sign a completeness agreement with the
 -- pension funds, in a text agreed within 30 days of the signing, on the
--- principles of annexes ג1 and ג2 (below); it is then annexed.
+-- principles of annexes ג1 and ג2 (below); it is then annexed. The 30
+-- days bind agreeing the text "בין הצדדים", the employers and the
+-- Histadrut; the signing follows it, at no time the text gives.
 @ref akn:chp_4__art_10
 `signing the completeness agreement` MEANS
-    PARTY `the employer`
-    MUST  `sign the completeness agreement with the pension funds`
-    WITHIN 30
+    (PARTY `the employer`
+     MUST  `agree the completeness agreement's text`
+     WITHIN 30
+     HENCE (PARTY `the employer`
+            MUST  `sign the completeness agreement with the pension funds`))
+    RAND
+    (PARTY `the New General Histadrut`
+     MUST  `agree the completeness agreement's text`
+     WITHIN 30)
 
 §§ `פרק ה' — עובד קיים ועובד חדש`
 
@@ -917,8 +981,20 @@ GIVETH A DEONTIC Party `1999 transition action`
 DECIDE `the rest of the year when the funds cannot pay` `the continuity agreements allow it` IS
     IF `the continuity agreements allow it`
     THEN FULFILLED
-    ELSE PARTY `the employer`
-         MUST  `negotiate another arrangement for the rest of the year`
+    ELSE (PARTY `the employer`
+          MUST  `negotiate another arrangement for the rest of the year`)
+         RAND
+         (PARTY `the New General Histadrut`
+          MUST  `negotiate another arrangement for the rest of the year`)
+
+-- (ד)(4) "ידונו הצדדים ... ובלבד שעלות הסדר כאמור לא תעלה על" the cost
+-- the contributions for the rest of the period would have had.
+GIVEN `the other arrangement's cost` IS A NUMBER, `the cost the contributions would have had` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `another arrangement for the rest of the year is within its cost` `the other arrangement's cost` `the cost the contributions would have had` IF
+    `the other arrangement's cost` AT MOST `the cost the contributions would have had`
+
+#ASSERT NOT `another arrangement for the rest of the year is within its cost` 101 100
 
 -- §3: new employees of local government are insured from their start on
 -- chapter ו' §1's components at §1's rates.
@@ -1119,7 +1195,7 @@ DECIDE `the cost difference chapter י"ג equalises` `the other agreement's cost
 -- י"ז: it starts on the determining date, save chapter ד' §7, from the
 -- signing. י"ח: the parties' claims on the move are exhausted, subject to
 -- chapter י"ג. י"ט: it is submitted for registration.
-@ref akn:chp_17/p1 akn:chp_18/p1 akn:chp_19/p1
+@ref akn:chp_17/p1 akn:chp_18/p1
 GIVEN d IS A DATE, `the determining date` IS A DATE, `chapter ד' §7` IS A BOOLEAN
 GIVETH A BOOLEAN
 DECIDE `the 1999 provision is in force on` d `the determining date` `chapter ד' §7` IF
@@ -1127,6 +1203,7 @@ DECIDE `the 1999 provision is in force on` d `the determining date` `chapter ד'
     THEN d `is on or after` `chapter ד' §7 applies from`
     ELSE d `is on or after` `the determining date`
 
+@ref akn:chp_19/p1
 `registering the transition agreement` MEANS
     PARTY `the employer`
     MUST  `submit the transition agreement for registration`
@@ -1288,7 +1365,12 @@ DECIDE `the earliest determining day under the bill` `the month the amendment st
 GIVEN `the month the amendment starts` IS A DATE
 GIVETH A DATE
 DECIDE `the latest determining day under the bill` `the month the amendment starts` IS
-    `the first of the month after` 5 `months after the month of` `the month the amendment starts`
+    DATE_FROM_SERIAL (DATE_SERIAL (`the first of the month after` 6 `months after the month of` `the month the amendment starts`) MINUS 1)
+
+-- "לא יאוחר מתום 6 חודשים לאחר המועד האמור", the 1st of the month after
+-- the start: a start in March 2000 gives 1.4.2000 to 30.9.2000.
+#ASSERT `the earliest determining day under the bill` (DATE_FROM_DMY 15 3 2000) EQUALS DATE_FROM_DMY 1 4 2000
+#ASSERT `the latest determining day under the bill` (DATE_FROM_DMY 15 3 2000) EQUALS DATE_FROM_DMY 30 9 2000
 
 `the bill's schedule` MEANS LIST "בתי חולים ממשלתיים", "ממ\"ג", "רפא\"ל"
 
@@ -1449,9 +1531,12 @@ GIVETH A BOOLEAN
 DECIDE `a job the Commission examines for a post` `years in kinds 02 or 71 without a break over 3 months` IF
     `years in kinds 02 or 71 without a break over 3 months` AT LEAST 5
 
+-- (ב)(1): "המדינה" makes the first allocation at the determining date,
+-- "ולא יאוחר מ-3 חודשים מיום כניסת החוק לתוקף": 92 days from it.
 `allocating the posts` MEANS
-    PARTY `the Civil Service Commission`
+    PARTY `the State`
     MUST  `allocate the posts for converting monthly employment`
+    WITHIN 92
     HENCE (PARTY `the Civil Service Commission`
            MUST  `fill the allocated posts`
            WITHIN 365)
@@ -1508,6 +1593,29 @@ DECIDE `an example employee` employed appointed permit accrual manual months tra
         `in a transient post`                                  IS transient
         `completed a year with the authority`                  IS TRUE
         `chose an accrual pension on tenure`                   IS FALSE
+        `on probation for tenure`                              IS FALSE
+        `completed his probation`                              IS TRUE
+        `on a fixed-term personal contract`                    IS FALSE
+
+GIVEN employed IS A BOOLEAN, appointed IS A BOOLEAN, accrual IS A BOOLEAN, months IS A NUMBER, probation IS A BOOLEAN, standard IS A BOOLEAN
+GIVETH A `1999 employee facts`
+DECIDE `an example employee on tenure probation` employed appointed accrual months probation standard IS
+    `1999 employee facts` WITH
+        `left out of "עובד" at his employer`                    IS FALSE
+        `employed at the determining date`                     IS employed
+        `insured in an accrual pension at the determining date` IS accrual
+        `appointed or tenured by the determining date`         IS appointed
+        `employed under a written permit of §§37, 38 or 39א`   IS FALSE
+        `on probation in a standard post`                      IS FALSE
+        `appointed or tenured after the determining date`      IS FALSE
+        `a manual worker`                                      IS FALSE
+        `months employed by the employer`                      IS months
+        `in a standard post`                                   IS standard
+        `months in that post`                                  IS months
+        `in a transient post`                                  IS FALSE
+        `completed a year with the authority`                  IS TRUE
+        `chose an accrual pension on tenure`                   IS FALSE
+        `on probation for tenure`                              IS probation
         `completed his probation`                              IS TRUE
         `on a fixed-term personal contract`                    IS FALSE
 
@@ -1522,6 +1630,17 @@ DECIDE `an example employee` employed appointed permit accrual manual months tra
 #ASSERT `the 1999 status of` `the State's service` `an employee taken on after the determining date` FALSE EQUALS `a new employee`
 #ASSERT `the 1999 status of` `a local authority of the Centre` `an employee in an accrual pension with no letter or permit` FALSE EQUALS `an existing employee`
 #ASSERT `the 1999 status of` `a local authority of the Centre` `a State employee's facts` FALSE EQUALS `a permanent employee`
+
+-- The Technion: one on probation for tenure is permanent ("לרבות עובד
+-- בנסיון לקביעות").
+`a Technion employee on probation for tenure` MEANS `an example employee on tenure probation` TRUE FALSE TRUE 60 TRUE TRUE
+`a Haifa employee in a non-standard post` MEANS `an example employee on tenure probation` TRUE FALSE TRUE 60 FALSE FALSE
+#ASSERT `the 1999 status of` `the Technion` `a Technion employee on probation for tenure` FALSE EQUALS `a permanent employee`
+
+-- Jerusalem: a standard post of 60 months, never appointed, is neither
+-- permanent nor existing; Haifa: a non-standard post is neither.
+#ASSERT `the 1999 status of` `the Jerusalem municipality` `an employee in an accrual pension with no letter or permit` FALSE EQUALS `not an employee of the 1999 agreement`
+#ASSERT `the 1999 status of` `the Haifa municipality` `a Haifa employee in a non-standard post` FALSE EQUALS `not an employee of the 1999 agreement`
 
 -- F-pension-1999-b's evidence: the permit holder in an accrual pension
 -- meets both definitions as printed.

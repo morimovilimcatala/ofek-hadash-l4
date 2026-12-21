@@ -74,14 +74,19 @@ DECIDE `employed by a public employer in the 2010 sense` e IF
     OR `is a supported body` (e's `the employing body`)
     OR e's `employed by a funded education institution`
 
+-- "המעסיקים החתומים על הסכם זה" and "יצרף חתימתו להסכם זה" are THIS
+-- agreement, of 7.6.2010: signing or joining the 2009 agreement is not
+-- enough.
 @ref akn:art_2 akn:art_2__para_a akn:art_2__para_b
 GIVEN e IS A `havraa agreement employee`
+      `his employer signed the agreement of 7.6.2010` IS A BOOLEAN
+      `his employer joined the agreement of 7.6.2010` IS A BOOLEAN @desc it added its signature, or told the chief labour-relations officer in writing that it wants to be a party (the form annexed)
 GIVETH A BOOLEAN
-DECIDE `the 2010 deferral applies to` e IF
+DECIDE `the 2010 deferral applies to` e `his employer signed the agreement of 7.6.2010` `his employer joined the agreement of 7.6.2010` IF
         e's `paid by agreements of a scale the Histadrut represents`
-    AND (    e's `employed by an employer that signed the 2009 havraa agreement`
+    AND (    `his employer signed the agreement of 7.6.2010`
          OR (    `employed by a public employer in the 2010 sense` e
-             AND e's `the employer joined the 2009 havraa agreement`))
+             AND `his employer joined the agreement of 7.6.2010`))
 
 §§ `3 הסכם לתקופה מסוימת`
 
@@ -139,12 +144,36 @@ GIVETH A BOOLEAN
 DECIDE `2010's reduction is paid back in time` `the salary month it is paid with` IF
     `the salary month it is paid with` `is on or before` (DATE_FROM_DMY 31 8 2010)
 
-`paying back 2010's reduction` MEANS
-    PARTY `the employer`
-    MUST  `pay back the part of 2010's havraa pay that was reduced`
+-- Time is the salary month, y × 12 + m (convention dates.salary-month):
+-- owed with July 2010's salary, and no later than August's.
+GIVEN y IS A NUMBER, m IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the 2010 deferral's month` y m IS
+    y TIMES 12 PLUS m
+
+GIVEN `havraa is paid him as a yearly component` IS A BOOLEAN
+      `his 2010 havraa was paid, reduced, before the June 2010 salary` IS A BOOLEAN
+GIVETH A DEONTIC Party `havraa deferral action`
+DECIDE `paying back 2010's reduction` `havraa is paid him as a yearly component` `his 2010 havraa was paid, reduced, before the June 2010 salary` IS
+    IF `havraa is paid him as a yearly component` AND `his 2010 havraa was paid, reduced, before the June 2010 salary`
+    THEN PARTY `the employer`
+         MUST  `pay back the part of 2010's havraa pay that was reduced`
+         WITHIN 0 OF (`the 2010 deferral's month` 2010 7)
+         LEST  (PARTY `the employer`
+                MUST  `pay back the part of 2010's havraa pay that was reduced`
+                WITHIN 0 OF (`the 2010 deferral's month` 2010 8)
+                LEST  BREACH BY `the employer` BECAUSE "4(א): paid back no later than the salary for August 2010")
+    ELSE FULFILLED
 
 #ASSERT `2010's reduction is paid back in time` (DATE_FROM_DMY 1 8 2010)
 #ASSERT NOT `2010's reduction is paid back in time` (DATE_FROM_DMY 1 9 2010)
+
+-- June 2010 is 24126: paid back with August's salary (24128), the last in
+-- time; not at all, a breach.
+#TRACE `paying back 2010's reduction` TRUE TRUE AT 24126 WITH
+    PARTY `the employer` DOES `pay back the part of 2010's havraa pay that was reduced` AT 24128
+#TRACE `paying back 2010's reduction` TRUE TRUE AT 24126 WITH
+    (WAITUNTIL 24129)
 
 -- (ב): in §4.3, "2011" in place of "2010" "in the first line and the
 -- third line". The corpus text has no lines; §4.3 holds "2010" twice, both
