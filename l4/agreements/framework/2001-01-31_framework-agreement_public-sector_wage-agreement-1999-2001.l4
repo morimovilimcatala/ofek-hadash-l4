@@ -482,10 +482,19 @@ DECIDE `the 2001 framework personal supplement after an increase` `personal supp
 -- no other negotiation is held until 31.7.01 on wage agreements or any
 -- wage benefit for 1999, 2000 and 2001, nationally or at any other level,
 -- for the employees it covers.
+-- "הצדדים ינהלו מו"מ": both sides, within the period from the signing
+-- to 31.7.2001 (181 days from 31.1.2001).
 @ref akn:art_6__para_6-1
 `negotiating the final rate of 2001` MEANS
-    PARTY `the State`
-    MUST  `negotiate the final rate of the 2001 framework supplement`
+    (PARTY `the State`
+     MUST  `negotiate the final rate of the 2001 framework supplement`
+     WITHIN 181)
+    RAND
+    (PARTY `the New General Histadrut`
+     MUST  `negotiate the final rate of the 2001 framework supplement`
+     WITHIN 181)
+
+#ASSERT DATE_FROM_SERIAL (DATE_SERIAL `the 2001 framework agreement was signed on` PLUS 181) EQUALS `the 2001 framework's negotiation ends on`
 
 `the 2001 framework's negotiation ends on` MEANS DATE_FROM_DMY 31 7 2001
 
@@ -496,9 +505,14 @@ DECIDE `the 2001 framework bars other pay negotiations on` d IF
         d `is on or after` `the 2001 framework agreement was signed on`
     AND d `is on or before` `the 2001 framework's negotiation ends on`
 
+-- "לא יתנהל כל מו"מ נוסף ... לא ברמה הארצית ולא בכל רמה אחרת": no
+-- party named, so it bars both sides.
 `no other pay negotiation before 1.8.01` MEANS
-    PARTY `the New General Histadrut`
-    SHANT `negotiate further on pay for 1999–2001 before 1.8.01`
+    (PARTY `the New General Histadrut`
+     SHANT `negotiate further on pay for 1999–2001 before 1.8.01`)
+    RAND
+    (PARTY `the State`
+     SHANT `negotiate further on pay for 1999–2001 before 1.8.01`)
 
 §§ `7–8 מבנה העסקה וגמלאים`
 
@@ -713,11 +727,17 @@ DECIDE `the arbitration institution is extended to` `the next national wage agre
 -- day, and of its claims on the erosion of the pensions of those who
 -- retired by 31.12.99, for the time to 31.12.99.
 @ref akn:att_3__hc_1__para_3
-GIVEN `retired on` IS A DATE, `the claim is for` IS A DATE
+-- Two exhaustions: every claim under §10 of 13.5.99 and its memorandum,
+-- whatever its dates; and the erosion claims of those retired by
+-- 31.12.99, for the time to 31.12.99.
+GIVEN `a claim under §10 of 13.5.99 or its memorandum` IS A BOOLEAN
+      `retired on` IS A DATE
+      `the claim is for` IS A DATE
 GIVETH A BOOLEAN
-DECIDE `the letter of 31.1.2001 exhausts the erosion claim` `retired on` `the claim is for` IF
-        `retired on` `is on or before` (DATE_FROM_DMY 31 12 1999)
-    AND `the claim is for` `is on or before` (DATE_FROM_DMY 31 12 1999)
+DECIDE `the letter of 31.1.2001 exhausts the erosion claim` `a claim under §10 of 13.5.99 or its memorandum` `retired on` `the claim is for` IF
+        `a claim under §10 of 13.5.99 or its memorandum`
+    OR  (    `retired on` `is on or before` (DATE_FROM_DMY 31 12 1999)
+         AND `the claim is for` `is on or before` (DATE_FROM_DMY 31 12 1999))
 
 -- ¶4: the commissioner asks for written confirmation; attachments ¶15: the
 -- chair confirms what the letter says.
@@ -947,7 +967,9 @@ DECIDE `the full-data rate` `with full data` `the group` `of employers that refu
 GIVEN `the mean of the differences, by formula 2` IS A NUMBER
 GIVETH A BOOLEAN
 DECIDE `an error in the insured's data` `the mean of the differences, by formula 2` IF
-    `the mean of the differences, by formula 2` `is above` (1%)
+    (IF `the mean of the differences, by formula 2` LESS THAN 0
+     THEN 0 MINUS `the mean of the differences, by formula 2`
+     ELSE `the mean of the differences, by formula 2`) `is above` (1%)
 
 -- §5: if the full-data rate is at least 85% and the error rate is no more
 -- than 5% ("the criteria"): 5.1 from the first pension date after the
@@ -1134,6 +1156,18 @@ DECIDE `how §15 computes his supplement` `the actives' data meets the criteria`
     PARTY `an employer that refused verification, under the 2001 summary`
     MAY   `let the commissioner verify its employees' data`
 
+-- "עד ליום 1/5/2002; איפשר המעביד ביצוע אימות כאמור – יצורפו עובדיו
+-- לקבוצת הפעילים".
+GIVEN `it let the commissioner verify on` IS A MAYBE DATE
+GIVETH A BOOLEAN
+DECIDE `a refusing employer's employees join the active group` `it let the commissioner verify on` IF
+    CONSIDER `it let the commissioner verify on`
+    WHEN NOTHING THEN FALSE
+    WHEN JUST d THEN d `is on or before` (DATE_FROM_DMY 1 5 2002)
+
+#ASSERT `a refusing employer's employees join the active group` (JUST (DATE_FROM_DMY 1 5 2002))
+#ASSERT NOT `a refusing employer's employees join the active group` (JUST (DATE_FROM_DMY 2 5 2002))
+
 @ref akn:att_6__hc_1__hc_6__para_16__subpara_b
 `deciding on the refusing employers' insured` MEANS
     PARTY `the government and the Histadrut, under the 2001 summary`
@@ -1273,8 +1307,9 @@ DECIDE `a fund's change applies to his supplement` `the change was made on` `he 
 #ASSERT `the bill's supplement to the pension` (DATE_FROM_DMY 1 6 1998) "הדירוג המנהלי" FALSE (DATE_FROM_DMY 1 1 2001) 5000 EQUALS 160
 #ASSERT `the bill's supplement to the pension` (DATE_FROM_DMY 1 6 2000) "הדירוג המנהלי" FALSE (DATE_FROM_DMY 1 1 2001) 5000 EQUALS 0
 #ASSERT `the bill's supplement to the pension` (DATE_FROM_DMY 1 6 1998) "הדירוג המנהלי" TRUE (DATE_FROM_DMY 1 1 2001) 5000 EQUALS 0
-#ASSERT `the letter of 31.1.2001 exhausts the erosion claim` (DATE_FROM_DMY 1 6 1998) (DATE_FROM_DMY 1 6 1999)
-#ASSERT NOT `the letter of 31.1.2001 exhausts the erosion claim` (DATE_FROM_DMY 1 6 1998) (DATE_FROM_DMY 1 6 2000)
+#ASSERT `the letter of 31.1.2001 exhausts the erosion claim` FALSE (DATE_FROM_DMY 1 6 1998) (DATE_FROM_DMY 1 6 1999)
+#ASSERT NOT `the letter of 31.1.2001 exhausts the erosion claim` FALSE (DATE_FROM_DMY 1 6 1998) (DATE_FROM_DMY 1 6 2000)
+#ASSERT `the letter of 31.1.2001 exhausts the erosion claim` TRUE (DATE_FROM_DMY 1 6 1998) (DATE_FROM_DMY 1 6 2000)
 #ASSERT elem "אחיות" `the scales the erosion compensation reaches`
 #ASSERT count `the scales the erosion compensation reaches` EQUALS 24
 #ASSERT NOT elem "עובדי הוראה" `the scales the erosion compensation reaches`
@@ -1301,6 +1336,7 @@ DECIDE `a fund's change applies to his supplement` `the change was made on` `he 
 #ASSERT NOT `the commissioner verifies the group's data` (84%)
 #ASSERT `an error in the insured's data` (1.5%)
 #ASSERT NOT `an error in the insured's data` (1%)
+#ASSERT `an error in the insured's data` (0 MINUS 3%)
 #ASSERT `the full-data rate` 81 100 10 EQUALS 0.9
 #ASSERT `the pensioners' arrears run from` (DATE_FROM_DMY 1 6 1997) EQUALS DATE_FROM_DMY 1 1 1998
 #ASSERT `the pensioners' arrears run from` (DATE_FROM_DMY 1 6 1999) EQUALS DATE_FROM_DMY 1 6 1999
