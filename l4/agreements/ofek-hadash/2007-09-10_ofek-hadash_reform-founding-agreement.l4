@@ -409,12 +409,18 @@ DECIDE `a new teaching employee's terms` `the school is on the list` IS
 -- §8: an existing teaching employee in a school where the reform is not
 -- yet applied stays under the agreements, arrangements and practices of
 -- the eve of the signing, as updated from time to time ("ההסכמים
--- הקיימים"), on pay and the structure of the work week.
+-- הקיימים"), on pay and the structure of the work week. Where the reform
+-- is applied §8 says nothing: §10's choice and §12 decide there (one who
+-- chose not to move stays on the existing agreements), so the answer is
+-- NOTHING.
 @ref akn:art_8
 GIVEN `the reform is applied in the school` IS A BOOLEAN
-GIVETH A `terms of employment of 10.9.2007`
+GIVETH A MAYBE `terms of employment of 10.9.2007`
 DECIDE `an existing teaching employee's terms off the list` `the reform is applied in the school` IS
-    IF `the reform is applied in the school` THEN `the reform's terms of 10.9.2007` ELSE `the existing agreements of 10.9.2007`
+    IF `the reform is applied in the school` THEN NOTHING ELSE JUST `the existing agreements of 10.9.2007`
+
+#ASSERT `an existing teaching employee's terms off the list` FALSE EQUALS JUST `the existing agreements of 10.9.2007`
+#ASSERT `an existing teaching employee's terms off the list` TRUE EQUALS NOTHING
 
 §§ `9`
 
@@ -666,9 +672,13 @@ DECIDE `the weeks of a teacher in several schools` `the annex's week for each sc
 -- stay hours are computed monthly. ¶4: the activities, how and how much of
 -- the monthly stay hours they use, are left to the comprehensive agreement.
 @ref akn:art_19 akn:art_19/p1
-`imposing further activities of 10.9.2007` MEANS
-    PARTY `the school principal`
-    MAY   `impose further activities that require staying in the school`
+GIVEN `within the teacher's roles in the Director-General's circular` IS A BOOLEAN @desc ¶1: the teacher's roles as the Director-General's circular on the matter sets them, which the corpus does not hold here
+GIVETH A DEONTIC Party `work-week action`
+DECIDE `imposing further activities of 10.9.2007` `within the teacher's roles in the Director-General's circular` IS
+    IF `within the teacher's roles in the Director-General's circular`
+    THEN PARTY `the school principal`
+         MAY   `impose further activities that require staying in the school`
+    ELSE FULFILLED
 
 @ref akn:art_19/p2 akn:art_19/p3
 GIVEN `stay hours of the month` IS A NUMBER, `hours of further activities in the month` IS A NUMBER
@@ -881,15 +891,20 @@ DECIDE `the employment is allowed under section 24` positions `approved by the M
 -- position the positions of reform teachers at 80% and above, at the
 -- teacher's request, within the budget, the school's needs and its
 -- discretion; ¶2: and to prefer that completion to taking on new teachers.
--- An announced aim, not a right: what it reaches is encoded, the outcome is
--- the Ministry's discretion.
+-- An announced aim, not a right: what it reaches is encoded (a teacher
+-- who chose the reform, at 80% or more, who asks), the outcome is the
+-- Ministry's discretion.
 @ref akn:art_24__para_b akn:art_24__para_b/p2
-GIVEN `position fraction` IS A NUMBER
+GIVEN `chose to move to the reform's terms` IS A BOOLEAN, `position fraction` IS A NUMBER, `the teacher asked for the completion` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `within the Ministry's aim to complete the position` `position fraction` IF
-    `position fraction` AT LEAST 80% AND `position fraction` LESS THAN 100%
+DECIDE `within the Ministry's aim to complete the position` `chose to move to the reform's terms` `position fraction` `the teacher asked for the completion` IF
+        `chose to move to the reform's terms`
+    AND `position fraction` AT LEAST 80% AND `position fraction` LESS THAN 100%
+    AND `the teacher asked for the completion`
 
-#ASSERT `within the Ministry's aim to complete the position` 0.8
+#ASSERT `within the Ministry's aim to complete the position` TRUE 0.8 TRUE
+#ASSERT NOT `within the Ministry's aim to complete the position` FALSE 0.8 TRUE
+#ASSERT NOT `within the Ministry's aim to complete the position` TRUE 0.8 FALSE
 
 § `ז. מבנה השכר החדש למורים אקדמאיים`
 
@@ -912,21 +927,35 @@ DECIDE `the annex of` t IS
 
 -- (ג): the tables of annexes ג'–ד' are updated on 1.12.08 by 1.5% and on
 -- 1.1.10 to 3% in all, relative to the annexes' tables. ¶2: the update
--- turns on the wage agreement being signed, and its dates follow it.
+-- turns on the wage agreement being signed, and its dates follow it: the
+-- two dates are the wage agreement's, inputs, NOTHING while it is not
+-- signed (no update); the rates are (1)–(2)'s.
 @ref akn:art_25__para_c akn:art_25__para_c__subpara_1 akn:art_25__para_c__subpara_2 akn:art_25__para_c__subpara_2/p2
-GIVEN d IS A DATE
-GIVETH A NUMBER
-DECIDE `the update of the new tables` d IS
-    IF d `is on or after` (DATE_FROM_DMY 1 1 2010) THEN 3%
-    ELSE (IF d `is on or after` (DATE_FROM_DMY 1 12 2008) THEN 1.5% ELSE 0)
+GIVEN from IS A MAYBE DATE, d IS A DATE
+GIVETH A BOOLEAN
+DECIDE `on or after the wage agreement's date of 10.9.2007` from d IF
+    CONSIDER from
+    WHEN NOTHING THEN FALSE
+    WHEN JUST f THEN d `is on or after` f
 
-GIVEN `the annex's cell` IS A NUMBER, d IS A DATE
+GIVEN `the 1.5% update's date` IS A MAYBE DATE @desc (1): printed 1.12.08, the date the wage agreement sets (¶2); NOTHING until it is signed
+      `the completion to 3%'s date` IS A MAYBE DATE @desc (2): printed 1.1.10, the date the wage agreement sets (¶2); NOTHING until it is signed
+      d IS A DATE
 GIVETH A NUMBER
-DECIDE `a new table's cell on` `the annex's cell` d IS
-    `the annex's cell` TIMES (1 PLUS `the update of the new tables` d)
+DECIDE `the update of the new tables` `the 1.5% update's date` `the completion to 3%'s date` d IS
+    IF `on or after the wage agreement's date of 10.9.2007` `the completion to 3%'s date` d THEN 3%
+    ELSE (IF `on or after the wage agreement's date of 10.9.2007` `the 1.5% update's date` d THEN 1.5% ELSE 0)
 
-#ASSERT `the update of the new tables` (DATE_FROM_DMY 30 11 2008) EQUALS 0
-#ASSERT `a new table's cell on` 8000 (DATE_FROM_DMY 1 1 2010) EQUALS 8240
+GIVEN `the annex's cell` IS A NUMBER, `the 1.5% update's date` IS A MAYBE DATE, `the completion to 3%'s date` IS A MAYBE DATE, d IS A DATE
+GIVETH A NUMBER
+DECIDE `a new table's cell on` `the annex's cell` `the 1.5% update's date` `the completion to 3%'s date` d IS
+    `the annex's cell` TIMES (1 PLUS `the update of the new tables` `the 1.5% update's date` `the completion to 3%'s date` d)
+
+`the printed 1.5% date of 25(ג)` MEANS JUST (DATE_FROM_DMY 1 12 2008)
+`the printed completion date of 25(ג)` MEANS JUST (DATE_FROM_DMY 1 1 2010)
+#ASSERT `the update of the new tables` `the printed 1.5% date of 25(ג)` `the printed completion date of 25(ג)` (DATE_FROM_DMY 30 11 2008) EQUALS 0
+#ASSERT `a new table's cell on` 8000 `the printed 1.5% date of 25(ג)` `the printed completion date of 25(ג)` (DATE_FROM_DMY 1 1 2010) EQUALS 8240
+#ASSERT `a new table's cell on` 8000 NOTHING NOTHING (DATE_FROM_DMY 1 1 2010) EQUALS 8000
 
 §§ `26 שיבוץ בטבלאות השכר`
 
@@ -1123,13 +1152,30 @@ DECIDE `free positions in the quota of 10.9.2007` grade `positions in the grade`
 -- (3) בסעיף קטן (ג)" first. F-ofek-hadash-founding-2007-d: (ג) lists the
 -- periods that count, not conditions; the conditions (1)–(3) — the years,
 -- the criteria, the evaluation — are (ה)'s. The reading adopted (convention
--- reading.misprint): (ה)'s.
+-- reading.misprint): (ה)'s. So the ranked are those who met both (1), the
+-- years in the grade below (ו), and (2), the Ministry's criteria.
 @ref akn:art_28__para_h
+GIVEN c IS A `candidate of 10.9.2007`
+GIVETH A BOOLEAN
+DECIDE `met conditions (1) and (2) for promotion, by 10.9.2007` c IF
+        `years counted in the grade of 10.9.2007` (c's `periods in the grade`) AT LEAST `years in the grade below, by 10.9.2007, for promotion to` (c's grade PLUS 1)
+    AND c's `meets the Ministry's criteria`
+
 GIVEN cs IS A LIST OF `candidate of 10.9.2007`
 GIVETH A LIST OF `candidate of 10.9.2007`
 DECIDE `the order of promotion of 10.9.2007` cs IS
     sortBy (GIVEN a, b YIELD a's `evaluation score` AT LEAST b's `evaluation score`)
-           (filter (GIVEN c YIELD c's `meets the Ministry's criteria`) cs)
+           (filter `met conditions (1) and (2) for promotion, by 10.9.2007` cs)
+
+`a grade-5 candidate of 10.9.2007` MEANS
+    GIVEN `years in grade 5` IS A NUMBER, score IS A NUMBER
+    YIELD `candidate of 10.9.2007` WITH
+        grade                             IS 5
+        `periods in the grade`            IS LIST `a period, by 10.9.2007, of` `work in the grade of 10.9.2007` `years in grade 5` FALSE FALSE
+        `meets the Ministry's criteria`   IS TRUE
+        `evaluation recommends promotion` IS TRUE
+        `evaluation score`                IS score
+#ASSERT map (GIVEN c YIELD c's `evaluation score`) (`the order of promotion of 10.9.2007` (LIST `a grade-5 candidate of 10.9.2007` 3 80, `a grade-5 candidate of 10.9.2007` 2 95, `a grade-5 candidate of 10.9.2007` 4 90)) EQUALS LIST 90, 80
 
 `what 28(ג)(3) lists` MEANS "continuous service as principal, deputy or counsellor"
 `what 28(ה)(3) lists` MEANS "the results of the evaluations"
@@ -1586,7 +1632,7 @@ DECIDE `A at a date of §76(ב)` x y `salary month` IS
 -- founding-2007-h: 8,498 × 101.5% is 8,625.47. The reading adopted
 -- (convention precedence.example): the rule — the cell raised by 1.5%.
 @ref akn:art_36__para_c__subpara_3 akn:art_36__para_c__subpara_3__cls_a akn:art_36__para_c__subpara_3__cls_a/p2 akn:art_36__para_c__subpara_3__cls_a/p3
-#ASSERT `a new table's cell on` 8498 (DATE_FROM_DMY 1 12 2008) EQUALS 8625.47
+#ASSERT `a new table's cell on` 8498 `the printed 1.5% date of 25(ג)` `the printed completion date of 25(ג)` (DATE_FROM_DMY 1 12 2008) EQUALS 8625.47
 
 `the example's 8,625.22 is not 8,498 raised by 1.5%` MEANS
         (NOT (`to the agora` (8498 TIMES 101.5%) EQUALS 8625.22))
@@ -1788,8 +1834,9 @@ DECIDE `the non-academic placement` `the row of his seniority in his table, inte
 -- table (§43), but is not paid the grade he advanced to until the date of
 -- his degree; ¶2 leaves that date to the comprehensive agreement. (ב): the
 -- notional promotion runs as if he had been placed by the full Y (not
--- times 0.8). (ג): its conditions are an academic teacher's, §28(א)–(ד).
-@ref akn:art_44__para_a akn:art_44__para_a/p2 akn:art_44__para_b akn:art_44__para_c
+-- times 0.8). (ג): its conditions are an academic teacher's, §28(א)–(ד),
+-- below.
+@ref akn:art_44__para_a akn:art_44__para_a/p2 akn:art_44__para_b
 GIVEN `the grade he is placed at` IS A NUMBER, `the grade he advanced to, notionally` IS A NUMBER, `has his degree` IS A BOOLEAN
 GIVETH A NUMBER
 DECIDE `the grade a non-academic is paid at` `the grade he is placed at` `the grade he advanced to, notionally` `has his degree` IS
@@ -1803,6 +1850,31 @@ DECIDE `the placement the notional promotion runs from` `the row of his seniorit
     `the cell closest to A from above` `the row of his seniority in his table, intermediate grades included` (`A, the converted pay of 10.9.2007` x y)
 
 #ASSERT `the grade a non-academic is paid at` 3.5 5 FALSE EQUALS 3.5
+
+-- (ג): the conditions of the notional promotion are §28(א)–(ד)'s — the
+-- years in the grade below, counted by (ג)–(ד), and the Ministry's
+-- criteria — `meets the conditions for the next grade of 10.9.2007`. Those
+-- subsections set the conditions to grades 1–5 only; whether a notional
+-- promotion to grades 6–8 runs, and on what conditions, the text does not
+-- say, so the answer there is NOTHING.
+@ref akn:art_44__para_c
+GIVEN c IS A `candidate of 10.9.2007`
+GIVETH A MAYBE NUMBER
+DECIDE `the grade a non-academic advances to, notionally` c IS
+    BRANCH IF c's grade PLUS 1 GREATER THAN 5 THEN NOTHING
+           IF `meets the conditions for the next grade of 10.9.2007` c THEN JUST (c's grade PLUS 1)
+           OTHERWISE JUST (c's grade)
+
+`a non-academic in grade 4 of 10.9.2007` MEANS
+    GIVEN `years in grade 4` IS A NUMBER
+    YIELD `candidate of 10.9.2007` WITH
+        grade                             IS 4
+        `periods in the grade`            IS LIST `a period, by 10.9.2007, of` `work in the grade of 10.9.2007` `years in grade 4` FALSE FALSE
+        `meets the Ministry's criteria`   IS TRUE
+        `evaluation recommends promotion` IS FALSE
+        `evaluation score`                IS 0
+#ASSERT `the grade a non-academic advances to, notionally` (`a non-academic in grade 4 of 10.9.2007` 3) EQUALS JUST 5
+#ASSERT `the grade a non-academic advances to, notionally` (`a non-academic in grade 4 of 10.9.2007` 2) EQUALS JUST 4
 
 § `יב. הפרשי שכר ושיבוץ בטבלת השכר למורים אקדמאים לאחר השלמת התואר`
 
@@ -1886,13 +1958,23 @@ DECIDE `the coefficient for the BA table` y `the seniority steps, one a year to 
 #ASSERT `the product with Y as printed is a fifth of the pay`
 
 -- (ב): the salary to convert to the BA table is X on the day of the move
--- times that coefficient. (ג): placed in the new academic table by his
--- seniority, at the whole or intermediate grade closest to it from above.
-@ref akn:art_46__para_b akn:art_46__para_b/p2 akn:art_46__para_c
+-- times that coefficient.
+@ref akn:art_46__para_b akn:art_46__para_b/p2
 GIVEN `X on the day of the move` IS A NUMBER, coefficient IS A NUMBER
 GIVETH A NUMBER
 DECIDE `A for the BA table` `X on the day of the move` coefficient IS
     `X on the day of the move` TIMES coefficient
+
+-- (ג): placed in the new academic table, in the row of his seniority, at
+-- the whole or intermediate grade whose salary is closest to that A, equal
+-- to it or above it — the placement every conversion here uses.
+@ref akn:art_46__para_c
+GIVEN `the row of his seniority in the academic table, intermediate grades included` IS A LIST OF `table cell of 10.9.2007`
+      `X on the day of the move` IS A NUMBER
+      coefficient IS A NUMBER
+GIVETH A `table cell of 10.9.2007`
+DECIDE `the placement in the BA table` `the row of his seniority in the academic table, intermediate grades included` `X on the day of the move` coefficient IS
+    `the cell closest to A from above` `the row of his seniority in the academic table, intermediate grades included` (`A for the BA table` `X on the day of the move` coefficient)
 
 §§ `47`
 
@@ -1935,6 +2017,7 @@ DECIDE `sections 45 and 46 apply` `completed an academic degree` IF
 
 #ASSERT `the example's coefficient, three steps of seniority` `to the nearest` 0.01 EQUALS 1.36
 #ASSERT `A for the BA table` 5500 1.36 EQUALS 7480
+#ASSERT `the placement in the BA table` (LIST `a cell` 1 7300, `a cell` 1.5 7501, `a cell` 2 7700) 5500 1.36 EQUALS `a cell` 1.5 7501
 
 `the example steps three years of seniority for four` MEANS
         `the example's coefficient, three steps of seniority` `to the nearest` 0.01 EQUALS 1.36
@@ -2015,7 +2098,7 @@ DECIDE `a grade-1 principal's 5768 salary` `the table's grade-1 cell` IS
 §§ `51 קביעת רמת מורכבות לבית ספר`
 
 DECLARE `complexity action` IS ONE OF
-    `notify the union of the schools' complexity levels`
+    `set the schools' complexity levels and notify the union of them`
 
 -- (א): the Ministry sets a complexity level of 1–4 for every primary and
 -- junior high school, and notifies the union by 30 June each year, whether
@@ -2031,9 +2114,22 @@ DECIDE `the last day to notify the complexity levels for the school year from` y
 
 `notifying the 5768 complexity levels` MEANS
     PARTY `the Ministry of Education`
-    MUST  `notify the union of the schools' complexity levels`
+    MUST  `set the schools' complexity levels and notify the union of them`
     WITHIN `days from the signing to 31.10.07`
     LEST  BREACH BY `the Ministry of Education` BECAUSE "§51(א): the complexity levels of 5768 are notified by 31.10.07"
+
+-- Every later year the same duty runs to 30 June, whether a level changed
+-- or not; time in days from 1 January of the year (as the agreement of
+-- 4.3.2015 §7 words the same notice).
+GIVEN y IS A NUMBER
+GIVETH A DEONTIC Party `complexity action`
+DECIDE `the yearly notice of the complexity levels of 10.9.2007` y IS
+    IF y EQUALS 2007
+    THEN `notifying the 5768 complexity levels`
+    ELSE PARTY `the Ministry of Education`
+         MUST  `set the schools' complexity levels and notify the union of them`
+         WITHIN DATE_SERIAL (`the last day to notify the complexity levels for the school year from` y) MINUS DATE_SERIAL (DATE_FROM_DMY 1 1 y)
+         LEST  BREACH BY `the Ministry of Education` BECAUSE "§51(א): the complexity levels are notified to the union by 30 June every year"
 
 #ASSERT `days from the signing to 31.10.07` EQUALS 51
 #ASSERT `the last day to notify the complexity levels for the school year from` 2009 EQUALS DATE_FROM_DMY 30 6 2009
@@ -2434,7 +2530,8 @@ DECIDE `a first deputy's personal supplement rate` t `new table pay` IS
 -- contributions; (ג): contributions to "Dafna" and to a study fund — as
 -- §56(ג)–(ד).
 @ref akn:art_66__para_b akn:art_66__para_c
-`a first deputy's personal supplement is pensionable` MEANS `the personal supplement is pensionable`
+`a first deputy's personal supplement is not pensionable` MEANS NOT `the personal supplement is pensionable`
+#ASSERT `a first deputy's personal supplement is not pensionable`
 
 §§ `67 קידום ראשון לאחר ההמרה`
 
@@ -2533,6 +2630,11 @@ GIVEN s IS A `school kind of 10.9.2007`
 GIVETH A `work week`
 DECIDE `a counsellor's week` s IS
     `the full week in` s
+
+-- (2): the individual hours are counselling hours, not teaching; (3): the
+-- stay hours, an academic teacher's, serve the counselling role too.
+`what a counsellor's individual hours are used for` MEANS `counselling of 10.9.2007`
+`a counsellor's stay hours serve the counselling role too` MEANS TRUE
 
 -- (ב): at least 1/6 of the position — 6 of 36 hours in a full one — in
 -- frontal teaching in primary and junior high schools, and in any case no
@@ -2826,19 +2928,26 @@ DECLARE `claim action of 10.9.2007` IS ONE OF
 -- party, nor a unit of it, strikes or locks out, wholly or partly, or
 -- otherwise disrupts work in an organised way, over a matter it settles.
 @ref akn:art_83 akn:art_83/p1
-`days of the industrial peace from the signing` MEANS
-    DATE_SERIAL `15 December 2007` MINUS DATE_SERIAL `the signing date`
+GIVEN `the day the agreement is extended to` IS A MAYBE DATE @desc the day the agreement's term is extended to, if it is; NOTHING if it is not
+GIVETH A NUMBER
+DECIDE `days of the industrial peace from the signing` `the day the agreement is extended to` IS
+    CONSIDER `the day the agreement is extended to`
+    WHEN NOTHING THEN DATE_SERIAL `15 December 2007` MINUS DATE_SERIAL `the signing date`
+    WHEN JUST d THEN DATE_SERIAL d MINUS DATE_SERIAL `the signing date`
 
-`industrial peace of 10.9.2007` MEANS
+GIVEN `the day the agreement is extended to` IS A MAYBE DATE
+GIVETH A DEONTIC Party `claim action of 10.9.2007`
+DECIDE `industrial peace of 10.9.2007` `the day the agreement is extended to` IS
     (PARTY `the State`
      SHANT `strike or lock out over a matter this agreement settles of 10.9.2007`
-     WITHIN `days of the industrial peace from the signing`)
+     WITHIN `days of the industrial peace from the signing` `the day the agreement is extended to`)
     RAND
     (PARTY `the teachers' union`
      SHANT `strike or lock out over a matter this agreement settles of 10.9.2007`
-     WITHIN `days of the industrial peace from the signing`)
+     WITHIN `days of the industrial peace from the signing` `the day the agreement is extended to`)
 
-#ASSERT `days of the industrial peace from the signing` EQUALS 96
+#ASSERT `days of the industrial peace from the signing` NOTHING EQUALS 96
+#ASSERT `days of the industrial peace from the signing` (JUST (DATE_FROM_DMY 31 12 2007)) EQUALS 112
 
 § `לב. הוראות כלליות לעניין הסכם זה`
 
@@ -2920,9 +3029,21 @@ DECIDE `the transitional period ends on` `the agreement came into force on` IS
     WHEN JUST d THEN (IF d `is on or before` `15 December 2007` THEN d ELSE `15 December 2007`)
     WHEN NOTHING THEN `15 December 2007`
 
-`the transitional declaration` MEANS
-    PARTY `the teaching employee`
-    MUST  `sign the declaration of annex טו'`
+-- Only one who asks to move, in a school on the §5 list, in the period
+-- from 1.9.07 to `the transitional period ends on`, signs it.
+GIVEN `the school is on the Ministry's list of section 5` IS A BOOLEAN
+      `asks to move to the reform` IS A BOOLEAN
+      `the day he asks` IS A DATE
+      `the agreement came into force on` IS A MAYBE DATE
+GIVETH A DEONTIC Party `declaration action`
+DECIDE `the transitional declaration` `the school is on the Ministry's list of section 5` `asks to move to the reform` `the day he asks` `the agreement came into force on` IS
+    IF     `the school is on the Ministry's list of section 5`
+       AND `asks to move to the reform`
+       AND `the day he asks` `is on or after` (DATE_FROM_DMY 1 9 2007)
+       AND `the day he asks` `is on or before` (`the transitional period ends on` `the agreement came into force on`)
+    THEN PARTY `the teaching employee`
+         MUST  `sign the declaration of annex טו'`
+    ELSE FULFILLED
 
 @ref akn:art_87__para_c
 GIVEN `pay under the reform` IS A NUMBER, `the determining salary off the reform` IS A NUMBER
@@ -2945,12 +3066,16 @@ DECLARE `wage agreement action` IS ONE OF
 -- and the State sign a wage agreement paying the teachers the raises, at
 -- the rates and dates, of §76.
 @ref akn:art_88
-`the wage agreement after the general one` MEANS
-    (PARTY `the State`
-     MUST  `sign a wage agreement paying the raises of section 76`)
-    RAND
-    (PARTY `the teachers' union`
-     MUST  `sign a wage agreement paying the raises of section 76`)
+GIVEN `the general public-sector wage agreement is signed` IS A BOOLEAN
+GIVETH A DEONTIC Party `wage agreement action`
+DECIDE `the wage agreement after the general one` `the general public-sector wage agreement is signed` IS
+    IF `the general public-sector wage agreement is signed`
+    THEN (PARTY `the State`
+          MUST  `sign a wage agreement paying the raises of section 76`)
+         RAND
+         (PARTY `the teachers' union`
+          MUST  `sign a wage agreement paying the raises of section 76`)
+    ELSE FULFILLED
 
 §§ `89 שקיפות`
 
@@ -2999,12 +3124,16 @@ DECIDE `the dispute is decided` `the steering committee decided` `the supreme co
     `the steering committee decided` OR `a committee decides` `the supreme committee's votes`
 
 @ref akn:art_91__para_d
-`each party's lawful steps` MEANS
-    (PARTY `the State`
-     MAY   `take the steps the law allows of 10.9.2007`)
-    RAND
-    (PARTY `the teachers' union`
-     MAY   `take the steps the law allows of 10.9.2007`)
+GIVEN `the supreme committee's votes` IS A LIST OF BOOLEAN
+GIVETH A DEONTIC Party `dispute action`
+DECIDE `each party's lawful steps` `the supreme committee's votes` IS
+    IF NOT `a committee decides` `the supreme committee's votes`
+    THEN (PARTY `the State`
+          MAY   `take the steps the law allows of 10.9.2007`)
+         RAND
+         (PARTY `the teachers' union`
+          MAY   `take the steps the law allows of 10.9.2007`)
+    ELSE FULFILLED
 
 -- akn:conclusions The sign-off: a label row with no text of its own.
 -- akn:conclusions/p1 The signing formula; no rule.
