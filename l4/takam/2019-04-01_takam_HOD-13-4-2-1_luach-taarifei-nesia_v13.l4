@@ -186,14 +186,21 @@ DECIDE `changing the codes on a move nearer, notice 13` IS
 -- its approved quota (up to 1,000 shekels a month) or one with no car
 -- standard, are refunded on report at single fares, or at the daily free
 -- pass where no single fare is set. 4.2 points to annex C's single fares.
+-- The service car's refund needs the director-general's or the deputy's
+-- approval; anyone else, a service car within its quota or without the
+-- approval, or another car standard, is refunded nothing under 4.1.
 @ref akn:hc_1__para_4__subpara_4-1 akn:hc_1__para_4__subpara_4-2
-GIVEN `the fares of the trips on duty` IS A NUMBER @desc the single fares of the trips reported, or the daily free pass where the route has no single fare (annex C)
-      `has a service car beyond its quota` IS A BOOLEAN
+GIVEN `the fares of the trips on duty` IS A NUMBER @desc the single fares of the trips on duty out of town reported (the free monthly area's included, where not in town), or the daily free pass where the route has no single fare (annex C)
+      `has a service car beyond its quota` IS A BOOLEAN @desc has a service car and has used up the month's quota of km by the mobility level
+      `approved by the director-general or the deputy` IS A BOOLEAN @desc approved by the office's director-general or deputy director-general for a refund at public-transport tariffs
+      `has no car standard` IS A BOOLEAN
 GIVETH A NUMBER
-DECIDE `notice 13's refund for trips on duty` `the fares of the trips on duty` `has a service car beyond its quota` IS
-    IF `has a service car beyond its quota`
+DECIDE `notice 13's refund for trips on duty` `the fares of the trips on duty` `has a service car beyond its quota` `approved by the director-general or the deputy` `has no car standard` IS
+    IF `has a service car beyond its quota` AND `approved by the director-general or the deputy`
     THEN min `the fares of the trips on duty` 1000
-    ELSE `the fares of the trips on duty`
+    ELSE IF `has no car standard`
+         THEN `the fares of the trips on duty`
+         ELSE 0
 
 §§ `5 אופן הדיווח`
 
@@ -1316,3 +1323,10 @@ DECIDE `reporting an existing employee, notice 13` IS `marking an existing emplo
 -- single fare 472 (2.30) there and back for 20 days.
 #ASSERT `notice 13's intercity allowance of an existing employee` "3001" "2001" "472" (DATE_FROM_DMY 1 6 2019) 20 TRUE TRUE EQUALS JUST 518
 #ASSERT `notice 13's intercity allowance of an existing employee` "3001" "2001" "472" (DATE_FROM_DMY 1 6 2019) 20 TRUE FALSE EQUALS JUST 426
+
+-- 4.1: a service car beyond its quota with the approval is capped at 1,000;
+-- one with no car standard is refunded in full; a service car within its
+-- quota, or beyond it without the approval, nothing.
+#ASSERT `notice 13's refund for trips on duty` 1200 TRUE TRUE FALSE EQUALS 1000
+#ASSERT `notice 13's refund for trips on duty` 1200 FALSE FALSE TRUE EQUALS 1200
+#ASSERT `notice 13's refund for trips on duty` 1200 TRUE FALSE FALSE EQUALS 0

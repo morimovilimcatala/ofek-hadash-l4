@@ -115,7 +115,9 @@ DECIDE `notice 12's allowance for several zones of one metropolis` daily monthly
 -- the intercity single fare times the days actually worked (the example of
 -- 2.2.4: Tel Aviv, Jerusalem, and the single fare between them). 2.2.5:
 -- the single fares follow the days actually worked. 2.2.7: one who moved
--- nearer and stopped travelling intercity is paid no intercity travel.
+-- nearer and stopped travelling intercity is paid no intercity travel:
+-- this allowance is 0 for him, and his card codes are re-reported by the
+-- new address (the rule below), by which he is paid as 2.2.1-2.2.2 pay.
 -- The notice prints "תעריף נסיעה בינעירונית בודדת ... כפול ימי עבודה
 -- בפועל": one single fare a day. Read as a single fare there and back, as
 -- the instruction H.13.4.2 (2.1.8) pays intercity travel and as edition 13
@@ -135,7 +137,7 @@ DECIDE `notice 12's intercity allowance of an existing employee` `home code` `wo
         WHEN NOTHING THEN NOTHING
         WHEN JUST work THEN
             IF NOT `still travels intercity`
-            THEN JUST (home PLUS work)
+            THEN JUST 0
             ELSE CONSIDER `the fare for the code` `notice 12's fares` `line code` `a single trip` d
                  WHEN NOTHING THEN NOTHING
                  WHEN JUST single THEN JUST (home PLUS work PLUS `the single fares a day of an intercity round trip` TIMES single TIMES `days actually worked`)
@@ -174,15 +176,20 @@ DECIDE `changing the codes on a move nearer, notice 12` IS
 -- 1,000 shekels a month; he, and an employee with no car standard, is paid
 -- for trips on duty out of town (the free monthly area's included, where
 -- not in town) at single fares. The cap is printed for the service car
--- alone.
+-- alone. Anyone else, a service car within its quota or without the
+-- approval, or another car standard, is refunded nothing under 3.1.
 @ref akn:hc_1__para_3__subpara_3-1
-GIVEN `the single fares of the trips on duty` IS A NUMBER
-      `has a service car beyond its quota` IS A BOOLEAN
+GIVEN `the single fares of the trips on duty` IS A NUMBER @desc the single fares of the month's trips on duty by public transport out of town (the free monthly area's included, where not in town)
+      `has a service car beyond its quota` IS A BOOLEAN @desc has a service car and has used up the month's quota of km by the mobility level
+      `approved by the director-general or the deputy` IS A BOOLEAN @desc approved by the office's director-general or deputy director-general for a refund at public-transport tariffs
+      `has no car standard` IS A BOOLEAN
 GIVETH A NUMBER
-DECIDE `notice 12's refund for trips on duty` `the single fares of the trips on duty` `has a service car beyond its quota` IS
-    IF `has a service car beyond its quota`
+DECIDE `notice 12's refund for trips on duty` `the single fares of the trips on duty` `has a service car beyond its quota` `approved by the director-general or the deputy` `has no car standard` IS
+    IF `has a service car beyond its quota` AND `approved by the director-general or the deputy`
     THEN min `the single fares of the trips on duty` 1000
-    ELSE `the single fares of the trips on duty`
+    ELSE IF `has no car standard`
+         THEN `the single fares of the trips on duty`
+         ELSE 0
 
 -- akn:hc_1__para_3__subpara_3-2 A link to the Ministry of Transport's maps and calculator; no rule.
 
@@ -1342,8 +1349,12 @@ DECIDE `notice 12 spreads the set-off` `the set-off` IF
 #ASSERT `notice 12's allowance for several zones of one metropolis` 21.5 243 NOTHING EQUALS 243
 
 -- 3.1: the cap binds the service car alone.
-#ASSERT `notice 12's refund for trips on duty` 1200 TRUE EQUALS 1000
-#ASSERT `notice 12's refund for trips on duty` 1200 FALSE EQUALS 1200
+#ASSERT `notice 12's refund for trips on duty` 1200 TRUE TRUE FALSE EQUALS 1000
+#ASSERT `notice 12's refund for trips on duty` 1200 FALSE FALSE TRUE EQUALS 1200
+-- 3.1: a service car within its quota, or beyond it without the approval,
+-- is refunded nothing.
+#ASSERT `notice 12's refund for trips on duty` 1200 FALSE FALSE FALSE EQUALS 0
+#ASSERT `notice 12's refund for trips on duty` 1200 TRUE FALSE FALSE EQUALS 0
 
 -- A route reported by the Tel Aviv card 3001 (213 a month from 1.2.2016),
 -- Egged's single trip 472, and the line code 1 (5 from 1.2.2016).
