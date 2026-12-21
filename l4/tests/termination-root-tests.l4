@@ -1,0 +1,124 @@
+-- Tests of the termination root (l4/roots/termination-root.l4). They sit
+-- beside it and not in it (the client, 2026-10-22).
+
+IMPORT prelude
+IMPORT `termination-root`
+
+§ `בדיקות שורש הפסקת העבודה`
+
+§§ `המקרים`
+
+`nobody protected` MEANS
+    `protected situation` WITH
+        `pregnant and not yet on maternity leave`   IS FALSE
+        `months with this employer`                 IS 120
+        `the minister thinks the dismissal is connected to the pregnancy` IS FALSE
+        `on maternity leave`                        IS FALSE
+        `absent after maternity leave on a doctor's certificate, up to 6 months` IS FALSE
+        `within 45 days after the leave or absence` IS FALSE
+        `a dismissal notice is for a date in the periods of (2)` IS FALSE
+        `absent on extended leave to care for the baby` IS FALSE
+        `within 45 days after the extended leave`   IS FALSE
+        `a dismissal notice is for a date in the periods of (3)` IS FALSE
+        `absent by law for fertility treatment towards a first or second child` IS FALSE
+        `within 150 days after that absence`        IS FALSE
+        `has the minister of labour's permit`       IS FALSE
+
+-- One teacher, a state employee with 10 years' service on a salary of
+-- 15,000, tenured, the council finding the work deficient; what varies is
+-- given.
+GIVEN stage IS A `takanon 1.28 part for dismissal`, oz IS A BOOLEAN, state IS A BOOLEAN,
+      warned IS A BOOLEAN, day IS A NUMBER, years IS A NUMBER, p IS A `protected situation`,
+      asked IS A `which instruments`
+GIVETH A `termination case`
+DECIDE `a tenured teacher` stage oz state warned day years p asked IS
+    `termination case` WITH
+        `stage`                                IS stage
+        `under the Oz agreement`               IS oz
+        `a state employee of the ministry`     IS state
+        `for pedagogical reasons`              IS TRUE
+        `a Gadna instructor employed by the ministry` IS FALSE
+        `in the Arab education system`         IS FALSE
+        `tenured`                              IS TRUE
+        `on probation`                         IS FALSE
+        `the council finds the work deficient` IS TRUE
+        `already warned by the director-general` IS warned
+        `improved in the year after the warning` IS FALSE
+        `day of the dismissal notice`          IS day
+        `months of work completed`             IS 120
+        `paid monthly`                         IS TRUE
+        `last monthly salary`                  IS 15000
+        `last weekly wage`                     IS 0
+        `years of service`                     IS years
+        `protected`                            IS p
+        `the instruments asked`                IS asked
+
+`a pregnant teacher's situation` MEANS
+    `protected situation` WITH
+        `pregnant and not yet on maternity leave`   IS TRUE
+        `months with this employer`                 IS 120
+        `the minister thinks the dismissal is connected to the pregnancy` IS FALSE
+        `on maternity leave`                        IS FALSE
+        `absent after maternity leave on a doctor's certificate, up to 6 months` IS FALSE
+        `within 45 days after the leave or absence` IS FALSE
+        `a dismissal notice is for a date in the periods of (2)` IS FALSE
+        `absent on extended leave to care for the baby` IS FALSE
+        `within 45 days after the extended leave`   IS FALSE
+        `a dismissal notice is for a date in the periods of (3)` IS FALSE
+        `absent by law for fertility treatment towards a first or second child` IS FALSE
+        `within 150 days after that absence`        IS FALSE
+        `has the minister of labour's permit`       IS FALSE
+
+-- Primary school, notice in January (day 15), no director-general's warning yet.
+`the January answer` MEANS
+    `the dismissal under the law` (`a tenured teacher` `primary in takanon §1.28` FALSE TRUE FALSE 15 10 `nobody protected` `every collection, with precedence`)
+
+#EVAL `the January answer`
+#ASSERT `the January answer`'s `the procedure` EQUALS LIST "3.5"
+#ASSERT `the January answer`'s `the principal may sign` EQUALS JUST FALSE
+#ASSERT `the January answer`'s `who may sign` EQUALS JUST (LIST `the minister of education`, `the director-general of takanon §1.28`)
+#ASSERT `the January answer`'s `the next step for a tenured primary teacher` EQUALS JUST `propose that the district manager discuss a director-general's warning`
+#ASSERT `the January answer`'s `may be proposed for dismissal` EQUALS JUST FALSE
+#ASSERT `the January answer`'s `days of notice the law asks` EQUALS JUST 31
+#ASSERT `the January answer`'s `the notice meets the law` EQUALS JUST TRUE
+#ASSERT `the January answer`'s `severance owed` EQUALS JUST 150000
+
+-- A year after a warning, not improved, notice on 1 June: proposable, the notice late.
+`the June answer` MEANS
+    `the dismissal under the law` (`a tenured teacher` `primary in takanon §1.28` FALSE TRUE TRUE 152 10 `nobody protected` `every collection, with precedence`)
+#ASSERT `the June answer`'s `may be proposed for dismissal` EQUALS JUST TRUE
+#ASSERT `the June answer`'s `the notice is in time` EQUALS JUST FALSE
+
+-- Pregnant, six months or more, no minister's permit: barred.
+#ASSERT (`the dismissal under the law` (`a tenured teacher` `primary in takanon §1.28` FALSE TRUE FALSE 15 10 `a pregnant teacher's situation` `every collection, with precedence`))'s `the dismissal is barred` EQUALS JUST TRUE
+
+-- A permanent Oz teacher dismissed for pedagogical reasons: §49 sends the
+-- procedure to annex ה', in place of takanon §6.5; the employer signs.
+`the Oz answer` MEANS
+    `the dismissal under the law` (`a tenured teacher` `post-primary in takanon §1.28` TRUE FALSE FALSE 15 10 `nobody protected` `every collection, with precedence`)
+#ASSERT `the Oz answer`'s `the procedure` EQUALS LIST "Oz §49", "Oz annex ה'"
+#ASSERT `the Oz answer`'s `who may sign` EQUALS JUST (LIST `the employer of takanon §1.28`)
+#ASSERT `the Oz answer`'s `the next step for a tenured primary teacher` EQUALS NOTHING
+
+-- Under a year's service there is no right to severance.
+#ASSERT (`the dismissal under the law` (`a tenured teacher` `primary in takanon §1.28` FALSE TRUE FALSE 15 0.5 `nobody protected` `every collection, with precedence`))'s `severance owed` EQUALS JUST 0
+
+§§ `לפי סוג מסמך`
+
+-- The same Oz teacher asked of one kind of instrument at a time, to set
+-- them side by side: the agreements send the procedure to §49 and say
+-- nothing of severance; the takanon names its own §6.5 and pays §1.28's
+-- severance; the statutes give the notice and §12's severance only.
+`the Oz teacher asked of` asked MEANS
+    `the dismissal under the law` (`a tenured teacher` `post-primary in takanon §1.28` TRUE FALSE FALSE 15 10 `nobody protected` asked)
+
+#EVAL `the Oz teacher asked of` `the agreements alone`
+#ASSERT (`the Oz teacher asked of` `the agreements alone`)'s `the procedure` EQUALS LIST "Oz §49", "Oz annex ה'"
+#ASSERT (`the Oz teacher asked of` `the agreements alone`)'s `severance owed` EQUALS NOTHING
+#ASSERT (`the Oz teacher asked of` `the agreements alone`)'s `who may sign` EQUALS NOTHING
+#ASSERT (`the Oz teacher asked of` `the takanon alone`)'s `the procedure` EQUALS LIST "6.5"
+#ASSERT (`the Oz teacher asked of` `the takanon alone`)'s `severance owed` EQUALS JUST 150000
+#ASSERT (`the Oz teacher asked of` `the statutes alone`)'s `the procedure` EQUALS EMPTY
+#ASSERT (`the Oz teacher asked of` `the statutes alone`)'s `days of notice the law asks` EQUALS JUST 31
+#ASSERT (`the Oz teacher asked of` `the statutes alone`)'s `who may sign` EQUALS NOTHING
+#ASSERT (`the Oz teacher asked of` `the circulars alone`)'s `not answered here` EQUALS LIST "no circular on dismissal is composed here"

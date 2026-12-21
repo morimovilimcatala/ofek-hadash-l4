@@ -1,0 +1,261 @@
+-- The termination root: one place to ask what the law says when a teaching
+-- employee's service is ended by dismissal. The first question root
+-- (docs/ENTRY-POINTS.md): one facts record in, one answer record out, each
+-- field the answer of a named rule in the instrument that sets it, never a
+-- copy of it. It sits in no collection and registers no instrument.
+--
+-- What it composes: takanon §1.28 (who signs, the 31 May deadline, the bars
+-- of the Women's Employment Law, the right to severance and its amount),
+-- the procedure section §1.28 names for the stage (§3.5 for primary is
+-- wired; the others are named), the Oz agreement's §49 and annex ה' for a
+-- permanent Oz teacher dismissed for pedagogical reasons, and the two
+-- statutes whose floors apply: the Advance Notice Law (days of notice) and
+-- the Severance Pay Law (§12's amount, §31: the larger governs).
+--
+-- Asked of every kind of instrument it gives the law's answer; asked of one
+-- kind (`the instruments asked`: the takanon, the agreements, the
+-- statutes) it gives only what that kind says, to set them side by side.
+-- What it does not answer is said in `not answered here`, as data.
+
+IMPORT prelude
+IMPORT vocabulary
+IMPORT `takanon-1-28`
+IMPORT `takanon-3-5`
+IMPORT `oz-founding-49`
+IMPORT `advance-notice-law`
+IMPORT `severance-pay-law`
+
+§ `שורש הפסקת העבודה — פיטורים`
+
+§§ `העובדות`
+
+@desc The facts a dismissal question gives: the teacher, the ground, the dates and the pay.
+DECLARE `termination case` HAS
+    `stage`                                IS A `takanon 1.28 part for dismissal` @desc the takanon's part whose procedure governs (§1.28.2.1)
+    `under the Oz agreement`               IS A BOOLEAN @desc a post-primary teacher the Oz LaTmura agreement of 14.8.2011 applies to
+    `a state employee of the ministry`     IS A BOOLEAN
+    `for pedagogical reasons`              IS A BOOLEAN
+    `a Gadna instructor employed by the ministry` IS A BOOLEAN
+    `in the Arab education system`         IS A BOOLEAN
+    `tenured`                              IS A BOOLEAN @desc permanent ("קבוע")
+    `on probation`                         IS A BOOLEAN
+    `the council finds the work deficient` IS A BOOLEAN @desc the council of supervisors' finding (§3.5ב.3)
+    `already warned by the director-general` IS A BOOLEAN
+    `improved in the year after the warning` IS A BOOLEAN
+    `day of the dismissal notice`          IS A NUMBER @desc day of the calendar year (1 January = 1), as §1.28 counts it
+    `months of work completed`             IS A NUMBER
+    `paid monthly`                         IS A BOOLEAN @desc on a salary, not a wage
+    `last monthly salary`                  IS A NUMBER @desc for one paid monthly
+    `last weekly wage`                     IS A NUMBER @desc for a wage-earner
+    `years of service`                     IS A NUMBER @desc counted service, a part of a year as a fraction, all after 1.1.1964
+    `protected`                            IS A `protected situation` @desc §1.28.2.1ט's facts (pregnancy, birth, fertility treatment)
+    `the instruments asked`                IS A `which instruments` TYPICALLY `every collection, with precedence` @desc every kind of instrument (the law's answer), or one kind alone (the takanon, the agreements, the circulars, the statutes), to compare what each says
+
+§§ `התשובה`
+
+@desc What the law says about the dismissal, each field from the rule named beside it; NOTHING (or EMPTY) where the instruments asked do not speak to it.
+DECLARE `termination answer` HAS
+    `the procedure`                       IS A LIST OF STRING @desc the sections that set the procedure: §1.28.2.1's list (the takanon), Oz §49 for a permanent Oz teacher dismissed for pedagogical reasons (the agreements; in place of §6.5 when every kind is asked)
+    `who may sign`                        IS A MAYBE (LIST OF `1.28 party`) @desc §1.28.2.1א
+    `the principal may sign`              IS A MAYBE BOOLEAN @desc §1.28.2.1א(1)
+    `31 May is the last day for the notice` IS A MAYBE BOOLEAN @desc §1.28.2.1ג
+    `the notice is in time`               IS A MAYBE BOOLEAN @desc by 31 May where that deadline applies
+    `the dismissal is barred`             IS A MAYBE BOOLEAN @desc §1.28.2.1ט, which brings in the Women's Employment Law
+    `the next step for a tenured primary teacher` IS A MAYBE `council outcome` @desc §3.5ב.3; nothing outside that case
+    `may be proposed for dismissal`       IS A MAYBE BOOLEAN @desc §3.5ב.6 for a tenured primary teacher; nothing outside that case
+    `days of notice the law asks`         IS A MAYBE NUMBER @desc the Advance Notice Law, §§3-5
+    `days of notice the takanon gives`    IS A MAYBE NUMBER @desc from the notice to 1 September, where the 31 May deadline applies
+    `the notice meets the law`            IS A MAYBE BOOLEAN @desc asked of every kind only
+    `entitled to severance`               IS A MAYBE BOOLEAN @desc §1.28.2.2 (the takanon), the Severance Pay Law §1 (the statutes)
+    `severance by the takanon`            IS A MAYBE NUMBER @desc §1.28.2.3
+    `severance by the Severance Pay Law`  IS A MAYBE NUMBER @desc §12
+    `severance owed`                      IS A MAYBE NUMBER @desc every kind: the larger, §31; one kind: that kind's; nothing owed without the right
+    `not answered here`                   IS A LIST OF STRING @desc what the question needs and the instruments asked, as this root composes them, do not answer
+
+§§ `הכללים`
+
+-- 1 September, the day a dismissal by 31 May takes effect (§6.5.27(ב)(ב),
+-- convention instruments.notice-law-teaching), as §1.28 counts days.
+`1 September of the termination root` MEANS 244
+
+`the signers §1.28 names` MEANS
+    LIST `the minister of education`, `the director-general of takanon §1.28`,
+         `the director of the Shelach department`, `the director of the Arab education division`,
+         `the employer of takanon §1.28`
+
+GIVEN c IS A `termination case`
+GIVETH A `dismissal case`
+DECIDE `the §1.28 dismissal case of` c IS
+    `dismissal case` WITH
+        `the teacher is a state employee of the ministry` IS c's `a state employee of the ministry`
+        `for pedagogical reasons`                IS c's `for pedagogical reasons`
+        `the teacher is a Gadna instructor employed by the ministry` IS c's `a Gadna instructor employed by the ministry`
+        `in the Arab education system`           IS c's `in the Arab education system`
+
+GIVEN c IS A `termination case`
+GIVETH A BOOLEAN
+DECIDE `a tenured primary teacher dismissed pedagogically` c IF
+        c's `stage` EQUALS `primary in takanon §1.28`
+    AND c's `tenured`
+    AND c's `for pedagogical reasons`
+
+GIVEN c IS A `termination case`
+GIVETH A `how the Advance Notice Law counts the employee`
+DECIDE `the Advance Notice Law's employee` c IS
+    IF c's `paid monthly`
+    THEN `an employee on a salary, as the Advance Notice Law counts him`
+    ELSE `an employee on a wage, as the Advance Notice Law counts him`
+
+GIVEN c IS A `termination case`
+GIVETH A `how the employee is paid under section 12`
+DECIDE `the Severance Pay Law's employee` c IS
+    IF c's `paid monthly`
+    THEN `salaried, by the month or longer, under section 12`
+    ELSE `a wage-earner, by the day or the hour, under section 12`
+
+GIVEN c IS A `termination case`
+GIVETH A BOOLEAN
+DECIDE `the 31 May deadline applies to` c IF
+    `31 May is the last day for dismissal of` (c's `stage`) (c's `tenured` OR c's `on probation`)
+
+GIVEN c IS A `termination case`
+GIVETH A LIST OF STRING
+DECIDE `what is not composed for` c IS
+    `the stage's procedure`
+    WHERE
+        `the stage's procedure` MEANS
+            IF  (c's `stage` EQUALS `primary in takanon §1.28`)
+             OR (c's `stage` EQUALS `post-primary in takanon §1.28` AND c's `under the Oz agreement` AND c's `for pedagogical reasons`)
+            THEN LIST "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
+            ELSE LIST "the steps of the stage's own procedure (its section is named; its rules are not composed here)",
+                      "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
+
+GIVEN c IS A `termination case`
+GIVETH A BOOLEAN
+DECIDE `every kind is asked for` c IF c's `the instruments asked` EQUALS `every collection, with precedence`
+
+GIVEN c IS A `termination case`
+GIVETH A BOOLEAN
+DECIDE `the takanon is asked for` c IF `every kind is asked for` c OR c's `the instruments asked` EQUALS `the takanon alone`
+
+GIVEN c IS A `termination case`
+GIVETH A BOOLEAN
+DECIDE `the agreements are asked for` c IF `every kind is asked for` c OR c's `the instruments asked` EQUALS `the agreements alone`
+
+GIVEN c IS A `termination case`
+GIVETH A BOOLEAN
+DECIDE `the statutes are asked for` c IF `every kind is asked for` c OR c's `the instruments asked` EQUALS `the statutes alone`
+
+GIVEN c IS A `termination case`, b IS A BOOLEAN
+GIVETH A MAYBE BOOLEAN
+DECIDE `the takanon's` c b IS IF `the takanon is asked for` c THEN JUST b ELSE NOTHING
+
+GIVEN c IS A `termination case`
+GIVETH A BOOLEAN
+DECIDE `Oz §49 sets the procedure for` c IF
+        c's `stage` EQUALS `post-primary in takanon §1.28`
+    AND c's `under the Oz agreement`
+    AND c's `for pedagogical reasons`
+    AND `the pedagogical dismissal procedure section 49 sets for` (c's `tenured`) EQUALS JUST `the Ministry's procedure annexed as annex ה'`
+
+-- The sections that set the procedure, by the instruments asked: the
+-- takanon's list; the agreements' §49 where it applies; every kind, §49 in
+-- place of §6.5 where it applies.
+GIVEN c IS A `termination case`
+GIVETH A LIST OF STRING
+DECIDE `the procedure sections asked for` c IS
+    CONSIDER c's `the instruments asked`
+    WHEN `every collection, with precedence` THEN
+        IF `Oz §49 sets the procedure for` c THEN `Oz §49 and annex ה'` ELSE `the takanon sections on dismissal at` (c's `stage`)
+    WHEN `the takanon alone` THEN `the takanon sections on dismissal at` (c's `stage`)
+    WHEN `the agreements alone` THEN
+        IF `Oz §49 sets the procedure for` c THEN `Oz §49 and annex ה'` ELSE EMPTY
+    OTHERWISE EMPTY
+    WHERE
+        `Oz §49 and annex ה'` MEANS LIST "Oz §49", "Oz annex ה'"
+
+GIVEN c IS A `termination case`
+GIVETH A LIST OF STRING
+DECIDE `what the instruments asked leave unanswered for` c IS
+    CONSIDER c's `the instruments asked`
+    WHEN `the circulars alone` THEN LIST "no circular on dismissal is composed here"
+    WHEN `the agreements alone` THEN LIST "the agreements composed here (Oz §49) set only the procedure; deadlines, signers, notice and severance are the takanon's and the statutes'"
+    WHEN `the statutes alone` THEN LIST "the statutes composed here set only the notice and the severance; the procedure is the takanon's and the agreements'"
+    OTHERWISE `what is not composed for` c
+
+§§ `השאלה`
+
+@export The law on the dismissal of a teaching employee: the procedure and who signs it, the deadline, the bars, the notice and the severance owed, each from the rule that sets it; asked of every kind of instrument, or of one kind (the takanon, the agreements, the statutes) to compare what each says
+GIVEN c IS A `termination case`
+GIVETH A `termination answer`
+DECIDE `the dismissal under the law` c IS
+    `termination answer` WITH
+        `the procedure`                       IS `the procedure sections asked for` c
+        `who may sign`                        IS
+            IF `the takanon is asked for` c
+            THEN JUST (filter (GIVEN p YIELD `may sign the dismissal` (`the §1.28 dismissal case of` c) p) `the signers §1.28 names`)
+            ELSE NOTHING
+        `the principal may sign`              IS `the takanon's` c (`the principal may dismiss` (`the §1.28 dismissal case of` c))
+        `31 May is the last day for the notice` IS `the takanon's` c (`the 31 May deadline applies to` c)
+        `the notice is in time`               IS `the takanon's` c ((NOT `the 31 May deadline applies to` c) OR c's `day of the dismissal notice` AT MOST `31 May`)
+        `the dismissal is barred`             IS `the takanon's` c (`the dismissal is barred` (c's `protected`))
+        `the next step for a tenured primary teacher` IS
+            IF `the takanon is asked for` c AND `a tenured primary teacher dismissed pedagogically` c
+            THEN JUST (`the council's outcome` (c's `the council finds the work deficient`) (c's `already warned by the director-general`))
+            ELSE NOTHING
+        `may be proposed for dismissal`       IS
+            IF `the takanon is asked for` c AND `a tenured primary teacher dismissed pedagogically` c
+            THEN JUST (    c's `already warned by the director-general`
+                       AND `a tenured teacher may be proposed for dismissal` (c's `improved in the year after the warning`))
+            ELSE NOTHING
+        `days of notice the law asks`         IS IF `the statutes are asked for` c THEN JUST `the law's days` ELSE NOTHING
+        `days of notice the takanon gives`    IS
+            IF `the takanon is asked for` c AND `the 31 May deadline applies to` c THEN JUST `the takanon's days` ELSE NOTHING
+        `the notice meets the law`            IS
+            IF `every kind is asked for` c AND `the 31 May deadline applies to` c
+            THEN JUST (`the takanon's days` AT LEAST `the law's days`)
+            ELSE NOTHING
+        `entitled to severance`               IS
+            CONSIDER c's `the instruments asked`
+            WHEN `every collection, with precedence` THEN JUST (`the takanon's right` OR `the law's right`)
+            WHEN `the takanon alone`                 THEN JUST `the takanon's right`
+            WHEN `the statutes alone`                THEN JUST `the law's right`
+            OTHERWISE NOTHING
+        `severance by the takanon`            IS IF `the takanon is asked for` c THEN JUST `by the takanon` ELSE NOTHING
+        `severance by the Severance Pay Law`  IS IF `the statutes are asked for` c THEN JUST `by the law` ELSE NOTHING
+        `severance owed`                      IS
+            CONSIDER c's `the instruments asked`
+            WHEN `every collection, with precedence` THEN
+                JUST (IF `the takanon's right` OR `the law's right`
+                      THEN `what governs between the Severance Pay Law and another source` `by the law` `by the takanon`
+                      ELSE 0)
+            WHEN `the takanon alone`  THEN JUST (IF `the takanon's right` THEN `by the takanon` ELSE 0)
+            WHEN `the statutes alone` THEN JUST (IF `the law's right` THEN `by the law` ELSE 0)
+            OTHERWISE NOTHING
+        `not answered here`                   IS `what the instruments asked leave unanswered for` c
+    WHERE
+        `the law's days` MEANS
+            `days of notice the Advance Notice Law asks for a dismissal` (`the Advance Notice Law's employee` c) (c's `months of work completed`)
+        `the takanon's days` MEANS `1 September of the termination root` MINUS c's `day of the dismissal notice`
+        `the takanon's right` MEANS
+            `a dismissed employee is entitled to severance`
+                (`service record` WITH
+                    `years of continuous work with the employer` IS c's `years of service`
+                    `is a seasonal worker`                    IS FALSE
+                    `seasons worked in two consecutive years` IS 0
+                    `was dismissed`                           IS TRUE)
+        `the law's right` MEANS
+            `section 1 of the Severance Pay Law entitles him` (c's `years of service`) FALSE 0 TRUE
+        `by the takanon` MEANS
+            `severance pay of takanon §1.28`
+                (`severance basis` WITH
+                    `paid monthly`                    IS c's `paid monthly`
+                    `last monthly salary`             IS c's `last monthly salary`
+                    `last weekly wage`                IS c's `last weekly wage`
+                    `years after 1 January 1964`      IS c's `years of service`
+                    `years before 1 January 1964`     IS 0
+                    `share of the last salary for the years before 1964` IS 0.8)
+        `by the law` MEANS
+            `severance pay under section 12` (`the Severance Pay Law's employee` c)
+                (IF c's `paid monthly` THEN c's `last monthly salary` ELSE 2 TIMES c's `last weekly wage`)
+                (c's `years of service`)

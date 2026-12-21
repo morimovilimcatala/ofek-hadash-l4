@@ -119,6 +119,14 @@ ROOTS = [
      "השכר של עובד הוראה לחודש לפי הדין: לכל רכיב של סעיף 1.1 לתקנון, הרכיב שגובר — תשובת השורש היכן "
      "שפריט שכר עומד ברכיב, והסכום של סעיף 1.1 עצמו היכן שאין — ולמה: המסמך שגובר, הכלל, "
      "ומה כל מסמך אומר."),
+    # the first question root (docs/ENTRY-POINTS.md): the dismissal of a
+    # teaching employee, composed from takanon §1.28, the stage's
+    # procedure, Oz §49 and the Advance Notice and Severance Pay Laws
+    ("termination-root", "termination-root.html", "",
+     "שורש הפסקת העבודה — פיטורים",
+     "שאלה אחת על פיטורי עובד הוראה: הנוהל ומי חותם, המועד האחרון, ההגבלות, ההודעה המוקדמת "
+     "ופיצויי הפיטורים — כל תשובה מהכלל שקובע אותה בתקנון (סעיף 1.28 וסעיף השלב), בהסכם עוז "
+     "לתמורה (סעיף 49) ובחוקים, ומה שהשורש אינו עונה עליו."),
     ("circulars-root", "circulars/root.html", "circulars",
      "שורש החוזרים",
      "כל חוזר שמדבר על פריט באוצר המילים המשותף, רשום פעם אחת כמסמך, ומה הוא אומר לכל "
@@ -331,6 +339,9 @@ def page_body(module: str, here: str, coll: str, heading: str, about: str, *,
         salary = next((h, t) for m, h, _, t, _ in ROOTS if m == "salary-root")
         parts.append(f'<p class="lede">השכר החודשי לפי הדין, רכיב אחר רכיב, נשאל מכאן: '
                      f'<a href="{rel(salary[0], here)}">{esc(salary[1])}</a>.</p>')
+        term = next((h, t) for m, h, _, t, _ in ROOTS if m == "termination-root")
+        parts.append(f'<p class="lede">פיטורי עובד הוראה נשאלים מכאן: '
+                     f'<a href="{rel(term[0], here)}">{esc(term[1])}</a>.</p>')
         rows = []
         for line in strings(evaluated("root", "`the resolutions report`") or ""):
             item, sources, governs, rule, n = (line.split(" | ") + [""] * 5)[:5]
@@ -347,6 +358,14 @@ def page_body(module: str, here: str, coll: str, heading: str, about: str, *,
         # its statutes and is listed below
         parts.append(f'<p class="lede">הוא שואל את השורש: '
                      f'<a href="{rel("root.html", here)}">{esc(ROOTS[0][3])}</a>.</p>')
+    elif module == "termination-root":
+        # a question root (docs/ENTRY-POINTS.md): it registers no
+        # instrument and asks no precedence; it calls the rules of the
+        # sections it names, whose pages carry their text
+        parts.append('<p class="lede">הוא קורא לכללים שבסעיפים האלה, ואינו מעתיק אותם: '
+                     'תקנון 1.28 ו־3.5, הסכם עוז לתמורה סעיף 49 ונספח ה׳, חוק הודעה מוקדמת '
+                     'לפיטורים ולהתפטרות וחוק פיצויי פיטורים. הוא אינו שוקל סדר עדיפות בין מסמכים; '
+                     'הרצפה של החוק נשקלת בכלל של החוק עצמו (סעיף 31 לחוק פיצויי פיטורים).</p>')
     else:
         items = []
         for m, t in registered(module):

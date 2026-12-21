@@ -35,6 +35,36 @@ collection's types (`l4/shared/tables/tables-common.l4`), and each file checks i
 table against what produces it: the agreement whose annex it is, the round
 that updated it, the steps it prints.
 
+## How to ask a question
+
+A question about the law is asked of a **root**, never of one document's
+file, because the answer may sit in several instruments. Each root takes
+one facts record and gives one answer; `docs/ENTRY-POINTS.md` sets out the
+convention.
+
+| Question | Ask | Facts | Tests (worked cases) |
+|---|---|---|---|
+| What is a pay item worth this month? | `pay item amount` in `l4/roots/root.l4` | `teaching case` | `l4/tests/root-tests.l4` |
+| What is the month's salary? | `monthly salary` in `l4/roots/salary-root.l4` | `teaching case` | `l4/tests/salary-root-tests.l4` |
+| May this teacher be dismissed, and what is owed? | `the dismissal under the law` in `l4/roots/termination-root.l4` | `termination case` | `l4/tests/termination-root-tests.l4` |
+
+To ask one, write a file beside the tests, import the root, build the facts
+record and `#EVAL` the rule:
+
+```
+IMPORT prelude
+IMPORT `termination-root`
+
+#EVAL `the dismissal under the law` (`termination case` WITH …)
+```
+
+and run it with `l4 run <file>` under `JL4_LIBRARY_PATH=l4/modules`. To
+compare what one kind of instrument says (the agreements against the
+takanon, say), set `the instruments asked` in the facts to `the agreements
+alone` or `the takanon alone`; left out, it is every kind, the law's answer. A rule
+not reached from a root can still be asked of its own module the same way,
+but its answer is that document's alone.
+
 ## Explore a decision graph in VS Code
 
 Open the [2021–22 Ofek Hadash eligibility rule](l4/circulars/2021-22_tashpab_02.l4#L333-L340)

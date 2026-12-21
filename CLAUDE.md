@@ -260,7 +260,8 @@ all the files to give one answer", and disagreements raised as errors.
   collection weighed): that collection's ruling by its own rule, with no
   precedence between collections and no statutes' floor, to set the
   collections side by side. The law's published rules are `pay item
-  amount`, `salary component amount` and `monthly salary`, beside the
+  amount`, `salary component amount`, `monthly salary` and `the dismissal
+  under the law`, beside the
   ministry simulator's in `l4/reference/educalc/` (the rest are `@desc`,
   not `@export`); a published rule's name is declared nowhere else. It holds no question (the client,
   2026-10-22: "the root shouldn't be asking questions at all, they should
@@ -300,6 +301,13 @@ all the files to give one answer", and disagreements raised as errors.
   case the agreement of 24.1.2008 governs. Where the table in force prints
   no cell for the case (a principal at a grade his table has not), the law
   gives the month no salary (`the law gives the month no salary`).
+- **Question roots** (`docs/ENTRY-POINTS.md`): a question that is not one
+  pay item gets a root of its own, `l4/roots/<topic>-root.l4`, with one
+  facts record in, one answer record out and one `@export`; each field
+  calls the rule of the instrument that sets it and never copies it, and a
+  field `not answered here` says what it does not compose. The first is
+  `termination-root.l4` (the dismissal of a teaching employee); its worked
+  cases are `l4/tests/termination-root-tests.l4`.
 - The site shows each root on its own page (`tools/roots.py`: root.html,
   circulars/root.html, …), read off the module and `make l4`'s results.
   A root imports whole families of instruments, the heaviest check there
