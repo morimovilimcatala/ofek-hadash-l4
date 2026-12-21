@@ -256,12 +256,12 @@ DECIDE `the wage supplement counts for` p IF
 -- (ז)–(ח): the shekel supplements in the teaching scale on the eve of the
 -- signing (save those with a mechanism of their own and the minimum-wage
 -- top-up) are updated at the same rates and dates, on their December 2007
--- value.
+-- value, as (י) corrects (א)'s rates and dates for (ז) too.
 @ref akn:art_4__para_g akn:art_4__para_g__subpara_1 akn:art_4__para_g__subpara_2 akn:art_4__para_g__subpara_3 akn:art_4__para_h
 GIVEN `the shekel supplement in December 2007` IS A NUMBER, c IS A `teaching case`
 GIVETH A NUMBER
 DECIDE `the updated shekel supplement` `the shekel supplement in December 2007` c IS
-    `the shekel supplement in December 2007` TIMES (1 PLUS `the wage supplement rate` c)
+    `the shekel supplement in December 2007` TIMES (1 PLUS `the wage supplement rate after §4(י)` c)
 
 #ASSERT `the updated shekel supplement` 100 `a local-authority upper-division teacher in January 2010` EQUALS 105
 
@@ -347,24 +347,30 @@ DECIDE `the wage supplement rate after §4(י)` c IS
 DECLARE `stage A teacher` HAS
     `position share`                IS A NUMBER
     `weekly individual hours done`  IS A NUMBER @desc for a teacher of 90% or more; the monthly hours of (ב)'s table are converted by the Ministry's rules
-    `a principal doing the extra hour` IS A BOOLEAN @desc (ט): a principal does an extra hour of work in place of the individual hour
+    `a principal's weekly extra work hours` IS A NUMBER @desc (ט): the extra hours of work beyond the position a principal does in place of the individual hours; 0 for a teacher
 
 -- (א): from January 2008, 4.5% for one weekly individual hour; from
 -- January 2009, 4% more for a second (8.5% in all); on the combined
--- salary, the 1994 supplement and the 2001 supplement. (ט): a principal
--- does an extra hour of work instead.
+-- salary, the 1994 supplement and the 2001 supplement. (ט): (א)–(ז) apply
+-- to a principal, an extra hour of work standing for each individual hour,
+-- so two of them bring (א)(2)'s 8.5% too.
 @ref akn:art_5 akn:art_5__para_a akn:art_5__para_a__subpara_1 akn:art_5__para_a__subpara_2 akn:art_5__para_i
 GIVEN t IS A `stage A teacher`, m IS A NUMBER
 GIVETH A NUMBER
 DECIDE `the stage A rate` t m IS
-    IF t's `weekly individual hours done` AT LEAST 2 AND m AT LEAST `salary month number` 2009 1
+    IF `the hours stage A counts` AT LEAST 2 AND m AT LEAST `salary month number` 2009 1
     THEN 8.5%
-    ELSE (IF (t's `weekly individual hours done` AT LEAST 1 OR t's `a principal doing the extra hour`)
+    ELSE (IF `the hours stage A counts` AT LEAST 1
              AND m AT LEAST `salary month number` 2008 1
           THEN 4.5%
           ELSE 0)
+    WHERE
+        `the hours stage A counts` MEANS
+            t's `weekly individual hours done` PLUS t's `a principal's weekly extra work hours`
 
-#ASSERT `the stage A rate` (`stage A teacher` WITH `position share` IS 1, `weekly individual hours done` IS 2, `a principal doing the extra hour` IS FALSE) (`salary month number` 2009 1) EQUALS 8.5%
+#ASSERT `the stage A rate` (`stage A teacher` WITH `position share` IS 1, `weekly individual hours done` IS 2, `a principal's weekly extra work hours` IS 0) (`salary month number` 2009 1) EQUALS 8.5%
+-- (ט): a principal doing two extra hours from January 2009 has (א)(2)'s 8.5%.
+#ASSERT `the stage A rate` (`stage A teacher` WITH `position share` IS 1, `weekly individual hours done` IS 0, `a principal's weekly extra work hours` IS 2) (`salary month number` 2009 1) EQUALS 8.5%
 
 -- (ב): below 90%, fewer individual hours, by the table (an input to the
 -- hours done); (ג): paid by the position, but not beyond 100%.
@@ -494,14 +500,23 @@ DECLARE `24.1.2008 agreement action` IS ONE OF
 
 -- §10: subject to §4(י), the agreement exhausts the claims on §§4 and 7 to
 -- 31.12.2009 (and §11 of the agreement of 18.12.2001), and on §5 to
--- 30.6.2008.
+-- 30.6.2008. A section it does not name (§6's reform, which §11 says is
+-- not settled) is not exhausted, nor is a claim that §4(י) raises (a
+-- higher rate or an earlier date in another agreement).
 @ref akn:art_10 akn:art_10__para_a akn:art_10__para_b
-GIVEN `section of the agreement` IS A NUMBER, d IS A DATE
+GIVEN `section of the agreement` IS A NUMBER
+      `the claim is one §4(י) raises` IS A BOOLEAN
+      d IS A DATE
 GIVETH A BOOLEAN
-DECIDE `claims on the section are exhausted to` `section of the agreement` d IF
-    IF `section of the agreement` EQUALS 5
-    THEN d `is on or before` (DATE_FROM_DMY 30 6 2008)
-    ELSE d `is on or before` (DATE_FROM_DMY 31 12 2009)
+DECIDE `claims on the section are exhausted to` `section of the agreement` `the claim is one §4(י) raises` d IF
+        NOT `the claim is one §4(י) raises`
+    AND (    (`section of the agreement` EQUALS 5 AND d `is on or before` (DATE_FROM_DMY 30 6 2008))
+          OR ((`section of the agreement` EQUALS 4 OR `section of the agreement` EQUALS 7)
+              AND d `is on or before` (DATE_FROM_DMY 31 12 2009)))
+
+#ASSERT `claims on the section are exhausted to` 4 FALSE (DATE_FROM_DMY 1 6 2009)
+#ASSERT NOT `claims on the section are exhausted to` 6 FALSE (DATE_FROM_DMY 1 6 2008)
+#ASSERT NOT `claims on the section are exhausted to` 4 TRUE (DATE_FROM_DMY 1 6 2009)
 
 -- §11: industrial peace on what was settled, for the period; on §§5–6 to
 -- June 2008; the reform is not a settled matter.
