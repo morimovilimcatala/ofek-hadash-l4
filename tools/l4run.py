@@ -589,7 +589,10 @@ BATCHED = {"l4/tests/salary-root-tests.l4": (40, 9.0)}
 
 
 def batched(path: Path) -> tuple[int, float] | None:
-    return BATCHED.get(path.resolve().relative_to(ROOT).as_posix())
+    full = path.resolve()
+    if not full.is_relative_to(ROOT):  # a file outside the tree, as a test writes
+        return None
+    return BATCHED.get(full.relative_to(ROOT).as_posix())
 
 
 def estimated_gb(path: Path) -> float:
