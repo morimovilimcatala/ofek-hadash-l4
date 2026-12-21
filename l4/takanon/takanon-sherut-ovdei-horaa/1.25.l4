@@ -323,11 +323,14 @@ DECIDE `paid for the whole vacation after maternity leave` `maternity leave ende
 -- top of the vacation pay — §1.25.9.2 adds: for every employee serving then,
 -- not only those whose service was deferred at the school's request.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_1__hc_2__para_5 akn:chp_1ב__sec_1_25__ssec_1_25_9__para_1 akn:chp_1ב__sec_1_25__ssec_1_25_2__para_7 akn:chp_1ב__sec_1_25__ssec_1_25_9__para_2
-GIVEN v IS A `long holiday vacation`, `days of reserve duty in the vacation` IS A NUMBER
+-- "להוציא ימי מועד ושבתות" leaves out the intermediate days and Saturdays
+-- that fall within the reserve service itself.
+GIVEN v IS A `long holiday vacation`, `days of reserve duty in the vacation` IS A NUMBER,
+      `intermediate festival days and Saturdays among them` IS A NUMBER
 GIVETH A NUMBER
-DECIDE `reserve days paid from the equalisation fund` v `days of reserve duty in the vacation` IS
+DECIDE `reserve days paid from the equalisation fund` v `days of reserve duty in the vacation` `intermediate festival days and Saturdays among them` IS
     IF `is Sukkot, Hanukkah or Passover` v
-    THEN min `days of reserve duty in the vacation` (v's `days of the vacation` MINUS v's `intermediate festival days and Saturdays in it`)
+    THEN max 0 (`days of reserve duty in the vacation` MINUS `intermediate festival days and Saturdays among them`)
     ELSE IF v's `which vacation` EQUALS `the summer vacation`
          THEN `days of reserve duty in the vacation`
          ELSE 0
@@ -793,6 +796,7 @@ DECIDE `paid as one ill in the summer, as if healthy` a IF
 
 DECLARE `sick-leave action` IS ONE OF
     `notify the principal of a sick absence at the start of its first day`
+    `notify the official the district appoints, or her supervisor, of a sick absence at the start of its first day`
     `deliver the declaration and the medical confirmation`
     `report the illness to the study fund, with medical certificates`
     `report the illness to the owner the sabbatical was taken from`
@@ -826,12 +830,18 @@ DECIDE `entitled to sick leave` `unable to work on medical findings` `brought a 
 -- a relative or another person if the employee cannot); a kindergarten
 -- teacher to the official the district appoints or her supervisor. Time in days.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p4
+GIVEN `a kindergarten teacher` IS A BOOLEAN
 GIVETH A DEONTIC Party `sick-leave action`
-DECIDE `notice of a sick absence` IS
-    PARTY `the teaching employee`
-    MUST  `notify the principal of a sick absence at the start of its first day`
-    WITHIN 1
-    LEST  BREACH BY `the teaching employee` BECAUSE "section 1.25.3.1(1)(a): a sick absence is notified at the start of its first day"
+DECIDE `notice of a sick absence` `a kindergarten teacher` IS
+    IF `a kindergarten teacher`
+    THEN PARTY `the teaching employee`
+         MUST  `notify the official the district appoints, or her supervisor, of a sick absence at the start of its first day`
+         WITHIN 1
+         LEST  BREACH BY `the teaching employee` BECAUSE "section 1.25.3.1(1)(a): a kindergarten teacher's sick absence is notified at the start of its first day"
+    ELSE PARTY `the teaching employee`
+         MUST  `notify the principal of a sick absence at the start of its first day`
+         WITHIN 1
+         LEST  BREACH BY `the teaching employee` BECAUSE "section 1.25.3.1(1)(a): a sick absence is notified at the start of its first day"
 
 -- Clause 1ב: the year's "sick-day hours" are four times the position base,
 -- in proportion to the year's extent of employment (above one position too).
@@ -1167,7 +1177,10 @@ DECIDE `delivering the declaration` IS
 -- Clauses 3, 4 and 5 each say the workplace's rules on notifying an absence
 -- for illness are not displaced; they are the notice rule of clause 1א above.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p36 akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p46 akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p53
-`the workplace's notice rules still apply to family absences` MEANS `notice of a sick absence`
+GIVEN `a kindergarten teacher` IS A BOOLEAN
+GIVETH A DEONTIC Party `sick-leave action`
+DECIDE `the workplace's notice rules still apply to family absences` `a kindergarten teacher` IS
+    `notice of a sick absence` `a kindergarten teacher`
 
 -- akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p37 Heading of clause 4 ("absence for the illness of a parent or a spouse's parent").
 
@@ -1378,14 +1391,18 @@ DECIDE `the paragraph of clause 7 whose words reach it` `disability percent` `en
 #ASSERT `clause 7 reaches no 100% disability without a pension`
 
 -- Clause 7ד: a disqualified employee with up to 50% who is wholly unable to
--- work and confined to home or bed may ask the division, which decides.
+-- work and confined to home or bed may ask the division, "שיחליט": on her
+-- application, it must decide.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p68
 GIVEN `disability percent` IS A NUMBER, `wholly unable to work and confined, on medical confirmation` IS A BOOLEAN
+      `applied to the division` IS A BOOLEAN
 GIVETH A DEONTIC `1.25 party` `sick-leave action`
-DECIDE `the division's decision on a disqualified employee's days` `disability percent` `wholly unable to work and confined, on medical confirmation` IS
-    IF `disability percent` AT MOST 50 AND `wholly unable to work and confined, on medical confirmation`
+DECIDE `the division's decision on a disqualified employee's days` `disability percent` `wholly unable to work and confined, on medical confirmation` `applied to the division` IS
+    IF `disability percent` AT MOST 50 AND `wholly unable to work and confined, on medical confirmation` AND `applied to the division`
     THEN PARTY `the teaching-manpower division`
-         MAY   `decide whether the disqualified employee may use the sick days, wholly or in part`
+         MUST  `decide whether the disqualified employee may use the sick days, wholly or in part`
+         -- no deadline, so no LEST (MMS-810); the text's breach:
+         -- LEST  BREACH BY `the teaching-manpower division` BECAUSE "section 1.25.3.1(7)(ד): the division decides on the application"
     ELSE FULFILLED
 
 -- The paragraph after 7ד keeps the right to payment for unused sick leave
@@ -1728,8 +1745,13 @@ DECIDE `the earlier employer certifies the unused days` e IF
 GIVEN e IS AN `earlier employer`
 GIVETH A BOOLEAN
 DECIDE `certified on the alternative reading` e IF
-       ((NOT e's `paid severance to the teacher`) AND NOT e's `breaks in the teaching service`)
+       `no severance and no breaks` e
     OR e's `every break was lawful unpaid leave`
+
+GIVEN e IS AN `earlier employer`
+GIVETH A BOOLEAN
+DECIDE `no severance and no breaks` e IF
+    (NOT e's `paid severance to the teacher`) AND NOT e's `breaks in the teaching service`
 
 `a teacher paid severance, whose breaks were lawful unpaid leave` MEANS
     `earlier employer` TRUE TRUE TRUE
@@ -1746,10 +1768,10 @@ DECIDE `carrying sick days from an earlier employer` `used all the current emplo
     THEN    (PARTY `the employer`
              MUST  `pay salary for the certified unused sick days`)
          RAND
-            (PARTY `the local authority or owning body`
+            (PARTY `the earlier employer`
              MUST  `reimburse the current employer`)
              -- no deadline, so no LEST (MMS-810); the text's breach:
-             -- LEST  BREACH BY `the local authority or owning body` BECAUSE "section 1.25.3.1(14): the earlier employer reimburses the current one at the teacher's total salary for sick days, social additions included"
+             -- LEST  BREACH BY `the earlier employer` BECAUSE "section 1.25.3.1(14): the earlier employer reimburses the current one at the teacher's total salary for sick days, social additions included"
     ELSE FULFILLED
 
 -- akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p113 Pointer to the binding form in section 1.25.3.6, whose text the corpus does not carry.
@@ -1829,7 +1851,7 @@ DECIDE `the basis the clarification gives` `the role changed` IS
 
 #TRACE `carrying sick days from an earlier employer` TRUE (`earlier employer` FALSE TRUE TRUE) AT 0 WITH
     PARTY `the employer` DOES `pay salary for the certified unused sick days` AT 10
-    PARTY `the local authority or owning body` DOES `reimburse the current employer` AT 60
+    PARTY `the earlier employer` DOES `reimburse the current employer` AT 60
 
 §§ `1.25.3.2 פיצוי בעבור חופשת מחלה בלתי מנוצלת לעובדי הוראה הפורשים לגמלאות`
 
@@ -1896,13 +1918,13 @@ DECLARE `end of service` IS ONE OF
 -- opens the school year of the birthday, so the second sentence refuses only
 -- a retiree of 54.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_2__para_2__subpara_a akn:chp_1ב__sec_1_25__ssec_1_25_3_2__para_2__subpara_a/p2
-GIVEN r IS A `retirement case`, `reached 55 by 31 December of the school year of retirement` IS A BOOLEAN
+GIVEN r IS A `retirement case`, `reached 55 by 31 December, retiring on the 1 September that opened that school year` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `a retirement that gives compensation` r `reached 55 by 31 December of the school year of retirement` IF
+DECIDE `a retirement that gives compensation` r `reached 55 by 31 December, retiring on the 1 September that opened that school year` IF
     CONSIDER r's `how the service ended`
     WHEN `retirement on pension in takanon §1.25` THEN
             r's `age at retirement` AT LEAST 55
-         OR `reached 55 by 31 December of the school year of retirement`
+         OR `reached 55 by 31 December, retiring on the 1 September that opened that school year`
     WHEN `retirement on pension for ill health, disability or illness, on a medical committee's finding` THEN TRUE
     OTHERWISE FALSE
 
@@ -2019,10 +2041,10 @@ DECIDE `the position share over the periods` periods IS
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_2__para_5
 @desc Compensation for unused sick leave on retirement or death, under section 1.25.3.2 of the takanon
 GIVEN r IS A `retirement case` @desc the retirement or death
-      `reached 55 by 31 December of the school year of retirement` IS A BOOLEAN @desc the employee reached 55 by 31 December of the school year in which they retired
+      `reached 55 by 31 December, retiring on the 1 September that opened that school year` IS A BOOLEAN @desc the employee reached 55 by 31 December of the school year in which they retired, and retired on the 1 September that opened it (2א: "ופרש לגמלאות ב-1 בספטמבר הסמוך ליום הולדתו ה-55")
 GIVETH A NUMBER
-DECIDE `compensation for unused sick leave` r `reached 55 by 31 December of the school year of retirement` IS
-    IF `a retirement that gives compensation` r `reached 55 by 31 December of the school year of retirement` OR `a death that gives compensation` r
+DECIDE `compensation for unused sick leave` r `reached 55 by 31 December, retiring on the 1 September that opened that school year` IS
+    IF `a retirement that gives compensation` r `reached 55 by 31 December, retiring on the 1 September that opened that school year` OR `a death that gives compensation` r
     THEN `days' pay of compensation` r TIMES `a day's pay` r TIMES r's `position share over the service`
     ELSE 0
 
@@ -2289,11 +2311,13 @@ DECIDE `hours of paid absence for pregnancy check-ups` `works a full week` `hour
     THEN IF `hours a day` GREATER THAN 4 THEN JUST 40 ELSE JUST 20
     ELSE NOTHING
 
+-- 5ב.3 approves the absence on a medical certificate, and beyond the quota
+-- it is sick leave; of an absence with no certificate it says nothing.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_5/p12
 GIVEN `hours of check-ups` IS A NUMBER, `quota` IS A NUMBER, `on a medical certificate` IS A BOOLEAN
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `check-up hours charged to sick leave` `hours of check-ups` `quota` `on a medical certificate` IS
-    IF `on a medical certificate` THEN max 0 (`hours of check-ups` MINUS `quota`) ELSE `hours of check-ups`
+    IF `on a medical certificate` THEN JUST (max 0 (`hours of check-ups` MINUS `quota`)) ELSE NOTHING
 
 `the check-up cap for a woman who does not work a full week is not set` MEANS
     isNothing (`hours of paid absence for pregnancy check-ups` FALSE 5)
@@ -2428,9 +2452,9 @@ DECIDE `notice of a choice when the newborn is hospitalised` c `days before the 
         WITHIN max 0 (`days before the return` MINUS 4)
     WHEN `extend the leave to the end of the hospital stay` THEN
         IF `she could not notify in time`
+        -- "תודיע במועד המוקדם ביותר האפשרי": as early as she can, no length.
         THEN PARTY `the teaching employee`
              MUST  `notify the employer of the choice to extend the leave`
-             WITHIN `days before the return`
         ELSE PARTY `the teaching employee`
              MUST  `notify the employer of the choice to extend the leave`
              WITHIN max 0 (`days before the return` MINUS 4)
@@ -2662,11 +2686,13 @@ DECIDE `weeks of absence after a miscarriage` `weeks the doctor set` IS
 -- the school; the employer may place her in another school of its choosing;
 -- a teacher who refuses to teach except in a school of her own choice is not
 -- placed, and is not paid for the time she does not work.
+-- 17ג says only when she is NOT paid; a refusal for another reason is left
+-- where the rest of the law puts it.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_5/p55 akn:chp_1ב__sec_1_25__ssec_1_25_5/p56 akn:chp_1ב__sec_1_25__ssec_1_25_5/p57
 GIVEN `refused the school offered` IS A BOOLEAN, `refused only to teach elsewhere than a school of her choice` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `paid for the time not worked after maternity leave` `refused the school offered` `refused only to teach elsewhere than a school of her choice` IF
-    NOT (`refused the school offered` AND `refused only to teach elsewhere than a school of her choice`)
+DECIDE `not paid for the time not worked after maternity leave` `refused the school offered` `refused only to teach elsewhere than a school of her choice` IF
+    `refused the school offered` AND `refused only to teach elsewhere than a school of her choice`
 
 -- F-1.25-k: the length of maternity leave, as section 1.25.5 states it and as
 -- section 1.25.7 16ה quotes the law.
@@ -2835,6 +2861,7 @@ DECLARE `paid-leave request` HAS
     `declared being paid for the mission` IS A BOOLEAN
     `insurance policy attached`           IS A BOOLEAN
     `in the middle of the school year`    IS A BOOLEAN
+    `another case of the kind 1.2 names`  IS A BOOLEAN @desc an exceptional case like those 1.2 gives as examples ("כגון"), other than the two it names
 
 DECLARE `purpose of paid leave` IS ONE OF
     `a mission directly tied to the employee's role`
@@ -2851,8 +2878,8 @@ DECLARE `purpose of paid leave` IS ONE OF
     `another purpose`
 
 -- 1.1: as a principle, no paid leave in the middle of the school year; 1.2:
--- in exceptional cases (a mission tied to the role, a delegation keeping the
--- ties with the diaspora) requests are discussed if made at least a month
+-- in exceptional cases ("כגון", such as, a mission tied to the role or a
+-- delegation keeping the ties with the diaspora) requests are discussed if made at least a month
 -- before the date asked. 1.3: at most 40 days. Time in days. (8: no request
 -- is discussed without the insurance policy.)
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_6/p3
@@ -2861,14 +2888,15 @@ GIVETH A BOOLEAN
 DECIDE `an exceptional case for mid-year paid leave` r IF
        r's `purpose of the paid leave` EQUALS `a mission directly tied to the employee's role`
     OR r's `purpose of the paid leave` EQUALS `a delegation keeping Israel's ties with the diaspora`
+    OR r's `another case of the kind 1.2 names`
 
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_6/p2 akn:chp_1ב__sec_1_25__ssec_1_25_6/p3 akn:chp_1ב__sec_1_25__ssec_1_25_6/p37
 GIVEN r IS A `paid-leave request`
 GIVETH A BOOLEAN
 DECIDE `the request is discussed` r IF
         (   (NOT r's `in the middle of the school year`)
-         OR `an exceptional case for mid-year paid leave` r)
-    AND r's `days between the request and the date asked` AT LEAST 30
+         OR (    `an exceptional case for mid-year paid leave` r
+             AND r's `days between the request and the date asked` AT LEAST 30))
     AND r's `insurance policy attached`
 
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_6/p4
@@ -2965,8 +2993,8 @@ GIVEN r IS A `paid-leave request`
 GIVETH A DEONTIC Party `paid-leave action`
 DECIDE `the paid-leave procedure` r IS
     PARTY `the teaching employee`
-    MAY   `submit a request for paid leave` days
-          PROVIDED days AT LEAST 30 AND r's `days of paid leave asked` AT MOST `most days of paid leave`
+    MAY   `submit a request for paid leave` `days before the date asked`
+          PROVIDED `days before the date asked` AT LEAST 30 AND r's `days of paid leave asked` AT MOST `most days of paid leave`
     HENCE (PARTY `the supervisor`
            MUST  `give an opinion on the request`
            HENCE (PARTY `the district manager`
@@ -3079,7 +3107,7 @@ DECIDE `the insurance policy` IS
 -- akn:chp_1ב__sec_1_25__ssec_1_25_6/p42 Source list: a Director-General's circular.
 
 `a lecture request a month ahead` MEANS
-    `paid-leave request` `lecturing by official invitation at an international conference abroad` 5 TRUE FALSE FALSE 35 FALSE TRUE FALSE
+    `paid-leave request` `lecturing by official invitation at an international conference abroad` 5 TRUE FALSE FALSE 35 FALSE TRUE FALSE FALSE
 #ASSERT `may apply to the paid-leave committee` `a lecture request a month ahead`
 #ASSERT `the request is discussed` `a lecture request a month ahead`
 #ASSERT `who decides paid leave` `studies abroad` EQUALS `the central studies committee`
@@ -3183,11 +3211,18 @@ DECIDE `outcome under paragraph 4` `notified on the date in the approval` `repor
     THEN `keeps every earlier right`
     ELSE `left and gave up every right`
 
+-- "ייחשב כעובד הוראה חדש לכל דבר, פרט לחישוב תוספת הוותק": the earlier
+-- service always counts for the seniority increment; for every other purpose
+-- only if the Commissioner deemed the service continuous.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_7/p12
 GIVEN `the Commissioner deemed the service continuous` IS A BOOLEAN
+      `for the seniority increment` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `a rehired leaver keeps earlier service` `the Commissioner deemed the service continuous` IF
-    `the Commissioner deemed the service continuous`
+DECIDE `a rehired leaver keeps earlier service` `the Commissioner deemed the service continuous` `for the seniority increment` IF
+    `for the seniority increment` OR `the Commissioner deemed the service continuous`
+
+#ASSERT `a rehired leaver keeps earlier service` FALSE TRUE
+#ASSERT NOT `a rehired leaver keeps earlier service` FALSE FALSE
 
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_7/p10
 GIVEN `days before the date in the approval` IS A NUMBER
@@ -3317,6 +3352,7 @@ DECLARE `unpaid-leave request` HAS
     `months asked`                       IS A NUMBER
     `prior service in months`            IS A NUMBER
     `years of unpaid leave already`      IS A NUMBER
+    `the case's own condition is met`    IS A BOOLEAN @desc the condition the paragraph sets on some cases: 12ה the army authorities' approach or approval; 12ו no room in an official kindergarten and the teacher's written request; 12ח a subject taught at school or useful to teaching; 12ט the inviting body's notice of the period; 16ג and 16ד the district health office's approval of the certificate
 
 DECLARE `pedagogical ability` IS ONE OF
     `below average`
@@ -3325,7 +3361,8 @@ DECLARE `pedagogical ability` IS ONE OF
 
 -- 12א, marriage: 4 days after the 2 paid days. F-1.25-s: section 1.25.4 gives
 -- these days as of right, to every employee who cannot marry in the vacation.
--- The other cases' terms follow: ז and ח need ability above average (ח also
+-- The other cases' terms follow: ה, ו, ח and ט each carry a condition of
+-- their own (the request's `the case's own condition is met`); ז and ח need ability above average (ח also
 -- the undertaking to teach a year after), ט and יב at least average, יב one
 -- school year only, י (1) the shorter of the prior service and 5 years.
 -- F-1.25-u: י(1) speaks of a woman "joining her husband" under a heading
@@ -3344,9 +3381,11 @@ GIVETH A BOOLEAN
 DECIDE `the case's own terms are met` r IF
     CONSIDER r's `case of the request`
     WHEN `marriage` THEN r's `months asked` AT MOST (4 DIVIDED BY 30)
+    WHEN `volunteering for military service declared partial` THEN r's `the case's own condition is met`
+    WHEN `work in a kindergarten turned unofficial` THEN r's `the case's own condition is met`
     WHEN `teaching in a non-official institution` THEN r's `ability shown` EQUALS `above average`
-    WHEN `studies or research` THEN r's `ability shown` EQUALS `above average` AND r's `committed to teach a year after`
-    WHEN `a trip abroad for a recognised educational body` THEN NOT r's `ability shown` EQUALS `below average`
+    WHEN `studies or research` THEN r's `ability shown` EQUALS `above average` AND r's `committed to teach a year after` AND r's `the case's own condition is met`
+    WHEN `a trip abroad for a recognised educational body` THEN (NOT r's `ability shown` EQUALS `below average`) AND r's `the case's own condition is met`
     WHEN `rest after long teaching` THEN (NOT r's `ability shown` EQUALS `below average`) AND r's `months asked` AT MOST 12
     WHEN `joining a spouse sent abroad` THEN r's `months asked` AT MOST min (r's `prior service in months`) 60
     WHEN `another reason in takanon §1.25` THEN FALSE
@@ -3444,7 +3483,7 @@ DECIDE `the words of 12j(1) reach` w IF w EQUALS `a woman teacher joining her hu
 -- F-1.25-s's evidence: section 1.25.4 entitles any employee; paragraph 12
 -- leaves it to discretion and to certified employees of 2 years.
 `a newly certified teacher marrying in term` MEANS
-    `unpaid-leave request` `marriage` TRUE 1 FALSE `average` FALSE 0.1 12 0
+    `unpaid-leave request` `marriage` TRUE 1 FALSE `average` FALSE 0.1 12 0 TRUE
 `marriage leave: an entitlement in 1.25.4, a discretion out of reach in 1.25.7` MEANS
     `unpaid marriage-leave days` TRUE EQUALS 4
     AND NOT `the district manager may approve under paragraph 12` `a newly certified teacher marrying in term`
@@ -3488,8 +3527,8 @@ DECIDE `the district manager may approve a temporary break under paragraph 16` r
     AND (   (r's `case of the request` EQUALS `another reason in takanon §1.25` AND r's `months asked` AT MOST 3)
          OR (r's `case of the request` EQUALS `marriage` AND r's `months asked` AT MOST (4 DIVIDED BY 30))
          OR r's `case of the request` EQUALS `volunteering for military service declared partial`
-         OR r's `case of the request` EQUALS `after paid sick leave`
-         OR r's `case of the request` EQUALS `pregnancy, on a medical certificate`
+         OR (r's `case of the request` EQUALS `after paid sick leave` AND r's `the case's own condition is met`)
+         OR (r's `case of the request` EQUALS `pregnancy, on a medical certificate` AND r's `the case's own condition is met`)
          OR r's `case of the request` EQUALS `after maternity leave, to the end of the school year`)
 
 -- 17: an exceptional absence for a trip abroad for a first-degree relative's
@@ -3502,6 +3541,16 @@ DECIDE `the district manager may approve a temporary break under paragraph 16` r
 GIVEN `days before the absence` IS A NUMBER, `a written permit was given` IS A BOOLEAN
 GIVETH A DEONTIC Party `unpaid-leave action`
 DECIDE `an exceptional absence for a relative's event abroad` `days before the absence` `a written permit was given` IS
+        (PARTY `the district manager`
+         MUST  `answer the request before the date`
+         WITHIN `days before the absence`
+         LEST  BREACH BY `the district manager` BECAUSE "section 1.25.7(17): the district manager answers in good time, before the date of the absence")
+    RAND
+        `the absence and the permit` `a written permit was given`
+
+GIVEN `a written permit was given` IS A BOOLEAN
+GIVETH A DEONTIC Party `unpaid-leave action`
+DECIDE `the absence and the permit` `a written permit was given` IS
     IF `a written permit was given`
     THEN PARTY `the district manager`
          MUST  `report the permits to the director-general`
@@ -3837,6 +3886,7 @@ DECLARE `reserve action` IS ONE OF
     `fill the request form for the coordination committee`
     `attach a letter of recommendation`
     `sign the undertaking to serve in the vacation`
+    `prepare a copy of the movement order`
     `forward the documents to the town officer`
     `send a copy to the district office`
 
@@ -3858,9 +3908,19 @@ DECIDE `days paid twice to a non-Jewish school's teacher` `reserve days in the s
 -- reporting date (at once on a sudden call-up) and a copy to the district
 -- office; the decision comes through the town officer. Time in days before reporting.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_9__para_4__subpara_a akn:chp_1ב__sec_1_25__ssec_1_25_9__para_4__subpara_b akn:chp_1ב__sec_1_25__ssec_1_25_9__para_4__subpara_c akn:chp_1ב__sec_1_25__ssec_1_25_9__para_4__subpara_d akn:chp_1ב__sec_1_25__ssec_1_25_9__para_4__subpara_e akn:chp_1ב__sec_1_25__ssec_1_25_9__para_4__subpara_f
+-- The procedure is for a teacher "ואין אפשרות לקיים את הלימודים הסדירים
+-- בלעדיו"; any other teacher called up owes none of it.
+GIVEN `days from the order to reporting` IS A NUMBER, `a sudden call-up` IS A BOOLEAN
+      `the regular lessons cannot be held without the teacher` IS A BOOLEAN
+GIVETH A DEONTIC Party `reserve action`
+DECIDE `asking to defer reserve duty` `days from the order to reporting` `a sudden call-up` `the regular lessons cannot be held without the teacher` IS
+    IF `the regular lessons cannot be held without the teacher`
+    THEN `the deferral procedure` `days from the order to reporting` `a sudden call-up`
+    ELSE FULFILLED
+
 GIVEN `days from the order to reporting` IS A NUMBER, `a sudden call-up` IS A BOOLEAN
 GIVETH A DEONTIC Party `reserve action`
-DECIDE `asking to defer reserve duty` `days from the order to reporting` `a sudden call-up` IS
+DECIDE `the deferral procedure` `days from the order to reporting` `a sudden call-up` IS
     PARTY `the teaching employee`
     MUST  `apply to the principal at once`
     WITHIN 1
@@ -3872,6 +3932,9 @@ DECIDE `asking to defer reserve duty` `days from the order to reporting` `a sudd
           RAND
              (PARTY `the teaching employee`
               MUST  `sign the undertaking to serve in the vacation`)
+          RAND
+             (PARTY `the teaching employee`
+              MUST  `prepare a copy of the movement order`)
           RAND
              (PARTY `the school principal`
               MUST  `forward the documents to the town officer`
@@ -3891,11 +3954,12 @@ DECIDE `asking to defer reserve duty` `days from the order to reporting` `a sudd
 -- akn:chp_1ב__sec_1_25__ssec_1_25_9/p5 Source list: a Director-General's circular.
 -- akn:chp_1ב__sec_1_25__ssec_1_25_9/p6 Source list: a Director-General's circular.
 
-#TRACE `asking to defer reserve duty` 30 FALSE AT 0 WITH
+#TRACE `asking to defer reserve duty` 30 FALSE TRUE AT 0 WITH
     PARTY `the teaching employee` DOES `apply to the principal at once` AT 0
     PARTY `the school principal` DOES `fill the request form for the coordination committee` AT 1
     PARTY `the school principal` DOES `attach a letter of recommendation` AT 1
     PARTY `the teaching employee` DOES `sign the undertaking to serve in the vacation` AT 1
+    PARTY `the teaching employee` DOES `prepare a copy of the movement order` AT 1
     PARTY `the school principal` DOES `forward the documents to the town officer` AT 10
     PARTY `the school principal` DOES `send a copy to the district office` AT 10
 
