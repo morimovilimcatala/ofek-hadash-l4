@@ -44,7 +44,8 @@ editions print the Jerusalem table's columns in the reverse order):
 
 A price printed "-" or left blank is no price (NOTHING), and so is a
 column of the Haifa table that prints, in a row, a date ("1.4.16") where
-its price would be. A price column whose header prints no date applies
+its price would be; that date, or a name's "בתחולה מ01.04.2016", is the day
+the row's card exists from, and the row is written `coded from` it. A price column whose header prints no date applies
 throughout the edition. The table of the
 editions' changes and edition 19's table of payroll symbols carry no
 tariff and are not written here.
@@ -228,13 +229,28 @@ def coded(cells, title: str, spans=None) -> list[str]:
                 continue
             r = [" ".join(u) for u in under]
             prices = ", ".join(read)
-            rows.append(f"`coded` {q(r[code])} {q(r[name]) if name is not None else q('')} "
-                        f"{q(r[zones]) if zones is not None else q('')} (LIST {prices})")
+            rows.append(coded_row(r, code, name, zones, [r[i] for i, _ in cols], prices))
             continue
         prices = ", ".join(price(r[i]) for i, _ in cols)
-        rows.append(f"`coded` {q(r[code])} {q(r[name]) if name is not None else q('')} "
-                    f"{q(r[zones]) if zones is not None else q('')} (LIST {prices})")
+        rows.append(coded_row(r, code, name, zones, [r[i] for i, _ in cols], prices))
     return out + rows
+
+
+START = re.compile(r"בתחולה\s*מ-?\s*(\d{1,2})\.(\d{1,2})\.(\d{2,4})")
+
+
+def coded_row(r, code, name, zones, cells, prices) -> str:
+    """A row keyed by code; `coded from` where the row prints the day its
+    card exists from: "בתחולה מ<date>" in its name, or a date in place of a
+    price (the Haifa table's "1.4.16")."""
+    n = r[name] if name is not None else ""
+    z = r[zones] if zones is not None else ""
+    m = START.search(" ".join(n.split()))
+    if m is None:
+        m = next((DATE.fullmatch(c.strip()) for c in cells if DATE.fullmatch(c.strip())), None)
+    if m is None:
+        return f"`coded` {q(r[code])} {q(n)} {q(z)} (LIST {prices})"
+    return f"`coded from` {q(r[code])} {q(n)} {q(z)} {day(m)} (LIST {prices})"
 
 
 def banded(cells) -> list[str]:
