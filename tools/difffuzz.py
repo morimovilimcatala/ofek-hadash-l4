@@ -222,7 +222,7 @@ def run_job(job: Job | McpJob, state: str) -> dict[Any, Answer]:
         gate = ROOT_GATE if job.kind == "root" else NO_GATE
         with gate:
             job.started = time.time()
-            values = ask_l4(job, text)
+            values = ask_l4(job, text, state)
         if values.get("__fatal__") is None:
             CACHE.mkdir(parents=True, exist_ok=True)
             cached.write_text(json.dumps(values))
@@ -241,14 +241,51 @@ ROOT_GATE = threading.Semaphore(1)
 NO_GATE = threading.Semaphore(64)
 
 
-def ask_l4(job: Job, text: str) -> dict[str, Any]:
+# The root's file is asked in batches of its #EVALs, each its own `l4 run`
+# under GHC's compacting collector (MMS-922). Asked whole, the diff fuzz's
+# 510 and the invariant fuzz's 1,050 questions each ran past 16 GB: the
+# root's imports hold about 2.4 GB live, and every answer forces more of
+# them, which stays live to the end of the run, so GitHub's 16 GB runner
+# went down. A batch of 100 peaked at 11.1 GB (6.4 GB live) in 7:13 under
+# `-c`, l4 7c8a28c, 20.12.2026. The other #EVALs are blanked, so no line
+# moves and each answer is keyed by its own line, as in one run.
+# The whole gate then ran in 1:44 with a peak of 11.3 GB, the same 8
+# findings as the record. Each batch's answers are cached on their own.
+ROOT_BATCH = 100
+
+
+def ask_l4(job: Job, text: str, state: str = "") -> dict[str, Any]:
     _, tags = job.text()
     src = OUT / "runs" / f"{job.name}.l4"
     src.parent.mkdir(parents=True, exist_ok=True)
-    src.write_text(text, encoding="utf-8")
     env = dict(os.environ, JL4_LIBRARY_PATH=str(LEAN_MODULES))
-    r = subprocess.run(["l4", "run", "--json", str(src)], capture_output=True, text=True, env=env)
-    values = by_line(r.stdout, r.stderr, text)
+    lines = text.split("\n")
+    evals = [i for i, line in enumerate(lines) if line.startswith("#EVAL ")]
+    if job.kind == "root" and len(evals) > ROOT_BATCH:
+        env["GHCRTS"] = (env.get("GHCRTS", "") + " -c").strip()
+        batches = [set(evals[i:i + ROOT_BATCH]) for i in range(0, len(evals), ROOT_BATCH)]
+    else:
+        batches = [set(evals)]
+    values: dict[str, Any] = {}
+    for keep in batches:
+        part = "\n".join(line if i in keep or not line.startswith("#EVAL ") else ""
+                         for i, line in enumerate(lines))
+        # each batch's answers are kept, so a run cut off part-way resumes
+        kept = CACHE / f"batch-{hashlib.sha256((state + chr(0) + part).encode()).hexdigest()}.json"
+        if len(batches) > 1 and kept.is_file():
+            values.update(json.loads(kept.read_text()))
+            continue
+        src.write_text(part, encoding="utf-8")
+        r = subprocess.run(["l4", "run", "--json", str(src)], capture_output=True, text=True, env=env)
+        got = by_line(r.stdout, r.stderr, part)
+        if len(batches) > 1 and "__fatal__" not in got:
+            CACHE.mkdir(parents=True, exist_ok=True)
+            kept.write_text(json.dumps(got))
+        if "__fatal__" in got:
+            values = got
+            break
+        values.update(got)
+    src.write_text(text, encoding="utf-8")
     job.seconds = time.time() - job.started
     TIMES.record(job.kind, job.seconds, len(tags))
     return values
