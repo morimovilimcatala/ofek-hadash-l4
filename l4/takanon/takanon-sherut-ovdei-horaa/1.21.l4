@@ -582,8 +582,44 @@ GIVEN hs IS A LIST OF `holding` @desc what the applicant holds: degrees, certifi
 GIVETH A LIST OF STRING
 DECIDE `the routes that grant the licence` hs `the subject` grades IS
     map (GIVEN q YIELD q's `route name`)
-        (filter (GIVEN q YIELD q's `licence grades` EQUALS grades AND `the route is open` hs `the subject` q)
-                (`the routes for the subject` `the subject`))
+        (filter (GIVEN q YIELD `the route is open` hs `the subject` q)
+                (`the routes for the subject and grades` `the subject` grades))
+
+-- The routes printed for a subject at a range of grades: those of
+-- `the routes for the subject` (1.21.2.2 ¶1.1) whose grades are the ones
+-- applied for. The two questions below and the list above all ask it.
+GIVEN `the subject` IS A STRING
+      grades IS A `grade range`
+GIVETH A LIST OF `licence route`
+DECIDE `the routes for the subject and grades` `the subject` grades IS
+    filter (GIVEN q YIELD q's `licence grades` EQUALS grades) (`the routes for the subject` `the subject`)
+
+-- The two questions a reader asks of 1.21.2 directly: does the applicant
+-- qualify, and if not, what is still missing on each route.
+@desc Whether a teaching employee qualifies for a permanent licence to teach a subject in a range of post-primary grades under section 1.21.2 of the takanon: yes where at least one route printed for that subject and those grades has every requirement met
+GIVEN hs IS A LIST OF `holding` @desc what the applicant holds: degrees, certificates, equivalent grades, exams passed, reports, grounds of exemption
+      `the subject` IS A STRING @desc the subject applied for, as the takanon names it (e.g. "history", "English", "the Oral Law")
+      grades IS A `grade range` @desc the grades applied for
+GIVETH A BOOLEAN
+DECIDE `qualifies for a permanent teaching licence` hs `the subject` grades IF
+    NOT null (`the routes that grant the licence` hs `the subject` grades)
+
+DECLARE `a licence route and what it still asks` HAS
+    `the route asked`      IS A STRING              @desc the route's name, as `the routes that grant the licence` names it
+    `requirements not met` IS A LIST OF `requirement` @desc the route's requirements the applicant does not yet meet, in the order the route prints them; empty where the route grants the licence
+
+@desc What a teaching employee still lacks for a permanent licence to teach a subject in a range of post-primary grades under section 1.21.2 of the takanon: for each route printed for that subject and those grades, the requirements not yet met, the route with the fewest missing first (in the takanon's order where two tie); a route with nothing missing is one that grants the licence
+GIVEN hs IS A LIST OF `holding` @desc what the applicant holds: degrees, certificates, equivalent grades, exams passed, reports, grounds of exemption
+      `the subject` IS A STRING @desc the subject applied for, as the takanon names it (e.g. "history", "English", "the Oral Law")
+      grades IS A `grade range` @desc the grades applied for
+GIVETH A LIST OF `a licence route and what it still asks`
+DECIDE `what is still missing for a permanent teaching licence` hs `the subject` grades IS
+    sortBy (GIVEN a, b YIELD count (a's `requirements not met`) AT MOST count (b's `requirements not met`))
+           (map (GIVEN q YIELD `a licence route and what it still asks`
+                                   (q's `route name`)
+                                   (filter (GIVEN r YIELD NOT `the requirement is met` hs `the subject` r)
+                                           (q's `route requirements`)))
+                (`the routes for the subject and grades` `the subject` grades))
 
 @ref akn:chp_1א___sec_1_21__ssec_1_21_2_1__para_5__subpara_b
 GIVEN hs IS A LIST OF `holding`
@@ -657,6 +693,48 @@ DECIDE `has the required supervision report` hs IF
 
 #ASSERT elem "(טז) junior high"
              (`the routes that grant the licence` `a senior certified Bible teacher for the junior high` "Bible" `the junior high school`)
+
+-- The two questions asked directly: does the applicant qualify, and what is
+-- still missing on each route.
+
+-- One who qualifies.
+#ASSERT `qualifies for a permanent teaching licence` `an Israeli MA in history with an Israeli history certificate` "history" `grades 7 to 12 in takanon §1.21`
+
+-- One who does not: a first degree in history and nothing else, for grades
+-- 7-10. History's own route (יח) asks that a general route for those grades
+-- be open, and the exceptional route 1.21.2.5(א) asks a teaching
+-- certificate in the subject; each is one requirement short.
+`an Israeli BA in history with no teaching certificate` MEANS
+    LIST `holds a degree` 1 "history" `Israel`
+
+#ASSERT NOT `qualifies for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`
+#ASSERT (    map (GIVEN w YIELD w's `the route asked`)
+                 (`what is still missing for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`)
+         EQUALS LIST "(יח) grades 7-10", "1.21.2.5(א) first degree")
+#ASSERT all (GIVEN w YIELD count (w's `requirements not met`) EQUALS 1)
+                (`what is still missing for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`)
+#EVAL `what is still missing for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`
+
+-- One who qualifies by a second route: the foreign MA in history above
+-- fails history's own route (יח), since no general route for grades 7-12 is
+-- open to a foreign degree without Hebrew education, and qualifies by the
+-- exceptional route 1.21.2.5(א) for a second degree, which asks no Hebrew
+-- education. That route comes first in the list, with nothing missing.
+#ASSERT `qualifies for a permanent teaching licence` `a foreign MA in history with no Hebrew education` "history" `grades 7 to 12 in takanon §1.21`
+#ASSERT (    `the routes that grant the licence` `a foreign MA in history with no Hebrew education` "history" `grades 7 to 12 in takanon §1.21`
+         EQUALS LIST "1.21.2.5(א) second degree")
+#ASSERT (    `what is still missing for a permanent teaching licence` `a foreign MA in history with no Hebrew education` "history" `grades 7 to 12 in takanon §1.21`
+         EQUALS LIST `a licence route and what it still asks` "1.21.2.5(א) second degree" EMPTY,
+                     `a licence route and what it still asks` "(יח) grades 7-12" (LIST `a general route` `grades 7 to 12 in takanon §1.21` EMPTY))
+#EVAL `what is still missing for a permanent teaching licence` `a foreign MA in history with no Hebrew education` "history" `grades 7 to 12 in takanon §1.21`
+
+-- The two answers agree: the routes with nothing missing are the routes that
+-- grant the licence, in the same order.
+#ASSERT (    map (GIVEN w YIELD w's `the route asked`)
+                 (filter (GIVEN w YIELD null (w's `requirements not met`))
+                         (`what is still missing for a permanent teaching licence` `an Israeli MA in history with an Israeli history certificate` "history" `grades 7 to 12 in takanon §1.21`))
+         EQUALS `the routes that grant the licence` `an Israeli MA in history with an Israeli history certificate` "history" `grades 7 to 12 in takanon §1.21`)
+
 
 §§ `1.21.2.2 רשיונות הוראה קבועים — the general routes`
 

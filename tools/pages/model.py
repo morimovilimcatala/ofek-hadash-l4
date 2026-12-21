@@ -341,6 +341,18 @@ class _Clauses(HTMLParser):
         if self.in_term:
             self.term += data
 
+    # convert_charrefs is off (the offsets above need the raw text), so an
+    # entity in a term arrives here and not in handle_data: a name holding a
+    # `"` (every circular's own, תשפ"ה/1) is printed with &quot;, and lost
+    # here it would never meet its declaration (MMS-926)
+    def handle_entityref(self, name):
+        if self.in_term:
+            self.term += html.unescape(f"&{name};")
+
+    def handle_charref(self, name):
+        if self.in_term:
+            self.term += html.unescape(f"&#{name};")
+
 
 def _norm(name: str) -> str:
     return re.sub(r"[\s`“”\"]+", " ", name).strip().lower()
@@ -411,14 +423,32 @@ def declared(seg: l4src.Segment) -> list[str]:
     return out
 
 
+def clauses_named(clauses: dict[str, list[str]], names: set[str], n: str) -> list[str]:
+    """The rendered clauses of the declaration named `n`. A function whose
+    parameters sit inside or after its name is rendered with them in its
+    term ("Days from circular תשפ"ה/1 to [d]", "The work week of … of the
+    school employee …"), so where no term is the name itself, a term that
+    is the name followed by more words is its own — unless that term is
+    another declaration's: its whole name, or a longer name it begins with
+    (MMS-926)."""
+    if n in clauses:
+        return clauses[n]
+    longer = [m for m in names if m.startswith(n + " ")]
+    return [f for t, fs in clauses.items()
+            if t.startswith(n + " ") and t not in names
+            and not any(t == m or t.startswith(m + " ") for m in longer)
+            for f in fs]
+
+
 def rendered_for(v: SectionView) -> dict[int, str]:
     """segment start line -> L4's rendering of what that segment declares."""
     if not v.render or v.src is None:
         return {}
     clauses = _Clauses(v.render).out
+    names = {n for s in v.src.segments for n in declared(s)}
     out = {}
     for s in v.src.segments:
-        frags = [f for n in declared(s) for f in clauses.get(n, [])]
+        frags = [f for n in declared(s) for f in clauses_named(clauses, names, n)]
         if frags:
             out[s.start] = '<ol class="clauses">' + "".join(frags) + "</ol>"
     return out
