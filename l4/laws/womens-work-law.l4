@@ -94,14 +94,22 @@ DECIDE `weeks the birth and parenthood period is extended by` `children born in 
 -- alive, she agreed to its adoption, or she is a surrogate mother (the last
 -- two on notice the Minister sets). (ו): the Minister may set shorter weeks
 -- before the birth for named jobs, up to seven. (ז) is repealed.
-GIVEN `the child is not alive, is given for adoption, or she is a surrogate` IS A BOOLEAN
+-- Where (ה) does not reach her, the period is shortened only as (ב)(2)
+-- lets it, to no fewer than 15 weeks, or not at all under (ב)(5), whose
+-- period is 15 weeks: either way at least 8 after the birth where she took
+-- the most weeks, 7, before it. (The extensions she used add to that floor;
+-- `fewest weeks the birth and parenthood period may be shortened to` counts
+-- them.)
+GIVEN `the child is not alive, is given for adoption, or she is a surrogate` IS A BOOLEAN @desc where she agreed to the child's adoption or is a surrogate, only if she gave notice of consent to shorten it in the way, at the time and to whom the Minister set
       `she consents and a doctor approved in writing` IS A BOOLEAN
       `months worked for the employer before the period` IS A NUMBER
 GIVETH A NUMBER
 DECIDE `fewest weeks after the birth the period may be shortened to under section 6(ה)` `the child is not alive, is given for adoption, or she is a surrogate` `she consents and a doctor approved in writing` `months worked for the employer before the period` IS
     IF `the child is not alive, is given for adoption, or she is a surrogate` AND `she consents and a doctor approved in writing`
     THEN 3
-    ELSE `weeks of the birth and parenthood period` `months worked for the employer before the period` MINUS `most weeks of the birth and parenthood period before the expected birth`
+    ELSE IF `months worked for the employer before the period` LESS THAN 12
+         THEN `weeks of the birth and parenthood period` `months worked for the employer before the period` MINUS `most weeks of the birth and parenthood period before the expected birth`
+         ELSE `fewest weeks the birth and parenthood period may be shortened to` 0 MINUS `most weeks of the birth and parenthood period before the expected birth`
 
 -- (ז1): a father whose child is with him and in his sole care, because the
 -- mother's disability or illness keeps her from caring for it (a doctor
@@ -130,6 +138,7 @@ DECIDE `weeks of the period a father has under section 6(ז1)` `weeks of her per
 #ASSERT `weeks the birth and parenthood period is extended by` 1 3 20 TRUE EQUALS 20
 #ASSERT `weeks the birth and parenthood period is extended by` 1 2 0 FALSE EQUALS 0
 #ASSERT `fewest weeks after the birth the period may be shortened to under section 6(ה)` TRUE TRUE 24 EQUALS 3
+#ASSERT `fewest weeks after the birth the period may be shortened to under section 6(ה)` FALSE TRUE 24 EQUALS 8
 #ASSERT `fewest weeks the birth and parenthood period may be shortened to` 3 EQUALS 18
 
 §§ `6א`
@@ -276,8 +285,12 @@ GIVEN `months worked for the employer` IS A NUMBER
       `months from the birth to the end of the period` IS A NUMBER
 GIVETH A NUMBER
 DECIDE `months of absence after the period under section 7(ד)(1) before the deduction` `months worked for the employer` `months from the birth to the end of the period` IS
-    min (TRUNC (`months worked for the employer` DIVIDED BY 4) 0)
-        (max 0 (12 MINUS `months from the birth to the end of the period`))
+    min `a month for every four worked, whole months only` `the months left to twelve from the birth`
+    WHERE
+        `a month for every four worked, whole months only` MEANS
+            TRUNC (`months worked for the employer` DIVIDED BY 4) 0
+        `the months left to twelve from the birth` MEANS
+            max 0 (12 MINUS `months from the birth to the end of the period`)
 
 GIVEN `weeks of the period she took` IS A NUMBER
       `weeks of the extensions she used` IS A NUMBER
@@ -333,19 +346,23 @@ DECIDE `paid hours for pregnancy check-ups under the Women's Work Law` `hours a 
 GIVEN `weeks maternity pay was paid` IS A NUMBER
       `weeks the pregnancy-protection benefit was paid` IS A NUMBER
       `contributions were being paid` IS A BOOLEAN
+      `the employee paid her own share for the period, where one applies` IS A BOOLEAN @desc "ובלבד שהעובדת או העובד שילמו בעד התקופה האמורה את התשלומים החלים עליהם, אם חלים"; TRUE where no share of hers applies
       `employed six months right before the pregnancy` IS A BOOLEAN
       `employed throughout the pregnancy` IS A BOOLEAN
 GIVETH A NUMBER
-DECIDE `weeks the employer keeps contributing` `weeks maternity pay was paid` `weeks the pregnancy-protection benefit was paid` `contributions were being paid` `employed six months right before the pregnancy` `employed throughout the pregnancy` IS
-    IF `contributions were being paid` AND `employed six months right before the pregnancy`
+DECIDE `weeks the employer keeps contributing` `weeks maternity pay was paid` `weeks the pregnancy-protection benefit was paid` `contributions were being paid` `the employee paid her own share for the period, where one applies` `employed six months right before the pregnancy` `employed throughout the pregnancy` IS
+    IF     `contributions were being paid`
+       AND `the employee paid her own share for the period, where one applies`
+       AND `employed six months right before the pregnancy`
     THEN `weeks the pregnancy-protection benefit was paid`
          PLUS (IF `employed throughout the pregnancy` THEN `weeks maternity pay was paid` ELSE 0)
     ELSE 0
 
-#ASSERT `weeks the employer keeps contributing` 15 0 TRUE TRUE TRUE EQUALS 15
-#ASSERT `weeks the employer keeps contributing` 15 8 TRUE TRUE TRUE EQUALS 23
-#ASSERT `weeks the employer keeps contributing` 15 8 TRUE TRUE FALSE EQUALS 8
-#ASSERT `weeks the employer keeps contributing` 15 8 TRUE FALSE TRUE EQUALS 0
+#ASSERT `weeks the employer keeps contributing` 15 0 TRUE TRUE TRUE TRUE EQUALS 15
+#ASSERT `weeks the employer keeps contributing` 15 8 TRUE TRUE TRUE TRUE EQUALS 23
+#ASSERT `weeks the employer keeps contributing` 15 8 TRUE TRUE TRUE FALSE EQUALS 8
+#ASSERT `weeks the employer keeps contributing` 15 8 TRUE TRUE FALSE TRUE EQUALS 0
+#ASSERT `weeks the employer keeps contributing` 15 8 TRUE FALSE TRUE TRUE EQUALS 0
 
 §§ `8`
 
@@ -356,15 +373,20 @@ DECLARE `Women's Work Law act` IS ONE OF
     `employ the employee in the birth and parenthood period`
     `dismiss the employee or give notice for a date the law protects`
     `employ her overtime or on the weekly rest`
+    `employ her at night`
+    `employ her at night or on the weekly rest after the birth`
 
 @ref law:8
 GIVEN `weeks of the period` IS A NUMBER
+      `the employer knows the employee is in the period` IS A BOOLEAN @desc "בידעו"
 GIVETH A DEONTIC Party `Women's Work Law act`
-DECIDE `no work in the birth and parenthood period` `weeks of the period` IS
-    PARTY `the employer`
-    SHANT `employ the employee in the birth and parenthood period`
-    WITHIN `weeks of the period`
-    LEST  BREACH BY `the employer` BECAUSE "Women's Work Law, section 8: no one is employed in the birth and parenthood period"
+DECIDE `no work in the birth and parenthood period` `weeks of the period` `the employer knows the employee is in the period` IS
+    IF `the employer knows the employee is in the period`
+    THEN PARTY `the employer`
+         SHANT `employ the employee in the birth and parenthood period`
+         WITHIN `weeks of the period`
+         LEST  BREACH BY `the employer` BECAUSE "Women's Work Law, section 8: no one is employed, knowingly, in the birth and parenthood period"
+    ELSE FULFILLED
 
 -- The same, as a fact an instrument can be read against: no day of the
 -- period is a day the employer may have the employee work.
@@ -408,6 +430,7 @@ DECLARE `case under section 9` IS ONE OF
     `in an absence under section 7(ג)(1ג), (ד)(1) or (ד1), or the days after it`
     `in fertility treatment's absences, or the days after them`
     `in an absence after a miscarriage`
+    `in a shelter absence under section 7(ג)(5), or the days after it`
     `none of section 9's cases`
 
 @ref law:9
@@ -418,6 +441,8 @@ DECLARE `case under section 9` IS ONE OF
 `days after fertility treatment's absences in which section 9 limits a dismissal` MEANS 150
 
 `months with the employer before section 9(א) protects a pregnant employee` MEANS 6
+
+`days after a shelter absence in which section 9(ד) limits a dismissal` MEANS 150
 
 -- Which case a dismissal falls in, by the days since the period, the
 -- absence under §7(ד) or the fertility absences ended (a negative number
@@ -440,6 +465,23 @@ DECIDE `the case under section 9` `she is pregnant and not yet in the period` `d
            IF `days since the fertility absences ended` AT MOST `days after fertility treatment's absences in which section 9 limits a dismissal`
            THEN `in fertility treatment's absences, or the days after them`
            OTHERWISE `none of section 9's cases`
+
+-- (ד): a woman staying in a shelter for battered women, in her absences
+-- under §7(ג)(5) or the 150 days after them; the Minister permits only a
+-- dismissal not, in his view, connected with the stay. Where no other
+-- case of section 9 holds, this one is weighed.
+@ref law:9
+GIVEN `days since the shelter absences ended` IS A NUMBER @desc negative while the absences under section 7(ג)(5) last; a large number if none
+      `the case under section 9's other subsections` IS A `case under section 9`
+GIVETH A `case under section 9`
+DECIDE `the case under section 9, a shelter stay weighed` `days since the shelter absences ended` `the case under section 9's other subsections` IS
+    IF     `the case under section 9's other subsections` EQUALS `none of section 9's cases`
+       AND `days since the shelter absences ended` AT MOST `days after a shelter absence in which section 9(ד) limits a dismissal`
+    THEN `in a shelter absence under section 7(ג)(5), or the days after it`
+    ELSE `the case under section 9's other subsections`
+
+#ASSERT `the case under section 9, a shelter stay weighed` 100 (`the case under section 9` FALSE 9999 9999 9999 FALSE) EQUALS `in a shelter absence under section 7(ג)(5), or the days after it`
+#ASSERT `section 9 limits the dismissal` (`the case under section 9, a shelter stay weighed` 100 (`the case under section 9` FALSE 9999 9999 9999 FALSE)) 2 FALSE FALSE
 
 -- Whether the Minister may permit the dismissal in a case: never in the
 -- period or after a miscarriage; in the 60 days after the period only where
@@ -546,7 +588,41 @@ DECIDE `no overtime in pregnancy without her consent` `allowed` IS
          SHANT `employ her overtime or on the weekly rest`
          LEST  BREACH BY `the employer` BECAUSE "Women's Work Law, section 10: no overtime or weekly-rest work from the fifth month"
 
+-- (א), night work: from the fifth month, once he knows of the pregnancy,
+-- not at night if she told him in writing she does not agree. (ג): for
+-- four months from the end of the period, no night work and no work on the
+-- weekly rest without her written consent, but in the workplaces and jobs
+-- the regulations under §2(ג) set.
+@ref law:10
+GIVEN `month of the pregnancy` IS A NUMBER
+      `the employer knows of the pregnancy` IS A BOOLEAN
+      `she told him in writing she does not agree to night work` IS A BOOLEAN
+GIVETH A DEONTIC Party `Women's Work Law act`
+DECIDE `no night work in pregnancy against her written refusal` `month of the pregnancy` `the employer knows of the pregnancy` `she told him in writing she does not agree to night work` IS
+    IF     `month of the pregnancy` AT LEAST 5
+       AND `the employer knows of the pregnancy`
+       AND `she told him in writing she does not agree to night work`
+    THEN PARTY `the employer`
+         SHANT `employ her at night`
+         LEST  BREACH BY `the employer` BECAUSE "Women's Work Law, section 10(א): no night work from the fifth month once she refused it in writing"
+    ELSE FULFILLED
+
+@ref law:10
 `months after the period with no night work without her consent` MEANS 4
+
+@ref law:10
+GIVEN `months since the period ended` IS A NUMBER
+      `she consented in writing` IS A BOOLEAN
+      `a workplace or job the regulations under section 2(ג) set` IS A BOOLEAN
+GIVETH A DEONTIC Party `Women's Work Law act`
+DECIDE `no night or weekly-rest work after the birth without her consent` `months since the period ended` `she consented in writing` `a workplace or job the regulations under section 2(ג) set` IS
+    IF     `months since the period ended` LESS THAN `months after the period with no night work without her consent`
+       AND NOT `she consented in writing`
+       AND NOT `a workplace or job the regulations under section 2(ג) set`
+    THEN PARTY `the employer`
+         SHANT `employ her at night or on the weekly rest after the birth`
+         LEST  BREACH BY `the employer` BECAUSE "Women's Work Law, section 10(ג): no night or weekly-rest work for four months after the period without her written consent"
+    ELSE FULFILLED
 
 GIVEN `hours of the work between 22:00 and 06:00` IS A NUMBER
 GIVETH A BOOLEAN
@@ -556,6 +632,8 @@ DECIDE `night work under section 10(ד)` `hours of the work between 22:00 and 06
 #ASSERT NOT `section 10 lets her be employed overtime or on the weekly rest` 5 TRUE FALSE
 #ASSERT `section 10 lets her be employed overtime or on the weekly rest` 4 TRUE FALSE
 #ASSERT `section 10 lets her be employed overtime or on the weekly rest` 6 TRUE TRUE
+#ASSERT EVALTRACE (`no night work in pregnancy against her written refusal` 4 TRUE TRUE) 0 (LIST EVENT `the employer` `employ her at night` 1) EQUALS FULFILLED
+#ASSERT EVALTRACE (`no night or weekly-rest work after the birth without her consent` 5 FALSE FALSE) 0 (LIST EVENT `the employer` `employ her at night or on the weekly rest after the birth` 1) EQUALS FULFILLED
 
 §§ `19`
 
