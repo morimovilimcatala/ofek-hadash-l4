@@ -256,12 +256,12 @@ DECIDE `the wage supplement counts for` p IF
 -- (ז)–(ח): the shekel supplements in the teaching scale on the eve of the
 -- signing (save those with a mechanism of their own and the minimum-wage
 -- top-up) are updated at the same rates and dates, on their December 2007
--- value.
+-- value, as (י) corrects (א)'s rates and dates for (ז) too.
 @ref akn:art_4__para_g akn:art_4__para_g__subpara_1 akn:art_4__para_g__subpara_2 akn:art_4__para_g__subpara_3 akn:art_4__para_h
 GIVEN `the shekel supplement in December 2007` IS A NUMBER, c IS A `teaching case`
 GIVETH A NUMBER
 DECIDE `the updated shekel supplement` `the shekel supplement in December 2007` c IS
-    `the shekel supplement in December 2007` TIMES (1 PLUS `the wage supplement rate` c)
+    `the shekel supplement in December 2007` TIMES (1 PLUS `the wage supplement rate after §4(י)` c)
 
 #ASSERT `the updated shekel supplement` 100 `a local-authority upper-division teacher in January 2010` EQUALS 105
 
@@ -347,24 +347,30 @@ DECIDE `the wage supplement rate after §4(י)` c IS
 DECLARE `stage A teacher` HAS
     `position share`                IS A NUMBER
     `weekly individual hours done`  IS A NUMBER @desc for a teacher of 90% or more; the monthly hours of (ב)'s table are converted by the Ministry's rules
-    `a principal doing the extra hour` IS A BOOLEAN @desc (ט): a principal does an extra hour of work in place of the individual hour
+    `a principal's weekly extra work hours` IS A NUMBER @desc (ט): the extra hours of work beyond the position a principal does in place of the individual hours; 0 for a teacher
 
 -- (א): from January 2008, 4.5% for one weekly individual hour; from
 -- January 2009, 4% more for a second (8.5% in all); on the combined
--- salary, the 1994 supplement and the 2001 supplement. (ט): a principal
--- does an extra hour of work instead.
+-- salary, the 1994 supplement and the 2001 supplement. (ט): (א)–(ז) apply
+-- to a principal, an extra hour of work standing for each individual hour,
+-- so two of them bring (א)(2)'s 8.5% too.
 @ref akn:art_5 akn:art_5__para_a akn:art_5__para_a__subpara_1 akn:art_5__para_a__subpara_2 akn:art_5__para_i
 GIVEN t IS A `stage A teacher`, m IS A NUMBER
 GIVETH A NUMBER
 DECIDE `the stage A rate` t m IS
-    IF t's `weekly individual hours done` AT LEAST 2 AND m AT LEAST `salary month number` 2009 1
+    IF `the hours stage A counts` AT LEAST 2 AND m AT LEAST `salary month number` 2009 1
     THEN 8.5%
-    ELSE (IF (t's `weekly individual hours done` AT LEAST 1 OR t's `a principal doing the extra hour`)
+    ELSE (IF `the hours stage A counts` AT LEAST 1
              AND m AT LEAST `salary month number` 2008 1
           THEN 4.5%
           ELSE 0)
+    WHERE
+        `the hours stage A counts` MEANS
+            t's `weekly individual hours done` PLUS t's `a principal's weekly extra work hours`
 
-#ASSERT `the stage A rate` (`stage A teacher` WITH `position share` IS 1, `weekly individual hours done` IS 2, `a principal doing the extra hour` IS FALSE) (`salary month number` 2009 1) EQUALS 8.5%
+#ASSERT `the stage A rate` (`stage A teacher` WITH `position share` IS 1, `weekly individual hours done` IS 2, `a principal's weekly extra work hours` IS 0) (`salary month number` 2009 1) EQUALS 8.5%
+-- (ט): a principal doing two extra hours from January 2009 has (א)(2)'s 8.5%.
+#ASSERT `the stage A rate` (`stage A teacher` WITH `position share` IS 1, `weekly individual hours done` IS 0, `a principal's weekly extra work hours` IS 2) (`salary month number` 2009 1) EQUALS 8.5%
 
 -- (ב): below 90%, fewer individual hours, by the table (an input to the
 -- hours done); (ג): paid by the position, but not beyond 100%.
@@ -419,10 +425,21 @@ DECLARE `24.1.2008 reform action` IS ONE OF
 -- needed); (ג): failing that, each keeps its claims; (ד): an existing
 -- teacher need not join a reform the organisation has not agreed.
 @ref akn:art_6 akn:art_6__para_a akn:art_6__para_b akn:art_6__para_c
+-- "הצדדים מסכימים להיכנס ... למשא ומתן": both sides; four months from
+-- the signing and two more, in days like the file's other deadlines.
+`the reform-model agreement of 24.1.2008 was signed on` MEANS DATE_FROM_DMY 24 1 2008
+
 `negotiating the reform` MEANS
-    PARTY `the State`
-    MUST  `negotiate an agreed reform`
-    WITHIN 6
+    (PARTY `the State`
+     MUST  `negotiate an agreed reform`
+     WITHIN `days to agree the reform`)
+    RAND
+    (PARTY `the secondary teachers' organisation`
+     MUST  `negotiate an agreed reform`
+     WITHIN `days to agree the reform`)
+    WHERE
+        `days to agree the reform` MEANS
+            DATE_SERIAL (DATE_FROM_DMY 24 7 2008) MINUS DATE_SERIAL `the reform-model agreement of 24.1.2008 was signed on`
 
 `the most the reform may add` MEANS 26%
 
@@ -477,16 +494,21 @@ DECIDE `the deduction for days not made up` `advance received` `share of the und
 
 DECLARE `24.1.2008 agreement action` IS ONE OF
     `discuss the further issues`
-    `strike or lock out over a settled matter`
+    `strike or harm the work over a settled matter`
+    `convene on a dispute about the agreement`
     `decide a dispute about the agreement`
 
--- §8: the further issues the organisation raised are discussed within 60
--- days of the understandings.
+-- §8: the further issues the organisation raised are discussed "בין
+-- הצדדים" within 60 days of the understandings: both sides.
 @ref akn:art_8 akn:art_8/p1
 `the further issues` MEANS
-    PARTY `the State`
-    MUST  `discuss the further issues`
-    WITHIN 60
+    (PARTY `the State`
+     MUST  `discuss the further issues`
+     WITHIN 60)
+    RAND
+    (PARTY `the secondary teachers' organisation`
+     MUST  `discuss the further issues`
+     WITHIN 60)
 
 -- §9: the labour dispute of 17.12.2006 is void.
 @ref akn:art_9 akn:art_9/p1
@@ -494,33 +516,60 @@ DECLARE `24.1.2008 agreement action` IS ONE OF
 
 -- §10: subject to §4(י), the agreement exhausts the claims on §§4 and 7 to
 -- 31.12.2009 (and §11 of the agreement of 18.12.2001), and on §5 to
--- 30.6.2008.
+-- 30.6.2008. A section it does not name (§6's reform, which §11 says is
+-- not settled) is not exhausted, nor is a claim that §4(י) raises (a
+-- higher rate or an earlier date in another agreement).
 @ref akn:art_10 akn:art_10__para_a akn:art_10__para_b
-GIVEN `section of the agreement` IS A NUMBER, d IS A DATE
+GIVEN `section of the agreement` IS A NUMBER
+      `the claim is one §4(י) raises` IS A BOOLEAN
+      d IS A DATE
 GIVETH A BOOLEAN
-DECIDE `claims on the section are exhausted to` `section of the agreement` d IF
-    IF `section of the agreement` EQUALS 5
-    THEN d `is on or before` (DATE_FROM_DMY 30 6 2008)
-    ELSE d `is on or before` (DATE_FROM_DMY 31 12 2009)
+DECIDE `claims on the section are exhausted to` `section of the agreement` `the claim is one §4(י) raises` d IF
+        NOT `the claim is one §4(י) raises`
+    AND (    (`section of the agreement` EQUALS 5 AND d `is on or before` (DATE_FROM_DMY 30 6 2008))
+          OR ((`section of the agreement` EQUALS 4 OR `section of the agreement` EQUALS 7)
+              AND d `is on or before` (DATE_FROM_DMY 31 12 2009)))
 
--- §11: industrial peace on what was settled, for the period; on §§5–6 to
--- June 2008; the reform is not a settled matter.
+#ASSERT `claims on the section are exhausted to` 4 FALSE (DATE_FROM_DMY 1 6 2009)
+#ASSERT NOT `claims on the section are exhausted to` 6 FALSE (DATE_FROM_DMY 1 6 2008)
+#ASSERT NOT `claims on the section are exhausted to` 4 TRUE (DATE_FROM_DMY 1 6 2009)
+
+-- §11: "לא ינקוט צד מהצדדים": neither side takes a strike or other
+-- organised harm over what was settled, for the agreement's period; on
+-- §§5–6 to the end of June 2008; the reform is not a settled matter.
 @ref akn:art_11 akn:art_11/p1 akn:art_11/p2
-`industrial peace of the reform-model agreement of 24.1.2008` MEANS
-    PARTY `the secondary teachers' organisation`
-    SHANT `strike or lock out over a settled matter`
+GIVEN `section of the agreement` IS A NUMBER
+      d IS A DATE
+      `the agreement's period ends on` IS A DATE @desc the end of the period of the agreement of 24.1.2008, which it does not state
+GIVETH A DEONTIC Party `24.1.2008 agreement action`
+DECIDE `industrial peace of the reform-model agreement of 24.1.2008` `section of the agreement` d `the agreement's period ends on` IS
+    IF d `is on or before` `the end of industrial peace`
+    THEN (PARTY `the secondary teachers' organisation`
+          SHANT `strike or harm the work over a settled matter`)
+         RAND
+         (PARTY `the State`
+          SHANT `strike or harm the work over a settled matter`)
+    ELSE FULFILLED
+    WHERE
+        `the end of industrial peace` MEANS
+            IF `section of the agreement` EQUALS 5 OR `section of the agreement` EQUALS 6
+            THEN DATE_FROM_DMY 30 6 2008
+            ELSE `the agreement's period ends on`
 
 -- §12: earlier agreements stand unless this one changes them.
 @ref akn:art_12 akn:art_12/p1
 `earlier terms stand unless this agreement changes them` MEANS TRUE
 
--- §13: a parity follow-up committee decides disputes unanimously, meeting
--- within 21 days of a request.
+-- §13: a parity follow-up committee convenes within 21 days of a
+-- request ("תתכנס תוך 21 ימים") and decides disputes unanimously, with no
+-- time for the decision (convention dates.no-deadline).
 @ref akn:art_13 akn:art_13/p1
 `deciding a dispute` MEANS
     PARTY `the parity committee`
-    MUST  `decide a dispute about the agreement`
+    MUST  `convene on a dispute about the agreement`
     WITHIN 21
+    HENCE (PARTY `the parity committee`
+           MAY   `decide a dispute about the agreement`)
 
 -- akn:conclusions The sign-off: a label row with no text of its own.
 -- akn:conclusions/p1 The signing formula; no rule.
