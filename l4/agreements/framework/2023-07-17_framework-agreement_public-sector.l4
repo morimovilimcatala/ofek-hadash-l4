@@ -709,11 +709,13 @@ GIVETH A BOOLEAN
 DECIDE `the 2023 shekel supplement counts for` p IF
     NOT (   p EQUALS `topping up to the minimum wage under the 2023 framework`
          OR p EQUALS `the base of the supplements of the eve under the 2023 framework`
-         OR p EQUALS `percentage supplements under the 2023 framework`
-         OR p EQUALS `unused sick days under the 2023 framework`
-         OR p EQUALS `vacation redemption under the 2023 framework`)
+         OR p EQUALS `percentage supplements under the 2023 framework`)
 
 #ASSERT `the 2023 shekel supplement counts for` `the determining salary of a budgetary pension under the 2023 framework`
+-- "שכר לכל דבר ועניין": unused sick days and vacation redemption too; only
+-- the grant of §14 leaves them out, and that is not this supplement.
+#ASSERT `the 2023 shekel supplement counts for` `unused sick days under the 2023 framework`
+#ASSERT `the 2023 shekel supplement counts for` `vacation redemption under the 2023 framework`
 
 
 -- §23 under §8 of the Pensions Law. The agreement was signed on 17.7.2023,
@@ -921,9 +923,7 @@ GIVETH A BOOLEAN
 DECIDE `the 2024 percentage supplement counts for` p IF
     NOT (   p EQUALS `topping up to the minimum wage under the 2023 framework`
          OR p EQUALS `the base of the supplements of the eve under the 2023 framework`
-         OR p EQUALS `percentage supplements under the 2023 framework`
-         OR p EQUALS `unused sick days under the 2023 framework`
-         OR p EQUALS `vacation redemption under the 2023 framework`)
+         OR p EQUALS `percentage supplements under the 2023 framework`)
 
 -- §34 under §8 of the Pensions Law, as §23 for the shekel supplement: an
 -- agreement of 17.7.2023 that does not leave the percentage supplement out,
@@ -1724,14 +1724,17 @@ GIVETH A NUMBER
 DECIDE `C of the 2023 hourly rise` `hours before` `hours after` IS
     `hours before` DIVIDED BY `hours after` MINUS 1
 
+-- The ceiling of 105 is tested on the hourly value "במועד חתימת הסכם
+-- זה", not on the pay the pulse raises.
 GIVEN `the hourly pay on the eve of the shortening` IS A NUMBER
+      `the hourly value at the signing` IS A NUMBER @desc on 17.7.2023, by his terms of employment
       `hours before` IS A NUMBER
       `hours after` IS A NUMBER
       `the rate another arrangement gives` IS A NUMBER
       `a student` IS A BOOLEAN
 GIVETH A NUMBER
-DECIDE `the 2023 hourly pay after a pulse` `the hourly pay on the eve of the shortening` `hours before` `hours after` `the rate another arrangement gives` `a student` IS
-    IF `a student` OR `the hourly pay on the eve of the shortening` `is above` 105
+DECIDE `the 2023 hourly pay after a pulse` `the hourly pay on the eve of the shortening` `the hourly value at the signing` `hours before` `hours after` `the rate another arrangement gives` `a student` IS
+    IF `a student` OR `the hourly value at the signing` `is above` 105
     THEN `the hourly pay on the eve of the shortening` `increased by` `the rate another arrangement gives`
     ELSE `the hourly pay on the eve of the shortening` `increased by` (max (`C of the 2023 hourly rise` `hours before` `hours after`) `the rate another arrangement gives`)
 
@@ -1740,8 +1743,11 @@ DECIDE `the 2023 hourly pay after a pulse` `the hourly pay on the eve of the sho
 @ref akn:art_69__para_c/p8 akn:art_69__para_c/p9 akn:art_69__para_c/p10 akn:art_69__para_c/p11 akn:art_69__para_c/p12 akn:art_69__para_c/p13 akn:art_69__para_c/p14 akn:art_69__para_c/p15 akn:art_69__para_c/p16
 #ASSERT (`C of the 2023 hourly rise` 182 177.667) `to the nearest` 0.0001 EQUALS 2.44%
 #ASSERT (`C of the 2023 hourly rise` 182 173.333) `to the nearest` 0.0001 EQUALS 5%
-#ASSERT `to the agora` (`the 2023 hourly pay after a pulse` 50 182 177.667 0 FALSE) EQUALS 51.22
-#ASSERT `to the agora` (`the 2023 hourly pay after a pulse` 50 182 173.333 0 FALSE) EQUALS 52.5
+#ASSERT `to the agora` (`the 2023 hourly pay after a pulse` 50 50 182 177.667 0 FALSE) EQUALS 51.22
+#ASSERT `to the agora` (`the 2023 hourly pay after a pulse` 50 50 182 173.333 0 FALSE) EQUALS 52.5
+-- One at 104 when the agreement was signed and 106 by the pulse still
+-- has the rise.
+#ASSERT (`the 2023 hourly pay after a pulse` 106 104 182 173.333 0 FALSE) `is above` 106
 
 -- F-framework-2023-g: ¶6 applies each pulse's C to the hourly pay "on the
 -- eve of the relevant pulse"; at the second pulse that is example א''s
@@ -2405,15 +2411,27 @@ DECIDE `a §19.3 employer may go before the State under 2023` `anchored in legis
 `the 2023 pensioners' window opens on` MEANS DATE_FROM_DMY 1 1 2020
 `the 2023 pensioners' window ends on` MEANS DATE_FROM_DMY 31 3 2027
 
-GIVEN `retired on` IS A DATE, `scale on the eve` IS A STRING
+-- Annex ח1' 8, 9 and 23: jurists, public defenders and state attorneys
+-- "למעט מי שמשכורתו הקובעת חושבה ערב פרישתו לפי שכר של נושאי משרה
+-- שיפוטית".
+`the scales of annex ח1' that leave out a judicial officer's pay` MEANS
+    LIST "משפטנים", "סנגורים ציבוריים", "פרקליטים"
+
+GIVEN `retired on` IS A DATE
+      `scale on the eve` IS A STRING
+      `his determining salary was computed by a judicial officer's pay` IS A BOOLEAN @desc on the eve of retiring
 GIVETH A BOOLEAN
-DECIDE `an eligible retiree under the 2023 framework` `retired on` `scale on the eve` IF
+DECIDE `an eligible retiree under the 2023 framework` `retired on` `scale on the eve` `his determining salary was computed by a judicial officer's pay` IF
         `retired on` `is on or after` `the 2023 pensioners' window opens on`
     AND `retired on` `is on or before` `the 2023 pensioners' window ends on`
     AND elem `scale on the eve` `the scales of annex ח1'`
+    AND NOT (    elem `scale on the eve` `the scales of annex ח1' that leave out a judicial officer's pay`
+             AND `his determining salary was computed by a judicial officer's pay`)
 
-#ASSERT `an eligible retiree under the 2023 framework` (DATE_FROM_DMY 31 3 2027) "מינהלי"
-#ASSERT NOT `an eligible retiree under the 2023 framework` (DATE_FROM_DMY 1 4 2027) "מינהלי"
+#ASSERT `an eligible retiree under the 2023 framework` (DATE_FROM_DMY 31 3 2027) "מינהלי" FALSE
+#ASSERT NOT `an eligible retiree under the 2023 framework` (DATE_FROM_DMY 1 4 2027) "מינהלי" FALSE
+#ASSERT NOT `an eligible retiree under the 2023 framework` (DATE_FROM_DMY 1 1 2025) "פרקליטים" TRUE
+#ASSERT `an eligible retiree under the 2023 framework` (DATE_FROM_DMY 1 1 2025) "פרקליטים" FALSE
 
 -- (ב): the determining salary is raised, for an eligible retiree or his
 -- survivors, by S = Y + Z: Y = X · 500 − A, taken as 0 if negative; Z = 0 to
@@ -2608,6 +2626,20 @@ DECIDE `the 2023 pensions amendment reaches a scale of a §92 employer` scale `i
 -- to the wages commissioner's approval: among the signatories, the Hebrew
 -- University and the Technion — those §19.4 of 2016 names.
 @ref akn:art_93
+GIVEN `§92 reaches the employer` IS A BOOLEAN
+      `the employer has a budgetary pension by agreement or arrangement` IS A BOOLEAN
+      `he left its service on §90(א)'s terms` IS A BOOLEAN
+      `the wages commissioner approved the application` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `§93 of 2023 raises his determining salary by the amendment, adapted` `§92 reaches the employer` `the employer has a budgetary pension by agreement or arrangement` `he left its service on §90(א)'s terms` `the wages commissioner approved the application` IF
+        NOT `§92 reaches the employer`
+    AND `the employer has a budgetary pension by agreement or arrangement`
+    AND `he left its service on §90(א)'s terms`
+    AND `the wages commissioner approved the application`
+
+#ASSERT `§93 of 2023 raises his determining salary by the amendment, adapted` FALSE TRUE TRUE TRUE
+#ASSERT NOT `§93 of 2023 raises his determining salary by the amendment, adapted` FALSE TRUE TRUE FALSE
+
 `the signatories §93 of 2023 names` MEANS LIST "האוניברסיטה העברית", "הטכניון"
 
 #ASSERT `the signatories §93 of 2023 names` EQUALS `the signatories §19.4 of 2016 reaches`
@@ -2981,19 +3013,23 @@ DECIDE `the first month a ב'3 joiner's pulses reach` `the month it signed` IS
 -- technologists at the same; (ה) administration and maintenance at
 -- Hadassah.
 @ref akn:att_5__hc_1/p1 akn:att_5__hc_1/p2 akn:att_5__hc_1__para_a akn:att_5__hc_1__para_b akn:att_5__hc_1__para_c akn:att_5__hc_1__para_d akn:att_5__hc_1__para_e
+-- (ג) and (ד) name the employers too: the imaging staff and the
+-- technologists stay at 400 only at those five.
 `the groups annex ה' of 2023 keeps at 400` MEANS
     LIST "עובדי מנהל ומשק – משרד הבריאות, איכילוב ובני ציון",
          "עובדי מנהל ומשק – קופת חולים כללית",
-         "דימותנים רפואיים",
-         "טכנולוגים רפואיים",
+         "דימותנים רפואיים – בשירות המדינה, איכילוב, בני ציון, קופת חולים כללית, הדסה",
+         "טכנולוגים רפואיים – בשירות המדינה, איכילוב, בני ציון, קופת חולים כללית, הדסה",
          "עובדי מנהל ומשק – הדסה"
 
-GIVEN group IS A STRING, `agreed by 1.9.2024 not to grow` IS A BOOLEAN
+GIVEN group IS A STRING @desc the group with its employer, as annex ה' names it
+      `agreed by 1.9.2024 not to grow` IS A BOOLEAN
 GIVETH A BOOLEAN
 DECIDE `the 2023 shekel supplement stays at 400 for` group `agreed by 1.9.2024 not to grow` IF
     elem group `the groups annex ה' of 2023 keeps at 400` OR `agreed by 1.9.2024 not to grow`
 
-#ASSERT `the 2023 shekel supplement for a full position on` (DATE_FROM_DMY 1 1 2025) (`the 2023 shekel supplement stays at 400 for` "טכנולוגים רפואיים" FALSE) EQUALS 400
+#ASSERT `the 2023 shekel supplement for a full position on` (DATE_FROM_DMY 1 1 2025) (`the 2023 shekel supplement stays at 400 for` "טכנולוגים רפואיים – בשירות המדינה, איכילוב, בני ציון, קופת חולים כללית, הדסה" FALSE) EQUALS 400
+#ASSERT NOT `the 2023 shekel supplement stays at 400 for` "טכנולוגים רפואיים" FALSE
 
 §§ `נספח ו' — הדירוגים הייחודיים`
 
