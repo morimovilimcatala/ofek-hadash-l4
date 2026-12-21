@@ -1370,6 +1370,7 @@ DECLARE `retirement-grade case` HAS
     `years of pensionable service at the event`   IS A NUMBER
     `years in his grade at the event`             IS A NUMBER
     `has a stay supplement in his grade`          IS A BOOLEAN
+    `years receiving a stay supplement in his grade at the event` IS A NUMBER @desc "בהן מקבל תוספת שהייה בדרגתו"; for one who has a stay supplement, (ב)'s years are these
     `in a post with a grade span or a promotion track, below its peak` IS A BOOLEAN
     `the share of his grade's stay period completed` IS A NUMBER
     `in an open standard`                         IS A BOOLEAN
@@ -1462,11 +1463,30 @@ GIVEN c IS A `retirement-grade case`
 GIVETH A NUMBER
 DECIDE `the half-steps (ב)1–2 give` c IS
     IF c's `years of pensionable service at the event` AT LEAST 40
-    THEN (IF c's `years in his grade at the event` AT LEAST 1 THEN 2 ELSE 1)
-    ELSE max (IF c's `years in his grade at the event` AT LEAST 3
+    THEN (IF `the years (ב) counts in his grade` c AT LEAST 1 THEN 2 ELSE 1)
+    ELSE max (IF `the years (ב) counts in his grade` c AT LEAST 3
               THEN 2
-              ELSE IF c's `years in his grade at the event` AT LEAST 1 THEN 1 ELSE 0)
-             (IF `the grade-span rule promotes him` c AND NOT c's `in an open standard` THEN 2 ELSE 0)
+              ELSE IF `the years (ב) counts in his grade` c AT LEAST 1 THEN 1 ELSE 0)
+             (IF `the grade-span rule promotes him` c AND NOT c's `in an open standard`
+              THEN `the half-steps to the grade above` c
+              ELSE 0)
+
+-- (ב)'s years: in his grade "ללא תוספת שהייה", or the years "בהן מקבל
+-- תוספת שהייה בדרגתו" for one who has one.
+GIVEN c IS A `retirement-grade case`
+GIVETH A NUMBER
+DECIDE `the years (ב) counts in his grade` c IS
+    IF c's `has a stay supplement in his grade`
+    THEN c's `years receiving a stay supplement in his grade at the event`
+    ELSE c's `years in his grade at the event`
+
+-- "יקודם לדרגה שמעל לדרגתו": two half-steps from his grade, one from his
+-- grade with its stay supplement ((ד) gives him no stay supplement in the
+-- new grade).
+GIVEN c IS A `retirement-grade case`
+GIVETH A NUMBER
+DECIDE `the half-steps to the grade above` c IS
+    IF c's `has a stay supplement in his grade` THEN 1 ELSE 2
 
 -- 3. an outstanding employee with 40 pensionable years or more: the
 -- director-general or the head of a unit may recommend, with reasons, a
@@ -1482,7 +1502,7 @@ GIVETH A NUMBER
 DECIDE `the half-steps (ב)3 gives` c IS
     IF      c's `an outstanding employee the Commissioner approved`
         AND c's `years of pensionable service at the event` AT LEAST 40
-        AND c's `years in his grade at the event` AT LEAST 3
+        AND `the years (ב) counts in his grade` c AT LEAST 3
     THEN 3
     ELSE 0
 
@@ -1762,6 +1782,7 @@ DECIDE `supplement A's row reaches its final rate` r IF
     `years of pensionable service at the event`   IS 30
     `years in his grade at the event`             IS 3
     `has a stay supplement in his grade`          IS FALSE
+    `years receiving a stay supplement in his grade at the event` IS 0
     `in a post with a grade span or a promotion track, below its peak` IS FALSE
     `the share of his grade's stay period completed` IS 0
     `in an open standard`                         IS FALSE
@@ -1777,6 +1798,7 @@ DECIDE `supplement A's row reaches its final rate` r IF
     `years of pensionable service at the event`   IS 40
     `years in his grade at the event`             IS 3
     `has a stay supplement in his grade`          IS FALSE
+    `years receiving a stay supplement in his grade at the event` IS 0
     `in a post with a grade span or a promotion track, below its peak` IS FALSE
     `the share of his grade's stay period completed` IS 0
     `in an open standard`                         IS FALSE
@@ -1792,6 +1814,7 @@ DECIDE `supplement A's row reaches its final rate` r IF
     `years of pensionable service at the event`   IS 30
     `years in his grade at the event`             IS 2
     `has a stay supplement in his grade`          IS FALSE
+    `years receiving a stay supplement in his grade at the event` IS 0
     `in a post with a grade span or a promotion track, below its peak` IS TRUE
     `the share of his grade's stay period completed` IS 60%
     `in an open standard`                         IS FALSE
@@ -1807,6 +1830,7 @@ DECIDE `supplement A's row reaches its final rate` r IF
     `years of pensionable service at the event`   IS 40
     `years in his grade at the event`             IS 5
     `has a stay supplement in his grade`          IS FALSE
+    `years receiving a stay supplement in his grade at the event` IS 0
     `in a post with a grade span or a promotion track, below its peak` IS FALSE
     `the share of his grade's stay period completed` IS 0
     `in an open standard`                         IS FALSE
@@ -1818,6 +1842,26 @@ DECIDE `supplement A's row reaches its final rate` r IF
 #ASSERT `the retirement promotion in half-steps` `an outstanding administrative employee with 40 years` EQUALS 3
 #ASSERT `the retirement promotion in half-steps` `a nurse retiring at 61 below her post's peak` EQUALS 2
 #ASSERT `the retirement promotion in half-steps` `a teaching employee retiring at 65` EQUALS 0
+
+-- (ב)1(ב)/(ד): five years in his grade, one of them on a stay supplement:
+-- one half-step (the grade above, no stay supplement), not two.
+`an administrative employee a year on his stay supplement` MEANS `retirement-grade case` WITH
+    `the retirement-grade event of the case`                                   IS `retiring on a pension at 60 or over`
+    `in a scale the retirement-grade rules apply to` IS TRUE
+    `in a scale (א)3ג lets in by the grade span alone` IS FALSE
+    `entitled to a retirement grade under another arrangement` IS FALSE
+    `years of pensionable service at the event`   IS 30
+    `years in his grade at the event`             IS 5
+    `has a stay supplement in his grade`          IS TRUE
+    `years receiving a stay supplement in his grade at the event` IS 1
+    `in a post with a grade span or a promotion track, below its peak` IS FALSE
+    `the share of his grade's stay period completed` IS 0
+    `in an open standard`                         IS FALSE
+    `an outstanding employee the Commissioner approved` IS FALSE
+    `a bereaved parent or widow recognised by the law` IS FALSE
+    `in a scale the bereaved family's rule lists` IS TRUE
+    `half-steps from his place to the top grade's` IS 4
+#ASSERT `the half-steps (ב)1–2 give` `an administrative employee a year on his stay supplement` EQUALS 1
 #ASSERT `the half-steps a retirement promotion may add` 2 1 EQUALS 0
 #ASSERT `the half-steps a retirement promotion may add` 3 2 EQUALS 1
 #ASSERT `a qualifying event for a retirement grade` `retiring on a pension for reasons of health`
