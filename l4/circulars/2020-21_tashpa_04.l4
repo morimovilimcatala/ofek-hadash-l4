@@ -512,6 +512,32 @@ DECIDE `hours of the working day` `end minute` IS
 -- The circular's own figure: a day ending at 14:00 is 6.08 hours.
 #ASSERT `hours of the working day` 840 GREATER THAN 6.08 AND `hours of the working day` 840 LESS THAN 6.09
 
+-- 4.1.4's note: in an autism or severe-mental-disorder kindergarten that
+-- already ended at 16:00 or 16:45 before the reform, the day is not
+-- lengthened and the teacher "מוסיפה ארבעים דקות לאורך היום בחפיפה".
+@ref akn:art_4__para_4-1__subpara_4-1-4/p2
+GIVEN k IS A `kind of kindergarten`, `ended at 16:00 or 16:45 before the reform` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `minutes the teacher adds in overlap of circular תשפ"א/4` k `ended at 16:00 or 16:45 before the reform` IS
+    IF      `ended at 16:00 or 16:45 before the reform`
+        AND (k EQUALS `autism in circular תשפ"א/4` OR k EQUALS `severe mental disorders in circular תשפ"א/4`)
+    THEN 40
+    ELSE 0
+
+-- The kindergarten teacher's working day, Sunday to Thursday: to the end
+-- of the kindergarten's day, and the forty minutes in overlap where the note
+-- gives them.
+GIVEN k IS A `kind of kindergarten`, `ended at 16:00 or 16:45 before the reform` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `hours of the kindergarten teacher's day of circular תשפ"א/4` k `ended at 16:00 or 16:45 before the reform` IS
+    `hours of the working day` (`end of the day Sunday to Thursday` k)
+    PLUS `minutes the teacher adds in overlap of circular תשפ"א/4` k `ended at 16:00 or 16:45 before the reform` DIVIDED BY 60
+
+#ASSERT `minutes the teacher adds in overlap of circular תשפ"א/4` `autism in circular תשפ"א/4` TRUE EQUALS 40
+#ASSERT `minutes the teacher adds in overlap of circular תשפ"א/4` `autism in circular תשפ"א/4` FALSE EQUALS 0
+#ASSERT `minutes the teacher adds in overlap of circular תשפ"א/4` `physical disability in circular תשפ"א/4` TRUE EQUALS 0
+#ASSERT `hours of the kindergarten teacher's day of circular תשפ"א/4` `severe mental disorders in circular תשפ"א/4` TRUE EQUALS 8.75
+
 -- 4.1.5: the position is the weekly hours over the job base.
 @ref akn:art_4__para_4-1__subpara_4-1-5
 GIVEN `weekly hours` IS A NUMBER, `base` IS A NUMBER
@@ -553,22 +579,25 @@ DECLARE `stay activity of circular תשפ"א/4` IS ONE OF
 
 -- 5.1: an existing kindergarten teacher at least a third. 5.2: a new one
 -- not below 50% (an intern a third), unless the division's head approves
--- the scope and her work week. 5.3: a complementary teacher is employed on
--- the reform once her total scope in reform kindergartens is at least a
--- third — on the reform there, and off it in the others. 5.4: health
+-- the scope and her work week. 5.3: a complementary teacher, new or
+-- existing, is employed on the reform only once her total scope in reform
+-- kindergartens is at least a third, with no approval in its place — on
+-- the reform there, and off it in the others (the scope asked about here
+-- is the one in reform kindergartens). 5.4: health
 -- professions may be below a third. The reading adopted
 -- (F-2020-21_tashpa_04-e): 5.2, the clause on a new kindergarten teacher's
 -- scope, governs her: below 50% (a third for an intern) she is employed on
 -- the reform only with the approval.
 @ref akn:art_5__para_5-1 akn:art_5__para_5-2 akn:art_5__para_5-3 akn:art_5__para_5-4
 GIVEN k IS A `kindergarten teacher of circular תשפ"א/4`
+      `a complementary kindergarten teacher` IS A BOOLEAN @desc a גננת משלימה, completing the week in kindergartens other than her own
       `approved by the division's head` IS A BOOLEAN
       `scope in reform kindergartens` IS A NUMBER @desc her total scope in the kindergartens moved to the reform
 GIVETH A BOOLEAN
-DECIDE `employed at that scope on the reform` k `approved by the division's head` `scope in reform kindergartens` IF
+DECIDE `employed at that scope on the reform` k `a complementary kindergarten teacher` `approved by the division's head` `scope in reform kindergartens` IF
     IF k's `a health professional`
     THEN TRUE
-    ELSE IF `an existing teacher in circular תשפ"א/4` k
+    ELSE IF `a complementary kindergarten teacher` OR `an existing teacher in circular תשפ"א/4` k
          THEN `scope in reform kindergartens` AT LEAST 1 DIVIDED BY 3
          ELSE `may be employed at that scope under 5.2` k `approved by the division's head`
 
@@ -656,10 +685,12 @@ DECLARE `a mother's absence of circular תשפ"א/4` IS ONE OF
 `the absences 7.2(א) allows, pay and position uncut` MEANS
     LIST `a full working day once every two weeks`, `half a working day once a week in circular תשפ"א/4`
 
-GIVEN `position` IS A NUMBER, `took no absence all year` IS A BOOLEAN
+-- 7.2(ב) gives the 10% only to one employed so "בהסכמתה, בשל צרכי
+-- המערכת": an absence she chose not to take earns nothing.
+GIVEN `position` IS A NUMBER, `employed with her consent, for the system's needs, with no absence all year` IS A BOOLEAN
 GIVETH A NUMBER
-DECIDE `a mother kindergarten teacher's position of circular תשפ"א/4` `position` `took no absence all year` IS
-    IF `took no absence all year` THEN `position` PLUS 0.10 ELSE `position`
+DECIDE `a mother kindergarten teacher's position of circular תשפ"א/4` `position` `employed with her consent, for the system's needs, with no absence all year` IS
+    IF `employed with her consent, for the system's needs, with no absence all year` THEN `position` PLUS 0.10 ELSE `position`
 
 -- 7.4: back from maternity leave at 90% or more: four months of one
 -- nursing hour a day off the stay hours, pay and position uncut; 7.2-7.3
@@ -1429,7 +1460,11 @@ DECIDE `annex F row prints the full week` n IF
 #ASSERT `age hours off the base of circular תשפ"א/4` `an existing managing teacher of 56` EQUALS 4
 #ASSERT `joins the reform in circular תשפ"א/4` `an existing managing teacher of 56`
 #ASSERT `joins the reform in circular תשפ"א/4` `a new academic at 40%`
-#ASSERT NOT `employed at that scope on the reform` `a new academic at 40%` FALSE 0.4
+#ASSERT NOT `employed at that scope on the reform` `a new academic at 40%` FALSE FALSE 0.4
+-- 5.3: a new complementary teacher with the head's approval, at 0.3 in
+-- reform kindergartens, is not on the reform; at 0.4 she is.
+#ASSERT NOT `employed at that scope on the reform` `a new academic at 40%` TRUE TRUE 0.3
+#ASSERT `employed at that scope on the reform` `a new academic at 40%` TRUE FALSE 0.4
 #ASSERT `the Ministry approves the owner's joining in circular תשפ"א/4` 25 TRUE
 #ASSERT NOT `the Ministry approves the owner's joining in circular תשפ"א/4` 40 TRUE
 #ASSERT `a mother kindergarten teacher's position of circular תשפ"א/4` 1 TRUE EQUALS 1.1

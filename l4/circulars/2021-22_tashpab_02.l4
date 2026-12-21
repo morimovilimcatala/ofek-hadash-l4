@@ -52,7 +52,8 @@ DECLARE `tashpab-2 reform action` IS ONE OF
     `transfer the salary interface to the Ministry's contractor in circular תשפ"ב/2`
     `pay salary by the Ofek Hadash grade and deduct the advances in circular תשפ"ב/2`
     `pay the Ofek Hadash advance in circular תשפ"ב/2` HAS `advance paid` IS A NUMBER
-    `pay and deduct salary by the time clock`
+    `pay and deduct salary by the time clock` HAS `after checking the justified-absence approvals` IS A BOOLEAN
+                                                  `deducts for a justified absence`                IS A BOOLEAN
     `report working hours by the time clock`
     `report working hours manually in circular תשפ"ב/2`
     `check each teacher's conditions and decide the joining`
@@ -212,7 +213,7 @@ DECLARE `Ofek teacher` HAS
     `signed the commitment to complete a degree`  IS A BOOLEAN
     `approved by the exceptions committee`        IS A BOOLEAN
     `an intern`                                   IS A BOOLEAN
-    `a health or arts-therapy professional`       IS A BOOLEAN @desc occupational therapy, physiotherapy, speech therapy, or therapy through visual art, movement, drama, music, bibliotherapy or psychodrama
+    `a health-profession employee of circular תשפ"ב/2`       IS A BOOLEAN @desc a teaching employee of the health professions the circular names ("ממקצועות הבריאות"): occupational therapy, physiotherapy or speech therapy; an arts therapist is not one
 
 -- 3.1.1-3.1.2.
 @ref akn:art_3__para_3-1__subpara_3-1-1
@@ -444,7 +445,7 @@ DECIDE `the week adds up in circular תשפ"ב/2` w IF
 GIVEN t IS AN `Ofek teacher`
 GIVETH A BOOLEAN
 DECIDE `the position meets the floor` t IF
-        t's `a health or arts-therapy professional`
+        t's `a health-profession employee of circular תשפ"ב/2`
     OR  t's `position fraction` AT LEAST `a third of a position`
 
 -- 5.3: a part-time position is cut from each kind of hour in proportion.
@@ -464,17 +465,36 @@ GIVETH A NUMBER
 DECIDE `the position on single frontal hours` `frontal hours` `base of the position` IS
     `frontal hours` DIVIDED BY `base of the position`
 
-GIVEN `frontal hours` IS A NUMBER
+-- Who works on single frontal hours: a health professional below a third,
+-- or a teacher of a required subject below a third on the division's
+-- special approval, employed at three frontal hours or fewer.
+@ref akn:art_5__para_5-3/p2
+GIVEN t IS AN `Ofek teacher`, `approved for a required subject below a third` IS A BOOLEAN @desc the teaching-staff division's special approval to teach a required subject below a third of a position
+      `frontal hours` IS A NUMBER
 GIVETH A BOOLEAN
-DECIDE `single frontal hours` `frontal hours` IF
-    `frontal hours` AT MOST 3
+DECIDE `works single frontal hours only in circular תשפ"ב/2` t `approved for a required subject below a third` `frontal hours` IF
+        (t's `a health-profession employee of circular תשפ"ב/2` OR `approved for a required subject below a third`)
+    AND t's `position fraction` LESS THAN `a third of a position`
+    AND `frontal hours` AT MOST 3
 
 -- Such a teacher works only the single frontal hours: no individual or
--- stay hours in that school.
-GIVEN `frontal hours` IS A NUMBER
+-- stay hours in that school; any other part-timer's week is cut in
+-- proportion (5.3 ¶1).
+@ref akn:art_5__para_5-3/p2
+GIVEN t IS AN `Ofek teacher`, `approved for a required subject below a third` IS A BOOLEAN
+      w IS A `work week` @desc the full week of the teacher's post
+      `frontal hours` IS A NUMBER
 GIVETH A `work week`
-DECIDE `the week on single frontal hours` `frontal hours` IS
-    `a week of` `frontal hours` 0 0
+DECIDE `the week of a part-timer of circular תשפ"ב/2` t `approved for a required subject below a third` w `frontal hours` IS
+    IF `works single frontal hours only in circular תשפ"ב/2` t `approved for a required subject below a third` `frontal hours`
+    THEN `a week of` `frontal hours` 0 0
+    ELSE `the part-time week of circular תשפ"ב/2` w (t's `position fraction`)
+
+-- A teacher at 0.25 with 2 frontal hours: frontal only if a health
+-- professional or approved for a required subject; otherwise the week is
+-- cut in proportion.
+#ASSERT (`the week of a part-timer of circular תשפ"ב/2` (`a checked teacher of circular תשפ"ב/2` 5 5 TRUE TRUE 0.25 TRUE FALSE FALSE) TRUE (`a week of` 26 5 5) 2)'s `individual hours` EQUALS 0
+#ASSERT (`the week of a part-timer of circular תשפ"ב/2` (`a checked teacher of circular תשפ"ב/2` 5 5 TRUE TRUE 0.25 TRUE FALSE FALSE) FALSE (`a week of` 26 5 5) 2)'s `individual hours` EQUALS 1.25
 
 -- 5.4: at most two schools, and at most 100% in all employments, one school
 -- or two; not for health professionals or a subject the division allows in
@@ -615,14 +635,18 @@ DECIDE `section 7.4 gives the mother's reduction` `position fraction` IF
 #ASSERT `at 90% sections 7.3 and 7.4 both apply`
 
 -- The reading adopted: "עד 90%" stops short of 90%, so at 90% the nursing
--- hour of 7.3 applies.
+-- hour of 7.3 applies. 7.3 suspends §7.2 only "for the period in which this
+-- section applies", and 7.5 only forbids both at once: once the four months
+-- are over, a mother at 79% or more has §§7.1-7.2's reduction, at 90% and
+-- above too.
 @ref akn:art_7__para_7-5
 GIVEN `position fraction` IS A NUMBER, `months since the maternity leave ended` IS A NUMBER
 GIVETH A STRING
 DECIDE `the reduction after maternity leave of circular תשפ"ב/2` `position fraction` `months since the maternity leave ended` IS
     IF `section 7.3 gives the nursing hour` `position fraction` `months since the maternity leave ended`
     THEN "the nursing hour"
-    ELSE IF `section 7.4 gives the mother's reduction` `position fraction`
+    ELSE IF    `section 7.4 gives the mother's reduction` `position fraction`
+            OR `entitled to a mother's position in circular תשפ"ב/2` `position fraction` TRUE
          THEN "the mother's reduction"
          ELSE "none"
 
@@ -1108,13 +1132,15 @@ GIVETH A NUMBER
 DECIDE `the working day starts of circular תשפ"ב/2 at` `punch time in minutes after midnight` IS
     max `punch time in minutes after midnight` (7 TIMES 60 PLUS 45)
 
--- 16.4: the owner pays and deducts by the clock's data, after checking
--- justified absences (sickness, mourning and the like).
+-- 16.4: the owner pays and deducts by the clock's data, "לאחר בדיקת אישורי
+-- היעדרות מוצדקים (מחלה, אבל וכד')": the approvals are checked first, and
+-- a justified absence is not deducted.
 @ref akn:art_16__para_16-4/p1
 GIVETH A DEONTIC Party `tashpab-2 reform action`
 DECIDE `paying by the time clock` IS
     PARTY `the local authority or owning body`
-    MUST  `pay and deduct salary by the time clock`
+    MUST  `pay and deduct salary by the time clock` checked deducts
+          PROVIDED checked AND NOT deducts
 
 -- §17: the circular gathers the
 -- agreements' rules, and where it contradicts them, for or against the
@@ -1494,7 +1520,7 @@ DECIDE `the table fits its range` tbl low high IF
         `signed the commitment to complete a degree` IS FALSE
         `approved by the exceptions committee`       IS FALSE
         `an intern`                                  IS FALSE
-        `a health or arts-therapy professional`      IS FALSE
+        `a health-profession employee of circular תשפ"ב/2`      IS FALSE
 
 `an existing non-academic with 20 years who has not signed of circular תשפ"ב/2` MEANS
     `Ofek teacher` 20 20 FALSE TRUE 0.8 TRUE FALSE FALSE FALSE FALSE
@@ -1530,6 +1556,8 @@ DECIDE `the counsellor's minimum with both limbs confined to primary and junior 
     AND `the counsellor's minimum with both limbs confined to primary and junior high of circular תשפ"ב/2` 1 FALSE EQUALS 0
 #ASSERT `the two readings of 13.1 differ for a post-primary counsellor in circular תשפ"ב/2`
 #ASSERT `the reduction after maternity leave of circular תשפ"ב/2` 0.85 1 EQUALS "the mother's reduction"
+-- Past the four months, a mother at 95% has the mother's reduction again.
+#ASSERT `the reduction after maternity leave of circular תשפ"ב/2` 0.95 5 EQUALS "the mother's reduction"
 #ASSERT `the working day starts of circular תשפ"ב/2 at` (7 TIMES 60 PLUS 30) EQUALS 465
 
 -- F-2021-22_tashpab_02-i: §14.7 prints the grade coordinator's reward as "6% / 7%" under
@@ -1628,7 +1656,7 @@ DECIDE `a checked teacher of circular תשפ"ב/2` y s a c p j d x IS
         `signed the commitment to complete a degree` IS d
         `approved by the exceptions committee`       IS x
         `an intern`                                  IS FALSE
-        `a health or arts-therapy professional`      IS FALSE
+        `a health-profession employee of circular תשפ"ב/2`      IS FALSE
 
 -- §3.2.1 and §3.4 over every flag and position: an existing academic joins
 -- exactly from a third of a position, certified or by exception; a new one
@@ -1702,7 +1730,7 @@ DECIDE `a checked teacher of circular תשפ"ב/2` y s a c p j d x IS
                         LET r MEANS `the reduction after maternity leave of circular תשפ"ב/2` f m
                         IN      `section 7.3 gives the nursing hour` f m EQUALS (f AT LEAST 0.9 AND m LESS THAN 4)
                             AND (`section 7.3 gives the nursing hour` f m AND `section 7.4 gives the mother's reduction` f) EQUALS (f EQUALS 0.9 AND m LESS THAN 4)
-                            AND (r EQUALS "none") EQUALS (NOT (`section 7.3 gives the nursing hour` f m OR `section 7.4 gives the mother's reduction` f))
+                            AND (r EQUALS "none") EQUALS (NOT (`section 7.3 gives the nursing hour` f m OR f AT LEAST 0.79))
                             AND `entitled to a mother's position in circular תשפ"ב/2` f TRUE EQUALS (f AT LEAST 0.79))
                     (LIST 0, 1, 3, 4, 12))
             `hundredths to 1`

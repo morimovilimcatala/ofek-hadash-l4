@@ -37,6 +37,7 @@ DECLARE `employment portion of circular תשע"ב/2` HAS
     `tosefet 2008 amount`                IS A NUMBER @desc tosefet 2008 of this portion, computed on a base without tosefet 2011
     `Ofek Hadash table salary`           IS A NUMBER @desc for an Ofek Hadash portion, the salary by the agreement's table on 31.12.2010, shekels a month
     `personal shekel addition`           IS A NUMBER @desc a personal shekel addition paid in December 2010 and still paid in January 2011 at least; 0 if none
+    `shekel additions on 31.12.2010`     IS A NUMBER @desc the '87 and '94 agreement additions this portion was paid on 31.12.2010, shekels a month; 0 if none
 
 DECLARE `raise action` IS ONE OF
     `pay the raise from 1.1.2011` HAS `raise paid` IS A NUMBER
@@ -131,6 +132,16 @@ GIVETH A NUMBER
 DECIDE `a shekel addition updated from its 31.12.2010 value` v IS
     v TIMES (1 PLUS `the raise`)
 
+-- The rise from 1.1.2011 of the '87 and '94 additions a portion under
+-- section 2א is paid: a payment this circular gives rise to, so section 3
+-- pays it back to January with the rest.
+GIVEN p IS AN `employment portion of circular תשע"ב/2`
+GIVETH A NUMBER
+DECIDE `the shekel additions' raise of circular תשע"ב/2` p IS
+    IF `section 2א applies to` p
+    THEN `the raise` TIMES p's `shekel additions on 31.12.2010`
+    ELSE 0
+
 -- Against the Minimum Wage Law's floor (MMS-601): section 2א(3) leaves תוספת 2011 out;
 -- leaving it out of the pay that counts toward the top-up makes the
 -- top-up the law's or more (its §11). Checked on a month's figures as if
@@ -220,6 +231,7 @@ DECIDE `the monthly raise from 1.1.2011` p IS
     `tosefet 2011 of circular תשע"ב/2` p
     PLUS `the Ofek Hadash table raise` p
     PLUS `the personal shekel addition raise` p
+    PLUS `the shekel additions' raise of circular תשע"ב/2` p
 
 §§ `מה החוזר אומר לשורש — תוספת 2011`
 
@@ -275,6 +287,7 @@ DECIDE `the 2011 supplement according to circular תשע"ב/2` c IS
         `tosefet 2008 amount`                IS 1000
         `Ofek Hadash table salary`           IS 0
         `personal shekel addition`           IS 0
+        `shekel additions on 31.12.2010`     IS 0
 
 `an Ofek Hadash middle-school portion` MEANS
     `employment portion of circular תשע"ב/2` WITH
@@ -286,9 +299,24 @@ DECIDE `the 2011 supplement according to circular תשע"ב/2` c IS
         `tosefet 2008 amount`                IS 0
         `Ofek Hadash table salary`           IS 10000
         `personal shekel addition`           IS 400
+        `shekel additions on 31.12.2010`     IS 0
 
 #ASSERT `the monthly raise from 1.1.2011` `an upper-division portion` EQUALS 225
 #ASSERT `the monthly raise from 1.1.2011` `an Ofek Hadash middle-school portion` EQUALS 234
+-- Section 3 pays section 2א(5)'s rise too: with 200 of the '87 and '94
+-- additions on 31.12.2010, 4.50 more a month.
+`an upper-division portion with the '87 and '94 additions` MEANS
+    `employment portion of circular תשע"ב/2` WITH
+        `in the teaching-staff grade`        IS TRUE
+        `employed by an owner of secondary education supervised by the Ministry` IS TRUE
+        `division`                           IS `the upper division in circular תשע"ב/2`
+        `combined salary`                    IS 8000
+        `tosefet 2001 amount`                IS 1000
+        `tosefet 2008 amount`                IS 1000
+        `Ofek Hadash table salary`           IS 0
+        `personal shekel addition`           IS 0
+        `shekel additions on 31.12.2010`     IS 200
+#ASSERT `the monthly raise from 1.1.2011` `an upper-division portion with the '87 and '94 additions` EQUALS 229.5
 
 #TRACE `paying the raise with September's salary` `an upper-division portion` 9 AT 0 WITH
     PARTY `the local authority or owning body` DOES `pay the raise from 1.1.2011` 2025 AT 1
@@ -316,6 +344,7 @@ DECIDE `a checked portion under circular תשע"ב/2` g o d a IS
         `tosefet 2008 amount`                IS a DIVIDED BY 8
         `Ofek Hadash table salary`           IS a
         `personal shekel addition`           IS a DIVIDED BY 10
+        `shekel additions on 31.12.2010`     IS a DIVIDED BY 20
 
 -- Sections 1, 2א and 2ג over every division and flag: a portion the
 -- circular applies to falls under exactly one of 2א and 2ג, one it does not
@@ -328,7 +357,7 @@ DECIDE `a checked portion under circular תשע"ב/2` g o d a IS
                                         LET p MEANS `a checked portion under circular תשע"ב/2` g o d a
                                             sections MEANS count (filter (GIVEN b YIELD b) (LIST `section 2א applies to` p, `section 2ג applies to` p))
                                             base MEANS IF `section 2א applies to` p
-                                                       THEN a PLUS a DIVIDED BY 4 PLUS a DIVIDED BY 8
+                                                       THEN a PLUS a DIVIDED BY 4 PLUS a DIVIDED BY 8 PLUS a DIVIDED BY 20
                                                        ELSE IF `section 2ג applies to` p
                                                             THEN a PLUS a DIVIDED BY 10
                                                             ELSE 0

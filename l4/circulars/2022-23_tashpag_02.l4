@@ -72,7 +72,8 @@ DECLARE `circular 2 action` IS ONE OF
     `submit a request to the exceptions committee in circular תשפ"ג/2`
     `report working hours by the attendance clock in circular תשפ"ג/2`
     `report working hours manually in circular תשפ"ג/2`
-    `pay and deduct by the attendance reports in circular תשפ"ג/2`
+    `pay and deduct by the attendance reports in circular תשפ"ג/2` HAS `after checking the justified-absence approvals` IS A BOOLEAN
+                                                                       `deducts for a justified absence`                IS A BOOLEAN
     `pay the Ofek Hadash advance in circular תשפ"ג/2` HAS `advance paid` IS A NUMBER
     `check each employee's conditions and decide the joining in circular תשפ"ג/2`
     `set the Ofek Hadash grades in circular תשפ"ג/2`
@@ -379,13 +380,18 @@ DECIDE `a stay hour may be spent in circular תשפ"ג/2 on` a IF
 
 `stay hours a health professional may spend moving between institutions` MEANS 2
 
+-- 4.5, 4.7: the health professional's week is "כשל מורה לחינוך מיוחד,
+-- בשינויים הבאים" — only the individual and stay hours change — so the
+-- teacher's cap on work meetings is hers too.
+
 GIVEN k IS A `work-week kind`
 GIVETH A NUMBER
 DECIDE `the work-meeting hours at most` k IS
     CONSIDER k
-    WHEN `special-education primary teacher`      THEN 2
-    WHEN `special-education post-primary teacher` THEN 4
-    OTHERWISE 0
+    WHEN `special-education primary teacher`                  THEN 2
+    WHEN `special-education primary health professional`      THEN 2
+    WHEN `special-education post-primary teacher`             THEN 4
+    WHEN `special-education post-primary health professional` THEN 4
 
 -- Each work week adds up to the 36 hours §4 prints for it.
 #ASSERT all (GIVEN k YIELD `hours of the week` (`the work week of circular תשפ"ג/2 of` k) EQUALS 36)
@@ -419,6 +425,28 @@ GIVEN `single frontal hours` IS A NUMBER, `position base` IS A NUMBER
 GIVETH A NUMBER
 DECIDE `the fraction of single frontal hours` `single frontal hours` `position base` IS
     `single frontal hours` DIVIDED BY `position base`
+
+-- 5.3 ¶2-¶3: who works on single frontal hours — a health professional
+-- below a third, or a required-subject teacher below a third on the
+-- division's special approval, at three frontal hours or fewer — "יועסק רק
+-- בשעות פרונטאליות בודדות … ולא יבצע שעות פרטניות או שעות שהיה".
+@ref akn:art_5__para_5-3/p2 akn:art_5__para_5-3/p3
+GIVEN e IS A `school employee of circular תשפ"ג/2`, `approved for a required subject below a third` IS A BOOLEAN @desc the teaching-staff division's special approval to teach a required subject below a third of a position
+      `frontal hours` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `works single frontal hours only in circular תשפ"ג/2` e `approved for a required subject below a third` `frontal hours` IF
+        (e's `health professions or arts therapist` OR `approved for a required subject below a third`)
+    AND e's `employee's position fraction` LESS THAN 1 DIVIDED BY 3
+    AND `frontal hours` AT MOST 3
+
+@ref akn:art_5__para_5-3/p2 akn:art_5__para_5-3/p3
+GIVEN e IS A `school employee of circular תשפ"ג/2`, `approved for a required subject below a third` IS A BOOLEAN
+      k IS A `work-week kind`, `frontal hours` IS A NUMBER
+GIVETH A `work week`
+DECIDE `the week of a part-timer of circular תשפ"ג/2` e `approved for a required subject below a third` k `frontal hours` IS
+    IF `works single frontal hours only in circular תשפ"ג/2` e `approved for a required subject below a third` `frontal hours`
+    THEN `a week of` `frontal hours` 0 0
+    ELSE `the part-time work week of` k (e's `employee's position fraction`)
 
 -- 5.4: no more than two schools, and no more than 100% in all employments
 -- (one school or two) — not for health professionals or a subject the
@@ -934,7 +962,7 @@ DECIDE `the attendance clock of circular תשפ"ג/2` `the clock is installed` I
          (IF `the clock is installed`
           THEN PARTY `the teaching employee` MUST `report working hours by the attendance clock in circular תשפ"ג/2`
           ELSE PARTY `the teaching employee` MUST `report working hours manually in circular תשפ"ג/2`)
-    RAND (PARTY `the employer` MUST `pay and deduct by the attendance reports in circular תשפ"ג/2`)
+    RAND (PARTY `the employer` MUST `pay and deduct by the attendance reports in circular תשפ"ג/2` checked deducts PROVIDED checked AND NOT deducts)
 
 @ref akn:art_16__para_16-2
 GIVEN `clock-in, in minutes after midnight` IS A NUMBER
@@ -1224,6 +1252,9 @@ DECIDE `the hours in` rows IS map (GIVEN r YIELD r's `level hours`) rows
 
 #ASSERT `joins Ofek Hadash in circular תשפ"ג/2` `an existing academic at 40%`
 #ASSERT NOT `joins Ofek Hadash in circular תשפ"ג/2` `an existing non-academic of 20 years, unsigned`
+-- 5.3: a required-subject teacher at 40% is not on single frontal hours,
+-- whatever the approval.
+#ASSERT NOT `works single frontal hours only in circular תשפ"ג/2` `an existing academic at 40%` TRUE 2
 #ASSERT `the position base for age` 56 TRUE EQUALS 32
 #ASSERT `the position base for age` 56 FALSE EQUALS 34
 #ASSERT `the weekly reduction` TRUE 0.85 FALSE EQUALS `hours reduction of circular תשפ"ג/2` 1 1

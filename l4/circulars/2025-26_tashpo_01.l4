@@ -62,7 +62,8 @@ DECLARE `tashpo-1 reform action` IS ONE OF
     `pay the Ofek Hadash advance in circular תשפ"ו/1` HAS `advance paid` IS A NUMBER
     `install an attendance clock in circular תשפ"ו/1`
     `report working hours by the clock in circular תשפ"ו/1`
-    `pay and deduct by the clock of circular תשפ"ו/1`
+    `pay and deduct by the clock of circular תשפ"ו/1` HAS `after checking the justified-absence approvals` IS A BOOLEAN
+                                                          `deducts for a justified absence`                IS A BOOLEAN
     `apply all the Ofek Hadash provisions in circular תשפ"ו/1`
     `impose sanctions up to revoking the licence in circular תשפ"ו/1`
     `join Ofek Hadash in circular תשפ"ו/1`
@@ -514,6 +515,29 @@ GIVETH A NUMBER
 DECIDE `the position of single frontal hours of circular תשפ"ו/1` `single frontal hours` `position base` IS
     `single frontal hours` DIVIDED BY `position base`
 
+-- Who works on single frontal hours: a health-profession teacher below a
+-- third, or a teacher of a needed subject below a third on the division's
+-- special approval, at three frontal hours or fewer; such a teacher "יועסק
+-- רק בשעות פרונטאליות בודדות … ולא יבצע שעות פרטניות או שעות שהיה".
+@ref akn:art_5__para_5-4/p2
+GIVEN t IS A `teacher of circular תשפ"ו/1`, `approved for a needed subject below a third` IS A BOOLEAN @desc the teaching-staff division's special approval to teach a needed subject below a third of a position
+      `frontal hours` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `works single frontal hours only in circular תשפ"ו/1` t `approved for a needed subject below a third` `frontal hours` IF
+        (t's `health profession` OR `approved for a needed subject below a third`)
+    AND t's `position fraction` LESS THAN 1 DIVIDED BY 3
+    AND `frontal hours` AT MOST 3
+
+@ref akn:art_5__para_5-4/p2
+GIVEN t IS A `teacher of circular תשפ"ו/1`, `approved for a needed subject below a third` IS A BOOLEAN
+      w IS A `work week` @desc the full week of the teacher's post
+      `frontal hours` IS A NUMBER
+GIVETH A `work week`
+DECIDE `the week of a part-timer of circular תשפ"ו/1` t `approved for a needed subject below a third` w `frontal hours` IS
+    IF `works single frontal hours only in circular תשפ"ו/1` t `approved for a needed subject below a third` `frontal hours`
+    THEN `a week of` `frontal hours` 0 0
+    ELSE `the part-time week of circular תשפ"ו/1` w (t's `position fraction`)
+
 -- 5.5: no more than two schools, and the cumulative position no more than
 -- 100% in all employments — not for health-profession teachers or a subject
 -- the division allows in more schools.
@@ -599,6 +623,19 @@ DECIDE `what employment beyond 100% needs` `principal or first deputy` `institut
               ELSE IF `total position` AT MOST 1.06
                    THEN `no request needed`
                    ELSE `a request in the entitlements system in circular תשפ"ו/1`
+
+-- 6.1 ¶2: "שעות העבודה, שהינן בנוסף להעסקה ב-100% משרה, יהיו שעות הוראה
+-- פרונטאליות בלבד": the week beyond a full position is the full week with
+-- the added hours all frontal.
+@ref akn:art_6__para_6-1/p2
+GIVEN w IS A `work week` @desc the full-position week of the teacher's post
+      `hours beyond the full position` IS A NUMBER
+GIVETH A `work week`
+DECIDE `the week beyond a full position of circular תשפ"ו/1` w `hours beyond the full position` IS
+    `a week of` (w's `frontal hours` PLUS `hours beyond the full position`) (w's `individual hours`) (w's `stay hours`)
+
+#ASSERT (`the week beyond a full position of circular תשפ"ו/1` (`a week of` 26 5 5) 2)'s `frontal hours` EQUALS 28
+#ASSERT (`the week beyond a full position of circular תשפ"ו/1` (`a week of` 26 5 5) 2)'s `stay hours` EQUALS 5
 
 `a teacher in two schools at 104% of circular תשפ"ו/1` MEANS
     `teacher of circular תשפ"ו/1` WITH
@@ -1026,10 +1063,11 @@ DECIDE `may be promoted in circular תשפ"ו/1` `months in the grade` `developm
 -- certification.
 @ref akn:art_13__para_13-2__subpara_13-2-2 akn:art_13__para_13-2__subpara_13-2-2/p2 akn:art_13__para_13-2__subpara_13-2-2/p3 akn:art_13__para_13-2__subpara_13-2-2/p4 akn:art_13__para_13-2__subpara_13-2-2/p5 akn:art_13__para_13-2__subpara_13-2-2/p7
 GIVEN t IS A `teacher of circular תשפ"ו/1`, `certified since joining` IS A BOOLEAN
+      `hours of the certification studies` IS A NUMBER @desc the hours of the studies that certified the teacher
 GIVETH A NUMBER
-DECIDE `study hours counted as development hours of circular תשפ"ו/1` t `certified since joining` IS
+DECIDE `study hours counted as development hours of circular תשפ"ו/1` t `certified since joining` `hours of the certification studies` IS
     IF `is an existing teacher in circular תשפ"ו/1` t AND t's `seniority in years` LESS THAN 25 AND `certified since joining`
-    THEN 60
+    THEN min `hours of the certification studies` 60
     ELSE 0
 
 -- Not promoted until certified — a veteran of 25 years or more excepted
@@ -1571,7 +1609,8 @@ DECIDE `working time counts from` `clock-in hour` IS
 GIVETH A DEONTIC Party `tashpo-1 reform action`
 DECIDE `pay and deduct by the clock of circular תשפ"ו/1` IS
     PARTY `the employer`
-    MUST  `pay and deduct by the clock of circular תשפ"ו/1`
+    MUST  `pay and deduct by the clock of circular תשפ"ו/1` checked deducts
+          PROVIDED checked AND NOT deducts
 
 -- akn:art_18__para_18-4/p2 Further information at the addresses of annex E; no rule.
 -- akn:art_18__para_18-4/p3 The circular's purpose: to gather the rules of the Ofek Hadash agreements.
@@ -2026,6 +2065,13 @@ DECIDE `the frontal hours at level` level table IS
         `health profession`       IS FALSE
         `intern`                  IS FALSE
 #ASSERT NOT `joins Ofek Hadash in circular תשפ"ו/1` `an existing non-academic with 20 years`
+
+-- 13.2.2: "עד 60 שעות" — 40 hours of studies count as 40, 90 as 60.
+#ASSERT `study hours counted as development hours of circular תשפ"ו/1` `an existing certified academic at half a position` TRUE 40 EQUALS 40
+#ASSERT `study hours counted as development hours of circular תשפ"ו/1` `an existing certified academic at half a position` TRUE 90 EQUALS 60
+
+-- 5.4 ¶2: a teacher at half a position is never on single frontal hours.
+#ASSERT NOT `works single frontal hours only in circular תשפ"ו/1` `an existing certified academic at half a position` TRUE 2
 
 #ASSERT `the minimum position of circular תשפ"ו/1` `a teacher in two schools at 104% of circular תשפ"ו/1` 2025 EQUALS 1 DIVIDED BY 3
 #ASSERT `the work week` `multi-stage special-education school in circular תשפ"ו/1` 8 EQUALS `secondary special-education week`

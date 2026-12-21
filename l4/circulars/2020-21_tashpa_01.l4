@@ -13,6 +13,7 @@ IMPORT `womens-work-law`
 IMPORT vocabulary
 IMPORT common
 IMPORT `base-agreement-57`
+IMPORT `base-agreement-44`
 IMPORT property_checks
 IMPORT `ofek-hadash-employment-circulars-common`
 
@@ -92,8 +93,9 @@ DECLARE `tashpa-1 reform action` IS ONE OF
     `employ in a third school`
     `employ above the scope approved` HAS `scope above 100%` IS A NUMBER
     `allocate school-activity hours` HAS `activity hours in the half` IS A NUMBER
-    `report the hours on the attendance clock`
-    `pay and deduct by the clock reports in circular תשפ"א/1`
+    `report the hours of circular תשפ"א/1` HAS `on the attendance clock` IS A BOOLEAN @desc on the clock, or by hand
+    `pay and deduct by the clock reports in circular תשפ"א/1` HAS `after checking the justified-absence approvals` IS A BOOLEAN
+                                                                  `deducts for a justified absence`                IS A BOOLEAN
     `pay the אופק חדש advance in circular תשפ"א/1` HAS `advance paid` IS A NUMBER
 
 -- 2.1, the owner's actions: 1. sign the commitment of annex A until the
@@ -216,7 +218,7 @@ DECLARE `special-education teacher of circular תשפ"א/1` HAS
     `signed the academic-studies commitment` IS A BOOLEAN
     `approved as an exception`           IS A BOOLEAN @desc the exceptions committee approved joining without a teaching certificate
     `an intern`                          IS A BOOLEAN
-    `a health-profession or arts therapist` IS A BOOLEAN
+    `a health-profession employee of circular תשפ"א/1` IS A BOOLEAN @desc a teaching employee of the health professions the circular names ("ממקצועות הבריאות"): occupational therapy, physiotherapy or speech therapy; an arts therapist is not one
     `teacher age`                        IS A NUMBER
 
 -- 3.1.1-3.1.2: a "new" teacher has no recognised years of actual teaching;
@@ -456,7 +458,7 @@ GIVEN t IS A `special-education teacher of circular תשפ"א/1`
 GIVETH A BOOLEAN
 DECIDE `may be employed at that scope on the reform` t IF
        t's `position fraction` AT LEAST 1 DIVIDED BY 3
-    OR t's `a health-profession or arts therapist`
+    OR t's `a health-profession employee of circular תשפ"א/1`
 
 -- 5.3: a part-time position is cut from each kind of hour in proportion.
 @ref akn:art_5__para_5-3/p1
@@ -475,6 +477,28 @@ GIVEN `frontal hours taught` IS A NUMBER, `position base` IS A NUMBER
 GIVETH A NUMBER
 DECIDE `single-hours position` `frontal hours taught` `position base` IS
     `frontal hours taught` DIVIDED BY `position base`
+
+-- Who works on single frontal hours, and their week: frontal hours only,
+-- "ולא יבצע שעות פרטניות או שעות שהיה"; any other part-timer's week is cut
+-- in proportion (5.3 ¶1).
+@ref akn:art_5__para_5-3/p2
+GIVEN t IS A `special-education teacher of circular תשפ"א/1`, `approved for a required subject below a third` IS A BOOLEAN @desc the teaching-staff division's special approval to teach a required subject below a third of a position
+      `frontal hours taught` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `works single frontal hours only in circular תשפ"א/1` t `approved for a required subject below a third` `frontal hours taught` IF
+        (t's `a health-profession employee of circular תשפ"א/1` OR `approved for a required subject below a third`)
+    AND t's `position fraction` LESS THAN 1 DIVIDED BY 3
+    AND `frontal hours taught` AT MOST `single frontal hours at most`
+
+@ref akn:art_5__para_5-3/p2
+GIVEN t IS A `special-education teacher of circular תשפ"א/1`, `approved for a required subject below a third` IS A BOOLEAN
+      h IS A `week hours of circular תשפ"א/1` @desc the full week of the teacher's post
+      `frontal hours taught` IS A NUMBER
+GIVETH A `week hours of circular תשפ"א/1`
+DECIDE `the week of a part-timer of circular תשפ"א/1` t `approved for a required subject below a third` h `frontal hours taught` IS
+    IF `works single frontal hours only in circular תשפ"א/1` t `approved for a required subject below a third` `frontal hours taught`
+    THEN `week hours of circular תשפ"א/1` `frontal hours taught` `frontal hours taught` 0 0 0
+    ELSE `the part-time week of circular תשפ"א/1` h (t's `position fraction`)
 
 -- 5.4: no more than two schools, and no more than 100% at all of them,
 -- save health professions and subjects the division allows in more schools.
@@ -662,7 +686,7 @@ DECIDE `in the 55-and-over band of 8.3` t IF
         `signed the academic-studies commitment` IS FALSE
         `approved as an exception`           IS FALSE
         `an intern`                          IS FALSE
-        `a health-profession or arts therapist` IS FALSE
+        `a health-profession employee of circular תשפ"א/1` IS FALSE
         `teacher age`                        IS 55
 
 `an existing teacher of 55 is in 8.2 and in 8.3` MEANS
@@ -705,10 +729,13 @@ DECIDE `frontal age hours off` t IS
 
 -- 9.1: a principal and a first deputy at exactly 100%, five days.
 @ref akn:art_9__para_9-1
-GIVEN `scope` IS A NUMBER
+GIVEN `scope` IS A NUMBER, `days a week` IS A NUMBER
 GIVETH A BOOLEAN
-DECIDE `a lawful scope for a principal or first deputy` `scope` IF
-    `scope` EQUALS 1
+DECIDE `a lawful scope for a principal or first deputy` `scope` `days a week` IF
+    `scope` EQUALS 1 AND `days a week` EQUALS 5
+
+#ASSERT `a lawful scope for a principal or first deputy` 1 5
+#ASSERT NOT `a lawful scope for a principal or first deputy` 1 6
 
 -- 9.2 and 9.7: a 40-hour week.
 @ref akn:art_9__para_9-2 akn:art_9__para_9-7
@@ -1134,11 +1161,15 @@ DECIDE `paying the advance of circular תשפ"א/1` `advance due` IS
 -- hours on it (by hand until it is installed); hours count from clocking
 -- in, and not before 7:45. 16.4: the owner pays and deducts by the clock,
 -- after checking justified absences (sickness, mourning).
+-- 16.1/16.3: teachers report on the attendance clock, "עד להטמעת שעון
+-- הנוכחות בבית הספר, הדיווח יתבצע באופן ידני".
 @ref akn:art_16__para_16-1 akn:art_16__para_16-3
+GIVEN `the clock is installed at the school` IS A BOOLEAN
 GIVETH A DEONTIC Party `tashpa-1 reform action`
-DECIDE `reporting on the clock` IS
+DECIDE `reporting on the clock` `the clock is installed at the school` IS
     PARTY `the teaching employee`
-    MUST  `report the hours on the attendance clock`
+    MUST  `report the hours of circular תשפ"א/1` `on the clock`
+          PROVIDED `on the clock` EQUALS `the clock is installed at the school`
 
 @ref akn:art_16__para_16-2
 GIVEN `clock-in minute of the day` IS A NUMBER @desc minutes from midnight (7:45 = 465)
@@ -1146,11 +1177,15 @@ GIVETH A NUMBER
 DECIDE `work counts from minute` `clock-in minute of the day` IS
     max `clock-in minute of the day` 465
 
+-- §16.4: by the clock's data, "לאחר בדיקת אישורי היעדרות מוצדקים (מחלה,
+-- אבל וכד') ובהתאם לכללים": the approvals are checked first, and a
+-- justified absence is not deducted.
 @ref akn:art_16__para_16-4
 GIVETH A DEONTIC Party `tashpa-1 reform action`
 DECIDE `paying by the clock of circular תשפ"א/1` IS
     PARTY `the local authority or owning body`
-    MUST  `pay and deduct by the clock reports in circular תשפ"א/1`
+    MUST  `pay and deduct by the clock reports in circular תשפ"א/1` checked deducts
+          PROVIDED checked AND NOT deducts
 
 -- §17: the circular gathers the
 -- agreements' rules; where it contradicts them, for or against the
@@ -1306,12 +1341,31 @@ GIVETH A NUMBER
 DECIDE `salary to convert at 100% of circular תשפ"א/1` `March salary components` `position fraction that March` IS
     `March salary components` DIVIDED BY `position fraction that March`
 
--- The coefficient table for academic teachers (¶7) is not in the corpus
--- (corpus defect): Y is an input. ¶12: a non-academic's coefficient is
--- the academic one × 0.8. ¶13-¶14: for primary-school teachers of grades
+-- The coefficient table for academic teachers (¶7, printed as an image
+-- and read into the corpus): by status, 17/27 for a regular teacher, 24/34
+-- a mother, 20/30 a homeroom teacher, 27/37 a homeroom teacher and mother,
+-- in a primary school and in a junior high. It is the base agreement's
+-- §44(ג) table, which this annex implements, and is imported from there;
+-- a primary school is the 30-hour base and a junior high the 24-hour one.
+-- ¶13: a non-academic's coefficient is the academic one × 0.8. ¶13-¶14: for primary-school teachers of grades
 -- 7-9 on a 24-hour base, "מקדם ההמרה יגדל ב-12.5%" — F-2020-21_tashpa_01-f.
-@ref akn:att_5__hc_1__para_1__subpara_b/p7 akn:att_5__hc_1__para_1__subpara_b/p13
-GIVEN `academic coefficient` IS A NUMBER @desc the coefficient of the (missing) table for academic teachers, in percent
+@ref akn:att_5__hc_1__para_1__subpara_b/p7 akn:att_5__hc_1__para_1__subpara_b/p8 akn:att_5__hc_1__para_1__subpara_b/t1
+GIVEN s IS A `status`, `in a junior high` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `the academic coefficient of circular תשפ"א/1` s `in a junior high` IS
+    `Y on a single base` s (IF `in a junior high` THEN `the junior-high base of 24 weekly hours` ELSE `the primary base of 30 weekly hours`)
+
+#ASSERT `the academic coefficient of circular תשפ"א/1` `a regular teacher` FALSE EQUALS 17
+#ASSERT `the academic coefficient of circular תשפ"א/1` `a regular teacher` TRUE EQUALS 27
+#ASSERT `the academic coefficient of circular תשפ"א/1` `a mother teacher` FALSE EQUALS 24
+#ASSERT `the academic coefficient of circular תשפ"א/1` `a mother teacher` TRUE EQUALS 34
+#ASSERT `the academic coefficient of circular תשפ"א/1` `a homeroom teacher` FALSE EQUALS 20
+#ASSERT `the academic coefficient of circular תשפ"א/1` `a homeroom teacher` TRUE EQUALS 30
+#ASSERT `the academic coefficient of circular תשפ"א/1` `a homeroom teacher and mother` FALSE EQUALS 27
+#ASSERT `the academic coefficient of circular תשפ"א/1` `a homeroom teacher and mother` TRUE EQUALS 37
+
+@ref akn:att_5__hc_1__para_1__subpara_b/p13
+GIVEN `academic coefficient` IS A NUMBER @desc the coefficient of the table for academic teachers, in percent
 GIVETH A NUMBER
 DECIDE `non-academic coefficient` `academic coefficient` IS
     `academic coefficient` TIMES 0.8
@@ -1440,6 +1494,8 @@ DECIDE `personal supplement as a share` `T` `new tabular salary` IS
 -- X as printed (6,105.38 / 0.9, cut to the agora); the steps below use it.
 `example 1's X` MEANS 6783.75
 `example 1's Y` MEANS 34
+-- Example 1's teacher is a mother in a junior high: the table's 34.
+#ASSERT `example 1's Y` EQUALS `the academic coefficient of circular תשפ"א/1` `a mother teacher` TRUE
 `example 1's printed A` MEANS 9399.29
 
 -- F-2020-21_tashpa_01-e: every example multiplies X by 1.034 ("תוספת
@@ -1530,7 +1586,7 @@ DECIDE `converted salary as the examples compute it` `salary to convert` `coeffi
         `signed the academic-studies commitment` IS FALSE
         `approved as an exception`           IS FALSE
         `an intern`                          IS FALSE
-        `a health-profession or arts therapist` IS FALSE
+        `a health-profession employee of circular תשפ"א/1` IS FALSE
         `teacher age`                        IS 35
 
 `a non-academic of 20 years who has not signed` MEANS
@@ -1544,7 +1600,7 @@ DECIDE `converted salary as the examples compute it` `salary to convert` `coeffi
         `signed the academic-studies commitment` IS FALSE
         `approved as an exception`           IS FALSE
         `an intern`                          IS FALSE
-        `a health-profession or arts therapist` IS FALSE
+        `a health-profession employee of circular תשפ"א/1` IS FALSE
         `teacher age`                        IS 48
 
 #ASSERT `joins the reform in circular תשפ"א/1` `an existing academic at a third`
@@ -1726,7 +1782,7 @@ DECIDE `a checked teacher of circular תשפ"א/1` y s a c p sp d x age IS
         `signed the academic-studies commitment` IS d
         `approved as an exception`           IS x
         `an intern`                          IS FALSE
-        `a health-profession or arts therapist` IS FALSE
+        `a health-profession employee of circular תשפ"א/1` IS FALSE
         `teacher age`                        IS age
 
 -- §3.4 over every flag and position: a new teacher joins exactly with a

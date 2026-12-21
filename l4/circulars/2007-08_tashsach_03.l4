@@ -138,13 +138,21 @@ DECLARE `holiday line` HAS
 -- days because of the matriculation exams make the hours up during the year
 -- "as set out in section 2, and in addition to the number of days stated
 -- there" (F-2007-08_tashsach_03-c: §2 states neither; read as §1ב's 22 days).
+-- A line's run ("ראשון עד שישי (כולל)") is of working days: the weekly rest
+-- days inside it are not days to work.
 @ref akn:art_1__para_a
-GIVEN s IS A `sector of circular תשס"ח/3`
+GIVEN s IS A `sector of circular תשס"ח/3`, rest IS A LIST OF NUMBER @desc the school's weekly rest days, by `Weekday of`
 GIVETH A LIST OF DATE
-DECIDE `the holiday days to work` s IS
+DECIDE `the holiday days to work` s rest IS
     concat (map (GIVEN l YIELD map (GIVEN n YIELD Date n)
-                                   (`serials from` (Day (l's `line from`)) `to` (Day (l's `line to`))))
+                                   (filter (GIVEN n YIELD NOT elem (`Weekday of` n) rest)
+                                           (`serials from` (Day (l's `line from`)) `to` (Day (l's `line to`)))))
                 (`the table of` s))
+
+-- Saturday 28.6.2008 falls in the Jewish sector's 22.6-11.7 line and is
+-- not a day to work; the list is the table's 27 days.
+#ASSERT NOT elem (Date 28 6 2008) (`the holiday days to work` `Jewish sector in circular תשס"ח/3` (LIST `Sat`))
+#ASSERT count (`the holiday days to work` `Jewish sector in circular תשס"ח/3` (LIST `Sat`)) EQUALS `days the table lists` `Jewish sector in circular תשס"ח/3` (LIST `Sat`)
 
 `days returned in the holidays` MEANS 27
 
@@ -221,6 +229,20 @@ DECIDE `the last day for the other 22 days` `grade` IS
     IF `grade` AT LEAST 11 THEN Date 31 5 2008 ELSE Date 20 6 2008
 
 `days returned during the year` MEANS 22
+
+-- The window opens "החל מה – 1.1.08" for every grade: a day of return
+-- counts under §1ב only inside it.
+@ref akn:art_1__para_b
+`the first day for the other 22 days` MEANS Date 1 1 2008
+
+GIVEN `grade` IS A NUMBER, d IS A DATE
+GIVETH A BOOLEAN
+DECIDE `a day §1ב lets the other 22 days be returned on` `grade` d IF
+    d AT LEAST `the first day for the other 22 days` AND d AT MOST `the last day for the other 22 days` `grade`
+
+#ASSERT `a day §1ב lets the other 22 days be returned on` 12 (Date 15 5 2008)
+#ASSERT NOT `a day §1ב lets the other 22 days be returned on` 12 (Date 15 6 2008)
+#ASSERT NOT `a day §1ב lets the other 22 days be returned on` 8 (Date 31 12 2007)
 
 -- 27 days in the holidays (§1א) and 22 during the year (§1ב) make the 49.
 #ASSERT `days returned in the holidays` PLUS `days returned during the year` EQUALS 49
@@ -349,7 +371,7 @@ DECIDE `the principal reports the hours not taught` `school struck` `union membe
 @desc A teaching employee's plan to return the strike hours, as far as §3 asks about it.
 DECLARE `return plan` HAS
     `committed in advance to the whole plan` IS A BOOLEAN @desc §3א: committed in advance to carry out all of §1א and §1ב
-    `hours to return under the plan`       IS A NUMBER
+    `hours to return under the plan`       IS A NUMBER  @desc the hours of the whole plan, §1א and §1ב
     `pay for one returned hour`            IS A NUMBER  @desc the salary for one hour of teaching; an input
     `hours returned`                       IS A NUMBER  @desc hours actually returned by the end of the plan
     `paid by the owning body for strike days` IS A NUMBER @desc §3ו: what the owning body paid for strike days against the Ministry's instructions
@@ -447,15 +469,16 @@ DECIDE `the December advance before 1.1.2008` p IS
 
 -- §3ד: a teacher committed to the whole plan gets the full Hanukkah holiday
 -- pay, half with December 2007's salary and half with June 2008's; a partial
--- return earns it in proportion.
+-- return earns it in proportion. The second sentence does not rest on the
+-- advance commitment: a teacher who did not commit (one who gave §3א's
+-- notice and returned only §1א's days, say) is paid in proportion to what
+-- was returned, out of the whole plan's hours.
 @ref akn:art_3__para_d
 GIVEN p IS A `return plan`
 GIVETH A NUMBER
 DECIDE `Hanukkah holiday pay` p IS
-    IF `entitled to payment for returned hours` p
-    THEN p's `Hanukkah holiday pay in full`
-         TIMES min 1 (p's `hours returned` DIVIDED BY p's `hours to return under the plan`)
-    ELSE 0
+    p's `Hanukkah holiday pay in full`
+    TIMES min 1 (p's `hours returned` DIVIDED BY p's `hours to return under the plan`)
 
 -- §3ד, the timing: half with December 2007's salary — paid to every teacher
 -- who committed, before any day is returned — and the balance with June
@@ -646,6 +669,9 @@ DECIDE `days of the summer left after the returned days` s IS
 #ASSERT `the month's payment` `a committed teacher` (Date 1 8 2008) 20 EQUALS 0
 #ASSERT `the July 2008 reduction` `a committed teacher` EQUALS 1350
 #ASSERT `Hanukkah holiday pay` `a teacher already paid 2,000 for strike days` EQUALS 1000
+-- §3ד ¶2: a teacher who never committed and returned 49 of the 147 hours
+-- is paid a third of the Hanukkah pay.
+#ASSERT `Hanukkah holiday pay` (`a checked plan` FALSE 147 49) EQUALS 1000 DIVIDED BY 3
 #ASSERT `the last day for the other 22 days` 9 EQUALS Date 20 6 2008
 #ASSERT `days the teacher is not paid for` TRUE EQUALS 22
 
