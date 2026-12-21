@@ -283,7 +283,8 @@ DECIDE `meets the threshold for a primary school deputy` c IF
 GIVEN c IS A `deputy candidate`
 GIVETH A BOOLEAN
 DECIDE `meets the threshold for a middle or post-primary school deputy` c IF
-        c's `qualification` EQUALS `a permanent licence or licence to practise on the post-primary track`
+        (   c's `qualification` EQUALS `a permanent licence or licence to practise on the post-primary track`
+         OR c's `qualification` EQUALS `a permanent teaching licence for post-primary education in takanon §7.3`)
     AND c's `licence in hand by the candidacy deadline`
     AND c's `holds at least a first degree`
     AND c's `years teaching in post-primary grades 7-12 or grades 7-8 of a primary school` AT LEAST 5
@@ -784,16 +785,19 @@ DECIDE `who may remove the deputy` `in the trial period` `within the school year
 -- the institution's level and classes, not the position fraction; more
 -- than one full position adds nothing. (3): a second and third deputy get
 -- the first deputy's reward. (4): an uncertified teacher serving as deputy
--- gets half.
+-- gets half. The seniority addition is §7.6.10(1)'s, on the reward's
+-- amount (half of it for the uncertified, the sum the table gives them).
 @ref akn:chp_7__sec_7_3__ssec_7_3_6_1/p1 akn:chp_7__sec_7_3__ssec_7_3_6_1/p2 akn:chp_7__sec_7_3__ssec_7_3_6_1/p11 akn:chp_7__sec_7_3__ssec_7_3_6_1/p13 akn:chp_7__sec_7_3__ssec_7_3_6_1/p14
 GIVEN `personal combined salary` IS A NUMBER
       `the table's percentage for the institution's level and classes` IS A NUMBER @desc from the table §7.3.6.1(1) names, which the corpus text does not carry
       `certified` IS A BOOLEAN
       `position fraction` IS A NUMBER @desc it does not enter: (2)
+      `years in management` IS A NUMBER @desc for the management seniority §7.6.10 adds to the reward's amount
 GIVETH A NUMBER
-DECIDE `a deputy's management reward` `personal combined salary` `the table's percentage for the institution's level and classes` `certified` `position fraction` IS
-    LET full MEANS `personal combined salary` TIMES `the table's percentage for the institution's level and classes`
-    IN  IF `certified` THEN full ELSE full DIVIDED BY 2
+DECIDE `a deputy's management reward` `personal combined salary` `the table's percentage for the institution's level and classes` `certified` `position fraction` `years in management` IS
+    LET full   MEANS `personal combined salary` TIMES `the table's percentage for the institution's level and classes`
+        amount MEANS IF `certified` THEN full ELSE full DIVIDED BY 2
+    IN  amount PLUS `management seniority addition` amount `years in management`
 
 -- (2)'s clarification: a deputy or principal who receives the management
 -- reward as part of his pay in any form (a study year's pay, a pension and
@@ -1258,7 +1262,9 @@ DECIDE `the qualification properties hold for` c IF
         ((NOT (`meets the threshold for a special education school deputy` c)) OR `meets the threshold for a primary school deputy` c)
     AND ((NOT (`meets the threshold for a primary school deputy` c)) OR c's `years teaching in primary or post-primary grades 7-12` AT LEAST 5)
     AND ((NOT (`meets the threshold for a middle or post-primary school deputy` c))
-         OR (c's `licence in hand by the candidacy deadline` AND c's `qualification` EQUALS `a permanent licence or licence to practise on the post-primary track`))
+         OR (    c's `licence in hand by the candidacy deadline`
+             AND (   c's `qualification` EQUALS `a permanent licence or licence to practise on the post-primary track`
+                  OR c's `qualification` EQUALS `a permanent teaching licence for post-primary education in takanon §7.3`)))
     AND (NOT (c's `qualification` EQUALS `a licence in educational counselling` AND `meets the threshold for a primary school deputy` c))
     AND `meets the threshold for a Pais cluster manager` c EQUALS `meets the threshold qualifications` `independent middle school` c
 
@@ -1328,7 +1334,7 @@ DECIDE `the qualification properties hold for` c IF
 -- telephone sum never passes one full position's, whatever the fraction.
 #ASSERT all (GIVEN k YIELD
                 LET p MEANS k DIVIDED BY 20
-                IN      `a deputy's management reward` 10000 p FALSE 1 TIMES 2 EQUALS `a deputy's management reward` 10000 p TRUE 1
+                IN      `a deputy's management reward` 10000 p FALSE 1 1 TIMES 2 EQUALS `a deputy's management reward` 10000 p TRUE 1 1
                     AND `a deputy's rewards with guidance` 1000 600 TRUE AT LEAST `a deputy's rewards with guidance` 1000 600 FALSE
                     AND `the telephone sum` 500 (k DIVIDED BY 10) 1 AT MOST 500)
             (range 0 20)
@@ -1336,6 +1342,9 @@ DECIDE `the qualification properties hold for` c IF
 -- 7.3.6.3 over every registration and licence: the personal-car refund
 -- needs a registered car and a valid licence; the husband's name is the
 -- reading adopted (finding k).
+-- With ten years in management, 2.4% for each of nine is added.
+#ASSERT `a deputy's management reward` 10000 0.1 TRUE 1 10 EQUALS 1216
+
 #ASSERT all (GIVEN r YIELD
                 all (GIVEN li YIELD
                         (`the travel refund` r li EQUALS `as a personal car owner`)
