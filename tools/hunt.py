@@ -85,6 +85,9 @@ OUT = ROOT / "build" / "hunt"
 SUMMARY = OUT / "summary.json"
 RECORD = ROOT / "data" / "hunt-record.json"
 VERSION = "4"
+# a hunter whose reading changed is run again on its own, the others kept
+# (explore 2: a "DEONTIC BREACHED" state counts as a breach, MMS-919)
+HUNTER_VERSIONS = {"explore": "2"}
 HUNTERS = ("obligations", "explore", "verify", "prove", "coverage", "tla")
 TIMEOUT = int(os.environ.get("HUNT_TIMEOUT", "240"))
 TLA2TOOLS = Path(os.environ.get("TLA2TOOLS", ROOT / "build" / "tla2tools.jar"))
@@ -170,6 +173,13 @@ def hunt_obligations(path: Path, exe: str) -> dict:
             "disagreements": disagree}
 
 
+def breached(state: dict) -> bool:
+    """An explored state is a breach: its `breached` flag, or a residual
+    printed either way (cd9a20f prints "DEONTIC BREACHED: …"; reading only
+    "BREACHED" counted no settled contract as breachable, MMS-919)."""
+    return bool(state.get("breached")) or standing_of_run_value(state.get("residual", "")) == "breached"
+
+
 def hunt_explore(path: Path, exe: str) -> dict:
     if not has(path, "#TRACE"):
         return {"applies": False}
@@ -197,7 +207,7 @@ def hunt_explore(path: Path, exe: str) -> dict:
             "refused": len(cov.get("refused", [])),
             "deadlocks": sum(1 for s in states if not s.get("terminal") and s["id"] not in leaving),
             "fulfilment reachable": any(r.strip() == "FULFILLED" for r in residuals),
-            "breach reachable": any(r.strip().startswith("BREACHED") for r in residuals),
+            "breach reachable": any(breached(s) for s in states),
         })
     return {"applies": True, "exit": code, "contracts": rows}
 
@@ -331,8 +341,11 @@ def hunt_one(path: Path, exe: str, cid: str, hunters: tuple[str, ...]) -> tuple[
     kept = json.loads(dest.read_text(encoding="utf-8")) if dest.exists() else {}
     if kept.get("key") != k:
         kept = {"key": k}
-    for h in os.environ.get("HUNT_REDO", "").split(","):
+    redo = set(os.environ.get("HUNT_REDO", "").split(","))
+    redo |= {h for h, v in HUNTER_VERSIONS.items() if kept.get("versions", {}).get(h, "1") != v}
+    for h in redo:
         kept.pop(h, None)
+    kept["versions"] = {h: HUNTER_VERSIONS.get(h, "1") for h in HUNTERS}
     for h in hunters:
         if h not in kept:
             kept[h] = HUNT[h](path, exe)

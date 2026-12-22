@@ -121,6 +121,29 @@ class TheReadings(unittest.TestCase):
         self.assertEqual(hunt.standing_of_run_value("DEONTIC BREACHED:\n  BREACH\n  BY `a`"), "breached")
         self.assertEqual(hunt.standing_of_run_value("PARTY `a` MUST `b`"), "inProgress")
 
+    def test_a_contract_that_reaches_a_breach_counts_as_breachable(self):
+        """cd9a20f prints a breached state as "DEONTIC BREACHED: …"; reading
+        only "BREACHED" left every settled contract unbreachable (MMS-919)."""
+        from unittest import mock
+        import json as _json
+        states = [{"id": 0, "residual": "PARTY `a` MUST `b`", "terminal": False, "breached": False},
+                  {"id": 1, "residual": "FULFILLED", "terminal": True, "breached": False},
+                  {"id": 2, "residual": "DEONTIC BREACHED:\n  BREACH\n  BY `a`", "terminal": True,
+                   "breached": True}]
+        out = _json.dumps([{"contract": "c", "states": states,
+                            "transitions": [{"from": 0, "to": 1}, {"from": 0, "to": 2}],
+                            "coverage": {"complete": True, "frontierExhausted": True,
+                                         "refused": [], "stops": []}}])
+        with mock.patch.object(hunt, "has", return_value=True), \
+                mock.patch.object(hunt, "run", return_value=(0, out, "")):
+            row = hunt.hunt_explore(Path("x.l4"), "l4")["contracts"][0]
+        self.assertTrue(row["settled"])
+        self.assertTrue(row["fulfilment reachable"])
+        self.assertTrue(row["breach reachable"])
+        self.assertTrue(hunt.breached({"residual": "BREACHED BY `a`"}))
+        self.assertTrue(hunt.breached({"breached": True, "residual": ""}))
+        self.assertFalse(hunt.breached({"breached": False, "residual": "FULFILLED"}))
+
     def test_prove_and_coverage_summaries_parse(self):
         m = hunt.PROVE_RE.search("coverage: 13 #ASSERT: 13 decided by evaluation, not re-proved; "
                                  "2 obligations: 1 proved, 0 refuted, 1 unknown")
