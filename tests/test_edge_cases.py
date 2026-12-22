@@ -32,6 +32,26 @@ class EdgeCases(unittest.TestCase):
                 with self.subTest(finding=f["id"]):
                     self.assertNotEqual(f["severity"], "low")
 
+    def test_a_trace_is_given_its_files_without_their_directives(self):
+        """The evaluator runs every #ASSERT and #EVAL of the file and its
+        imports before it reaches the trace, and nothing reads them here;
+        blanked, four traces of ~20 minutes ran in ~6 (MMS-935). No line
+        moves, so the appended #EVALTRACE results are still found by line."""
+        f = next(f for f in FINDINGS if f.get("trace"))
+        spec = edge_traces.spec_of({"id": f["id"], "l4": f["l4"], "trace": f["trace"]})
+        text = (ROOT / f["l4"]).read_text(encoding="utf-8")
+        self.assertEqual(spec["main"].count("\n"), text.count("\n"))
+        for body in [spec["main"], *spec["files"].values()]:
+            self.assertNotRegex(body, r"(?m)^\s*#(ASSERT|EVAL|EVALTRACE|TRACE|CHECK)\b")
+
+    def test_a_trace_past_the_bound_fails_by_its_finding(self):
+        from unittest import mock
+        import subprocess
+        with mock.patch.object(edge_traces.subprocess, "run",
+                               side_effect=subprocess.TimeoutExpired("node", 1)):
+            with self.assertRaisesRegex(RuntimeError, "F-x ran past"):
+                edge_traces.run([{"id": "F-x"}])
+
     def test_every_trace_evaluates_and_shows_its_steps(self):
         traced = [f for f in FINDINGS if f.get("trace")]
         out = edge_traces.traces([{"id": f["id"], "l4": f["l4"], "trace": f["trace"]} for f in traced])
