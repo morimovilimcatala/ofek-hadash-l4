@@ -546,7 +546,7 @@ lines in `L4_SHELF`; rebuild the wasm, re-run everything, read the diff of
 experiment the shelf has no release for (`measure-compiler.yml`). Both pins
 are l4-ide `unstable` (the client, 2026-10-22: "we should always use
 unstable"): `L4_COMMIT` joined `L4_WASM_COMMIT` at c9a3fe3, and the two are
-kept equal (both 3428b30 since MMS-937). c9a3fe3 is the commit MMS-551 measured (the root in ~40 s and
+kept equal (both 7b60876 since MMS-951). c9a3fe3 is the commit MMS-551 measured (the root in ~40 s and
 ~1 GB, against ~25 min and ~27 GB at the old pin). The shelf ships no wasm:
 `toolchain/build-wasm.sh` builds it at `L4_WASM_COMMIT` with
 `toolchain/wasm-trace.patch`, on x86_64 Linux (MMS-622's build) or in an
