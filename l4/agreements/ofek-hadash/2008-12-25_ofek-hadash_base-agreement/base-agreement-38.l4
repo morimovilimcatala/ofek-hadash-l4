@@ -103,17 +103,28 @@ DECLARE `candidate` HAS
     `evaluation recommends promotion` IS A BOOLEAN @desc 38(ה)(3): the evaluations under the Ministry's professional directions
     `evaluation score`            IS A NUMBER
 
+-- The grades promoted to are whole. One the conversion placed at an
+-- intermediate grade (2.5) is promoted to "הדרגה השלמה הקרובה" (§48): the
+-- next grade is the next whole one, 3, not 3.5 — to it the years of (ב)
+-- and (ו) are asked, and the evaluation of (ה).
+@ref akn:art_38__para_a akn:art_38__para_e
+GIVEN grade IS A NUMBER @desc an intermediate grade being written as the half between two whole grades
+GIVETH A NUMBER
+DECIDE `the next whole grade after` grade IS
+    FLOOR grade PLUS 1
+
 -- (א): to grades 2–6, the years of (ב) and the Ministry's criteria;
--- (ה): to grades 7–9, also an evaluation recommending promotion.
+-- (ה): to grades 7–9, also an evaluation recommending promotion. The years
+-- §48(א) takes as spent at an intermediate grade are among the periods.
 @ref akn:art_38__para_a akn:art_38__para_a__subpara_1 akn:art_38__para_a__subpara_2 akn:art_38__para_e akn:art_38__para_e__subpara_1 akn:art_38__para_e__subpara_2 akn:art_38__para_e__subpara_3
 GIVEN c IS A `candidate`
 GIVETH A BOOLEAN
 DECIDE `meets the conditions for the next grade` c IF
         c's grade AT LEAST 1
-    AND c's grade AT MOST 8
-    AND `years counted in the grade` (c's `periods in the grade`) AT LEAST `years in the grade below for promotion to` (c's grade PLUS 1)
+    AND `the next whole grade after` (c's grade) AT MOST 9
+    AND `years counted in the grade` (c's `periods in the grade`) AT LEAST `years in the grade below for promotion to` (`the next whole grade after` (c's grade))
     AND c's `meets the Ministry's criteria`
-    AND (c's grade PLUS 1 AT MOST 6 OR c's `evaluation recommends promotion`)
+    AND (`the next whole grade after` (c's grade) AT MOST 6 OR c's `evaluation recommends promotion`)
 
 §§ `38(ז)–(יא) The quotas of grades 7–9`
 
@@ -151,7 +162,7 @@ GIVETH A LIST OF `candidate`
 DECIDE `the order of promotion` cs IS
     sortBy (GIVEN a, b YIELD a's `evaluation score` AT LEAST b's `evaluation score`)
            (filter (GIVEN c YIELD
-                            `years counted in the grade` (c's `periods in the grade`) AT LEAST `years in the grade below for promotion to` (c's grade PLUS 1)
+                            `years counted in the grade` (c's `periods in the grade`) AT LEAST `years in the grade below for promotion to` (`the next whole grade after` (c's grade))
                         AND c's `meets the Ministry's criteria`) cs)
 
 -- (ט): one who met the conditions of (ה) is not held back more than 3, 4
@@ -222,3 +233,27 @@ DECIDE `a grade-6 candidate of` `years in grade 6` score IS
         `evaluation recommends promotion` IS TRUE
         `evaluation score`                IS score
 #ASSERT map (GIVEN c YIELD c's `evaluation score`) (`the order of promotion` (LIST `a grade-6 candidate of` 1 95, `a grade-6 candidate of` 5 80, `a grade-6 candidate of` 4 90)) EQUALS LIST 90, 80
+
+-- From an intermediate grade the next grade is the whole one above it: at
+-- 2.5, two years to grade 3, as at 2 (not grade 3.5's three); at 5.5, three
+-- years to grade 6 and no evaluation; at 6.5 and 8.5, to 7 and 9, one that
+-- recommends promotion. Nobody is promoted from grade 9.
+GIVEN g IS A NUMBER, years IS A NUMBER, recommended IS A BOOLEAN
+GIVETH A `candidate`
+DECIDE `a candidate in grade` g `with years` years recommended IS
+    `candidate` WITH
+        grade                             IS g
+        `periods in the grade`            IS LIST `a period of` `work in the grade` years FALSE FALSE
+        `meets the Ministry's criteria`   IS TRUE
+        `evaluation recommends promotion` IS recommended
+        `evaluation score`                IS 0
+#ASSERT map `the next whole grade after` (LIST 1, 1.5, 2.5, 5.5, 8.5) EQUALS LIST 2, 2, 3, 6, 9
+#ASSERT `meets the conditions for the next grade` (`a candidate in grade` 2.5 `with years` 2 FALSE)
+#ASSERT NOT `meets the conditions for the next grade` (`a candidate in grade` 2.5 `with years` 1 FALSE)
+#ASSERT NOT `meets the conditions for the next grade` (`a candidate in grade` 3.5 `with years` 2 FALSE)
+#ASSERT `meets the conditions for the next grade` (`a candidate in grade` 5.5 `with years` 3 FALSE)
+#ASSERT NOT `meets the conditions for the next grade` (`a candidate in grade` 6.5 `with years` 3 FALSE)
+#ASSERT `meets the conditions for the next grade` (`a candidate in grade` 8.5 `with years` 3 TRUE)
+#ASSERT NOT `meets the conditions for the next grade` (`a candidate in grade` 9 `with years` 3 TRUE)
+-- At every half grade the conditions are those of the whole grade below it.
+#ASSERT all (GIVEN g YIELD all (GIVEN y YIELD all (GIVEN r YIELD `meets the conditions for the next grade` (`a candidate in grade` (g PLUS 0.5) `with years` y r) EQUALS `meets the conditions for the next grade` (`a candidate in grade` g `with years` y r)) (LIST TRUE, FALSE)) (LIST 1, 2, 3)) (range 1 8)
