@@ -939,29 +939,29 @@ dismissal_last_day = Question(
     ])
 
 
-def to_level_4(c: dict, rule: str) -> str:
-    level = L(c, "complexity level")
-    return f"IF {level} AT MOST 4 THEN JUST (`{rule}` {level}) ELSE NOTHING"
+def at_level(c: dict, rule: str) -> str:
+    """The rule's figure for the level, NOTHING where its table prints none."""
+    return f"`{rule}` {L(c, 'complexity level')}"
 
 
 principal_hours = Question(
     key="principal-hours", area="obligation", title="a principal's frontal teaching hours, by complexity level",
     hebrew="שעות פרונטליות של מנהל", unit="hours a week",
     fields=[i("complexity level", 1, 8, 1, show="level")],
-    note="Levels 5–8 exist only from 2015: the tables of 2007, 2008 and 2012-13 print levels 1–4 and are asked "
-         "about no other.",
+    note="Levels 5–8 exist only from 2015: the tables of 2007, 2008 and 2012-13 print levels 1–4 and give no "
+         "figure for another.",
     sources=[
         src("fnd2007", "founding agreement 10.9.2007", A, "2007-09-10_ofek-hadash_reform-founding-agreement",
-            lambda c: to_level_4(c, "a principal's frontal hours"), "Ofek Hadash principals, 2007"),
+            lambda c: at_level(c, "a principal's frontal hours"), "Ofek Hadash principals, 2007"),
         src("base64", "base agreement §64", A, "base-agreement-64",
-            lambda c: to_level_4(c, "a principal's frontal teaching hours"), "Ofek Hadash principals, 2008"),
+            lambda c: at_level(c, "a principal's frontal teaching hours"), "Ofek Hadash principals, 2008"),
         src("pp2015", "principals' pay 4.3.2015", A, "2015-03-04_ofek-hadash_principals-pay-changes",
-            lambda c: f"`a principal's frontal hours from 1.9.2015` {L(c, 'complexity level')}", "Ofek Hadash principals, from 1.9.2015"),
+            lambda c: at_level(c, "a principal's frontal hours from 1.9.2015"), "Ofek Hadash principals, from 1.9.2015"),
         src("tashag3", 'circular tashag/3', C, "2012-13_tashag_03",
-            lambda c: to_level_4(c, "the principal's frontal hours of circular תשע\"ג/3"),
+            lambda c: at_level(c, "the principal's frontal hours of circular תשע\"ג/3"),
             "Ofek Hadash junior highs, 2012-13"),
         src("tashpad1", 'circular tashpad/1', C, "2023-24_tashpad_01",
-            lambda c: f"`the principal's frontal hours of circular תשפ\"ד/1` {L(c, 'complexity level')}",
+            lambda c: at_level(c, "the principal's frontal hours of circular תשפ\"ד/1"),
             "independent primaries, 2023-24"),
     ])
 

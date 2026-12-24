@@ -81,7 +81,7 @@ definition, then click a condition to answer it.
 | `l4/<corpus path>/<section>.l4` | one L4 file per section, laid out like the corpus; every module's file name is unique (the base agreement's sections are `base-agreement-<N>.l4`, the Oz LaTmura agreement's `oz-founding-<N>.l4`) |
 | `l4/shared/<collection>/` | the modules a collection's documents share and that encode no document of their own: the circulars' `…-common` families, the takanon's `common`, the staffing procedures' `procedures-common`, the base and Oz agreements' helpers, the tables' and the tariffs' types and in-force choice (MMS-776); a collection's root imports them with its documents |
 | `l4/roots/` | the root, the collections' roots and `precedence.l4`, the precedence between collections they apply (MMS-521, MMS-776) |
-| `l4/lib/` | what every collection speaks: the shared vocabulary, the parties, the property checks, and a measure several instruments share (`escort-day.l4`) |
+| `l4/lib/` | what every collection speaks: the shared vocabulary, the parties, the property checks, and what several instruments share: a measure (`escort-day.l4`), the reading of the tables by complexity level (`complexity-tables.l4`) |
 | `l4/tests/` | every module's tests file, `<module>-tests.l4`, beside what it tests and not in it |
 | `l4/modules/` | the one name every module is imported by: a link to every module under its one name, on every run's `JL4_LIBRARY_PATH`, so any file can import any module (`tools/modules.py`, MMS-524); no other directory holds a link (MMS-776) |
 | `conventions.toml`, `l4/conventions.l4` | the rules of reading the encoding follows where the text does not decide, and the one L4 definition of each that is a computation, which the rules import |
