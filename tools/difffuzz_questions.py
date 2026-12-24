@@ -165,8 +165,9 @@ class Source:
     """One instrument's answer to a question: `expr(case)` is an L4
     expression over the case's facts, in `module`. `collection` is one of
     COLLECTIONS; `governs` marks the root's weighed answer, shown beside the
-    others and never counted in a disagreement (it is one of them by
-    construction). `who` is the population the provision speaks to."""
+    others and not counted in a disagreement (it is one of them by
+    construction; a question root's, on a right, is counted where the types
+    agree and it departs). `who` is the population the provision speaks to."""
     key: str
     label: str
     collection: str
@@ -237,8 +238,11 @@ def by_type(q: Question) -> Question:
     statutes), never one instrument against another of its own type. A type's
     answer is its latest instrument that answers, the later over the earlier,
     as the collection roots rule; the takanon's sections, undated, in the
-    order listed (the general section first)."""
-    sides = []
+    order listed (the general section first). Where a question root answers
+    the right too (`governs`), its answer is shown beside the types, as the
+    salary root's is, and counted only where they agree and it departs. What the instruments of one type say
+    against each other is a check of its own (tools/difffuzz_within.py)."""
+    sides = [s for s in q.sources if s.governs]
     for coll in TYPE_LABELS:
         mine = [s for s in q.sources if s.collection == coll]
         if not mine:
@@ -312,7 +316,7 @@ SALARY_FIELDS = [
                              "an official junior high of a six-year school"],
       weights=[6, 1, 1, 1, 1], show="school"),
     b("holds the pedagogical coordinator's role", False, 0.2, show="ped. coordinator"),
-    Field("the interns the teacher mentors", "int", lambda r: r.choice([0, 0, 0, 1, 2, 3]), 0,
+    Field("the interns the teacher mentors", "int", lambda r: r.choice([0, 0, 0, 1, 2, 3, 4, 5, 6]), 0,
           show="interns mentored"),
     b("heads the junior division", False, 0.15, show="heads junior div."),
     b("coordinates a grade", False, 0.2, show="grade coordinator"),
@@ -551,12 +555,12 @@ age_hours = Question(
             "recognised unofficial special-education schools, 2025-26"),
     ])
 
-# The year being served, the first being 1 (takanon §1.7.1, F-1.7-b); there
-# is no year 0, where the 1994 agreements' n−1 completed years would read 0
-# completed years as the first year and the takanon gives no row.
-SENIORITY = Field("year of seniority", "num",
-                  lambda r: r.randint(1, 40) if r.random() < 0.85 else r.randint(1, 39) + 0.5, 1,
-                  show="seniority year", lo=1, hi=40)
+# The year being served, the first being 1 (takanon §1.7.1, F-1.7-b): a
+# whole number, as every table prints it. There is no year 0, where the 1994
+# agreements' n−1 completed years would read 0 completed years as the first
+# year and the takanon gives no row; and no year ten and a half, which the
+# circulars' tables have no row for.
+SENIORITY = i("year of seniority", 1, 40, 1, show="seniority year")
 
 recuperation_days = Question(
     key="recuperation-days", area="right", title="recuperation (havraa) days by year of seniority",
@@ -589,20 +593,28 @@ recuperation_days = Question(
 CHILDREN = i("children under five", 0, 4, 1, show="children under 5")
 POSITION = n("position fraction", 0.3, 1.5, 1, 0.05, show="position")
 
+
+def up_to_a_full_post(c: dict) -> str:
+    """The share of a position, a full one at most: the framework agreement
+    (§11) and Oz §47 print one amount and say nothing of a part position or
+    of more than one, so the question adds no more than a full amount."""
+    return f"(min 1 {L(c, 'position fraction')})"
+
+
 daycare = Question(
     key="daycare", area="right", title="day-care supplement for a mother, by children under five and position",
     hebrew="תוספת מעונות", unit="₪ a month", fields=[CHILDREN, POSITION],
     note="The base amounts of 2011 (300 and 200); the yearly index updates are left out.",
     sources=[
         src("fw2011", "framework agreement 12.1.2011", A, "2011-01-12_framework-agreement_public-sector_tosefet-2011",
-            lambda c: f"`the 2011 framework day-care supplement for` {L(c, 'children under five')} 300 200 TIMES {L(c, 'position fraction')}",
-            "the public sector (full-position amount × position, as printed)"),
+            lambda c: f"`the 2011 framework day-care supplement for` {L(c, 'children under five')} 300 200 TIMES {up_to_a_full_post(c)}",
+            "the public sector (it prints one amount; the share of the position is the question's)"),
         src("maonot", "agreement 10.10.2011", A, "2011-10-10_teachers_maonot-childcare-reimbursement",
             lambda c: f"`the day-care supplement of 10.10.2011 for` {L(c, 'children under five')} {L(c, 'position fraction')}",
             "State teaching employees"),
         src("oz47", "Oz founding agreement §47", A, "oz-founding-47",
-            lambda c: f"`the day-care supplement for` {L(c, 'children under five')} 300 200 TIMES {L(c, 'position fraction')}",
-            "Oz LaTmura teachers (full-position amount × position)"),
+            lambda c: f"`the day-care supplement for` {L(c, 'children under five')} 300 200 TIMES {up_to_a_full_post(c)}",
+            "Oz LaTmura teachers (it prints one amount; the share of the position is the question's)"),
         src("tak114", "takanon §1.14", T, "takanon-1-14",
             lambda c: "`day-care supplement` " + R("day-care claimant", {
                 "is a woman teaching employee who is a mother": "TRUE",
@@ -697,17 +709,21 @@ sick_hours = Question(
     ])
 
 annual_leave = Question(
-    key="annual-leave", area="right", title="days of annual leave a year (full position)",
-    hebrew="ימי חופשה שנתית", unit="days a year",
-    fields=[i("year of work", 1, 35, 1, show="year of work")],
-    note="The law's floor beside the takanon's days for the populations it gives annual leave to.",
+    key="annual-leave", area="right", title="weeks of annual leave a year (full position)",
+    hebrew="שבועות חופשה שנתית", unit="weeks a year",
+    fields=[i("year of work", 1, 35, 1, show="year of work"),
+            i("guidance days a week", 1, 5, 5, show="guidance days")],
+    note="In weeks (convention instruments.leave-days-measure): the law counts the weekly rest in its days, the "
+         "takanon counts days of work. The takanon gives annual leave to guides and to ulpan teachers only.",
     sources=[
         src("law", "Annual Leave Law §3(א)", S, "annual-leave-law",
-            lambda c: f"`days of leave section 3(א) gives for the year` {L(c, 'year of work')}", "every employee"),
+            lambda c: "`weeks of leave the law's days make` "
+                      f"(`days of leave section 3(א) gives for the year` {L(c, 'year of work')})", "every employee"),
         src("tak81", "takanon §8.1", T, "takanon-8-1",
-            lambda c: "`guide's annual leave days` 1", "guides and instructors"),
+            lambda c: f"`weeks of leave a guide of so many days has` {L(c, 'guidance days a week')}",
+            "guides, by their guidance days a week"),
         src("tak14", "takanon §14", T, "14",
-            lambda c: "`ulpan teacher's annual leave days` 1", "ulpan teachers"),
+            lambda c: "`weeks of leave an ulpan teacher has` 1", "ulpan teachers"),
     ])
 
 notice = Question(
@@ -728,20 +744,221 @@ notice = Question(
             "post-primary substitutes"),
     ])
 
+# --------------------------------------------------------------- dismissal
+#
+# What the termination root (l4/roots/termination-root.l4) answers of a
+# dismissal, asked of the instruments it composes, each through its own
+# rule, with the root's own answer beside them where it gives one.
+
+def _termination_case(c: dict, asked: str, **facts: str) -> str:
+    """The termination root's case: a tenured, salaried primary teacher of
+    the State, dismissed for pedagogical reasons, with `facts` over it."""
+    base = {
+        "stage": "`primary in takanon §1.28`", "under the Oz agreement": "FALSE",
+        "a state employee of the ministry": "TRUE", "for pedagogical reasons": "TRUE",
+        "a Gadna instructor employed by the ministry": "FALSE", "in the Arab education system": "FALSE",
+        "tenured": "TRUE", "on probation": "FALSE", "the council finds the work deficient": "TRUE",
+        "already warned by the director-general": "TRUE", "improved in the year after the warning": "FALSE",
+        "proposed by the supervision": "TRUE",
+        "proposed by the principal or owner with the supervisor's consent": "FALSE",
+        "a deputy principal": "FALSE", "within the school year": "FALSE",
+        "day of the dismissal notice": "151", "months of work completed": "120", "paid monthly": "TRUE",
+        "last monthly salary": "10000", "last weekly wage": "0", "years of service": "10",
+        "protected": facts.pop("protected", None) or _protected({}),
+        "section 9's case": facts.pop("section_9", "`none of section 9's cases`"),
+        "section 9(ה) covers the treatment": facts.pop("covers", "FALSE"),
+        "the instruments asked": f"`{asked}`"}
+    names = {k.replace(" ", "_").replace("'", ""): k for k in base}
+    return R("termination case", {**base, **{names.get(k, k): v for k, v in facts.items()}})
+
+
+def _protected(facts: dict[str, str]) -> str:
+    """Takanon §1.28.2.1ט's facts, none of them true but `facts`."""
+    none = {"pregnant and not yet on maternity leave": "FALSE", "months with this employer": "120",
+            "the minister thinks the dismissal is connected to the pregnancy": "FALSE",
+            "on maternity leave": "FALSE",
+            "absent after maternity leave on a doctor's certificate, up to 6 months": "FALSE",
+            "within 45 days after the leave or absence": "FALSE",
+            "a dismissal notice is for a date in the periods of (2)": "FALSE",
+            "absent on extended leave to care for the baby": "FALSE",
+            "within 45 days after the extended leave": "FALSE",
+            "a dismissal notice is for a date in the periods of (3)": "FALSE",
+            "absent by law for fertility treatment towards a first or second child": "FALSE",
+            "within 150 days after that absence": "FALSE", "has the minister of labour's permit": "FALSE"}
+    return R("protected situation", {**none, **facts})
+
+
+WEIGHED = "every collection, with precedence"
+
+
+def root_src(key: str, expr: Callable[[dict], str], who: str) -> Source:
+    return Source(key, "the termination root (weighed)", "root", "termination-root", expr, who, governs=True)
+
+
+severance = Question(
+    key="severance", area="right", title="severance pay on a dismissal", hebrew="פיצויי פיטורים", unit="₪",
+    fields=[n("years of service", 0.5, 38, 1, 0.5, show="years of service"),
+            b("paid monthly", True, 0.7, show="paid monthly"),
+            i("last pay", 1000, 20000, 10000, show="last month's salary, or week's wage")],
+    note="All the service after 1.1.1964; 0 where there is no right to severance (under a year of work).",
+    sources=[
+        root_src("root", lambda c: "(`the dismissal under the law` " + _termination_case(
+            c, WEIGHED, years_of_service=L(c, "years of service"), paid_monthly=L(c, "paid monthly", "bool"),
+            last_monthly_salary=L(c, "last pay") if c["paid monthly"] else "0",
+            last_weekly_wage="0" if c["paid monthly"] else L(c, "last pay")) + ")'s `severance owed`",
+            "a dismissed teacher"),
+        src("law", "Severance Pay Law §§1, 12", S, "severance-pay-law",
+            lambda c: (f"IF `section 1 of the Severance Pay Law entitles him` {L(c, 'years of service')} FALSE 0 TRUE "
+                       "THEN `severance pay under section 12` "
+                       + ("`salaried, by the month or longer, under section 12` " if c["paid monthly"]
+                          else "`a wage-earner, by the day or the hour, under section 12` ")
+                       + (L(c, "last pay") if c["paid monthly"] else f"(2 TIMES {L(c, 'last pay')})")
+                       + f" {L(c, 'years of service')} ELSE 0"), "every employee"),
+        src("tak128", "takanon §1.28.2.2-3", T, "takanon-1-28",
+            lambda c: ("IF `a dismissed employee is entitled to severance` " + R("service record", {
+                "years of continuous work with the employer": L(c, "years of service"),
+                "is a seasonal worker": "FALSE", "seasons worked in two consecutive years": "0",
+                "was dismissed": "TRUE"})
+                + " THEN `severance pay of takanon §1.28` " + R("severance basis", {
+                    "paid monthly": L(c, "paid monthly", "bool"),
+                    "last monthly salary": L(c, "last pay") if c["paid monthly"] else "0",
+                    "last weekly wage": "0" if c["paid monthly"] else L(c, "last pay"),
+                    "years after 1 January 1964": L(c, "years of service"),
+                    "years before 1 January 1964": "0",
+                    "share of the last salary for the years before 1964": "0.8"}) + " ELSE 0")),
+    ])
+
+dismissal_notice = Question(
+    key="dismissal-notice", area="right", title="days of notice before a dismissal at the end of the school year",
+    hebrew="הודעה מוקדמת לפיטורים בסוף שנה", unit="days",
+    fields=[i("day of the notice", 1, 151, 151, show="day of the year"),
+            i("months of work", 1, 36, 1, show="months of work"),
+            b("paid monthly", True, 0.7, show="paid monthly")],
+    note="A tenured primary teacher told by 31 May (day 151), whose work ends on 1 September: the days the takanon's "
+         "deadline leaves, beside the law's floor.",
+    sources=[
+        src("law", "Advance Notice Law §§3-4", S, "advance-notice-law",
+            lambda c: "`days of notice the Advance Notice Law asks for a dismissal` "
+                      + ("`an employee on a salary, as the Advance Notice Law counts him` " if c["paid monthly"]
+                         else "`an employee on a wage, as the Advance Notice Law counts him` ")
+                      + L(c, "months of work"), "every employee"),
+        src("tak128", "takanon §1.28.2.1ג, to 1 September", T, "termination-root",
+            lambda c: "(`the dismissal under the law` " + _termination_case(
+                c, "the takanon alone", day_of_the_dismissal_notice=L(c, "day of the notice"),
+                months_of_work_completed=L(c, "months of work"), paid_monthly=L(c, "paid monthly", "bool"))
+                + ")'s `days of notice the takanon gives`", "primary and post-primary teachers on probation or tenured"),
+    ])
+
+GROUNDS = ["pregnant", "after the birth leave", "after the extended leave", "after fertility treatment"]
+
+
+def _bar_facts(c: dict) -> dict[str, str]:
+    """The takanon's yes-or-no facts from the days since the leave, by its
+    own words: 45 days after a leave, 150 after fertility treatment."""
+    g, d = GROUNDS.index(c["what protects her"]), L(c, "days since it ended")
+    lasts = f"({d} LESS THAN 0)"
+    within = f"({d} AT LEAST 0 AND {d} AT MOST `days after the leave or the absence (2) and (3) protect`)"
+    treated = f"`(4) reaches treatment towards` {L(c, 'which child the treatment is towards')}"
+    out = {"months with this employer": L(c, "months with the employer"),
+           "has the minister of labour's permit": L(c, "the minister permitted it", "bool")}
+    if g == 0:
+        out["pregnant and not yet on maternity leave"] = "TRUE"
+    elif g == 1:
+        out |= {"on maternity leave": lasts, "within 45 days after the leave or absence": within}
+    elif g == 2:
+        out |= {"absent on extended leave to care for the baby": lasts,
+                "within 45 days after the extended leave": within}
+    else:
+        out |= {"absent by law for fertility treatment towards a first or second child": f"({lasts} AND {treated})",
+                "within 150 days after that absence": f"({d} AT LEAST 0 AND {d} AT MOST 150 AND {treated})"}
+    return out
+
+
+def _section_9(c: dict) -> tuple[str, str]:
+    """The Women's Work Law's own case for the same facts, and whether
+    §9(ה) covers the treatment (no earlier birth came of treatment)."""
+    g, d = GROUNDS.index(c["what protects her"]), L(c, "days since it ended")
+    days = " ".join(d if g == k else "9999" for k in (1, 2, 3))
+    return (f"(`the case under section 9` {'TRUE' if g == 0 else 'FALSE'} {days} FALSE)",
+            "(`section 9(ה) covers the treatment towards a birth` 0 FALSE 0 0)")
+
+
+dismissal_bar = Question(
+    key="dismissal-bar", area="right", title="is the dismissal barred: pregnancy, birth, leave, fertility treatment?",
+    hebrew="הגבלת פיטורים", unit="yes / no",
+    fields=[e("what protects her", GROUNDS, show="ground"),
+            i("days since it ended", -30, 200, 200, show="days since it ended"),
+            i("months with the employer", 1, 24, 12, show="months with employer"),
+            i("which child the treatment is towards", 1, 3, 1, show="child treated for"),
+            b("the minister permitted it", False, 0.25, show="minister's permit")],
+    note="Days below 0: the leave or the treatment still lasts. Her earlier children were born without treatment.",
+    sources=[
+        root_src("root", lambda c: "(`the dismissal under the law` " + _termination_case(
+            c, WEIGHED, protected=_protected(_bar_facts(c)), section_9=_section_9(c)[0],
+            covers=_section_9(c)[1]) + ")'s `the dismissal is barred`", "a dismissed teacher"),
+        src("law", "Women's Work Law §9", S, "womens-work-law",
+            lambda c: (f"`section 9 limits the dismissal` {_section_9(c)[0]} {L(c, 'months with the employer')} "
+                       f"{_section_9(c)[1]} {L(c, 'the minister permitted it', 'bool')}"), "every employee"),
+        src("tak128", "takanon §1.28.2.1ט", T, "takanon-1-28",
+            lambda c: "`the dismissal is barred` " + _protected(_bar_facts(c))),
+    ])
+
+dismissal_proposal = Question(
+    key="dismissal-proposal", area="obligation",
+    title="may a warned, tenured teacher now be proposed for pedagogical dismissal?",
+    hebrew="הצעה לפיטורים פדגוגיים של מורה קבוע", unit="yes / no",
+    fields=[b("improved after the warning", True, 0.4, show="improved"),
+            b("the supervision asks for it", False, show="supervision asks"),
+            b("the principal or owner proposes it", False, show="principal or owner proposes")],
+    note="Each stage has its own section of the takanon; the warning has been given.",
+    sources=[
+        src("tak35", "takanon §3.5ב.6", T, "takanon-3-5",
+            lambda c: f"`a tenured teacher may be proposed for dismissal` {L(c, 'improved after the warning', 'bool')}",
+            "primary and kindergarten teachers"),
+        src("tak55", "takanon §5.5(3)(ג)", T, "takanon-5-5",
+            lambda c: (f"`dismissal proceeds under the procedure` {L(c, 'improved after the warning', 'bool')} "
+                       f"{L(c, 'the supervision asks for it', 'bool')}"), "middle-school teachers"),
+        src("tak65", "takanon §6.5.12(א)", T, "takanon-6-5",
+            lambda c: ("`dismissal of a warned permanent teacher may be proposed` "
+                       f"{L(c, 'improved after the warning', 'bool')} {L(c, 'the supervision asks for it', 'bool')} "
+                       f"{L(c, 'the principal or owner proposes it', 'bool')}"), "post-primary teachers"),
+    ])
+
+dismissal_last_day = Question(
+    key="dismissal-last-day", area="obligation", title="the last day for a notice of dismissal, in days from 1 September",
+    hebrew="היום האחרון להודעת פיטורים", unit="days",
+    fields=[i("the school year begins in", 2012, 2030, 2026, show="school year from")],
+    sources=[
+        src("tak65", "takanon §6.5.27", T, "takanon-6-5",
+            lambda c: f"`the last day to give notice of dismissal` {L(c, 'the school year begins in')}",
+            "post-primary teachers"),
+        src("ozh", "Oz annex ה' §ג(5)", A, "oz-founding-annex-h",
+            lambda c: (f"DATE_SERIAL (`the last day for the notice of dismissal in` {L(c, 'the school year begins in')}) "
+                       f"MINUS DATE_SERIAL (DATE_FROM_DMY 1 9 {L(c, 'the school year begins in')})"),
+            "permanent Oz LaTmura teachers, on pedagogical grounds"),
+    ])
+
+
+def to_level_4(c: dict, rule: str) -> str:
+    level = L(c, "complexity level")
+    return f"IF {level} AT MOST 4 THEN JUST (`{rule}` {level}) ELSE NOTHING"
+
+
 principal_hours = Question(
     key="principal-hours", area="obligation", title="a principal's frontal teaching hours, by complexity level",
     hebrew="שעות פרונטליות של מנהל", unit="hours a week",
     fields=[i("complexity level", 1, 8, 1, show="level")],
-    note="Levels 5–8 exist only from 2015; the 2007 and 2008 tables stop at 4.",
+    note="Levels 5–8 exist only from 2015: the tables of 2007, 2008 and 2012-13 print levels 1–4 and are asked "
+         "about no other.",
     sources=[
         src("fnd2007", "founding agreement 10.9.2007", A, "2007-09-10_ofek-hadash_reform-founding-agreement",
-            lambda c: f"`a principal's frontal hours` {L(c, 'complexity level')}", "Ofek Hadash principals, 2007"),
+            lambda c: to_level_4(c, "a principal's frontal hours"), "Ofek Hadash principals, 2007"),
         src("base64", "base agreement §64", A, "base-agreement-64",
-            lambda c: f"`a principal's frontal teaching hours` {L(c, 'complexity level')}", "Ofek Hadash principals, 2008"),
+            lambda c: to_level_4(c, "a principal's frontal teaching hours"), "Ofek Hadash principals, 2008"),
         src("pp2015", "principals' pay 4.3.2015", A, "2015-03-04_ofek-hadash_principals-pay-changes",
             lambda c: f"`a principal's frontal hours from 1.9.2015` {L(c, 'complexity level')}", "Ofek Hadash principals, from 1.9.2015"),
         src("tashag3", 'circular tashag/3', C, "2012-13_tashag_03",
-            lambda c: f"`the principal's frontal hours of circular תשע\"ג/3` {L(c, 'complexity level')}",
+            lambda c: to_level_4(c, "the principal's frontal hours of circular תשע\"ג/3"),
             "Ofek Hadash junior highs, 2012-13"),
         src("tashpad1", 'circular tashpad/1', C, "2023-24_tashpad_01",
             lambda c: f"`the principal's frontal hours of circular תשפ\"ד/1` {L(c, 'complexity level')}",
@@ -771,7 +988,10 @@ mother_position = Question(
     ])
 
 RIGHTS = [age_hours, recuperation_days, daycare, child_illness, child_malignant, sick_hours,
-          notice, principal_hours, mother_position]
+          notice, principal_hours, mother_position,
+          # new questions go last: the mutation check draws its planted mistakes
+          # question by question, so its counts for the others stay comparable
+          annual_leave, severance, dismissal_notice, dismissal_bar, dismissal_proposal, dismissal_last_day]
 
 
 def all_questions() -> list[Question]:

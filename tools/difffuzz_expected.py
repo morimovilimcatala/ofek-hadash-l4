@@ -20,7 +20,8 @@ disagreement; `diagnose` says which.
 
 A formula is arithmetic over the case's facts, each named in braces as the
 question's field or the salary root's `teaching case` field
-(`{combined salary today}`), with numbers read exactly, `min`, `max`,
+(`{combined salary today}`), with numbers read exactly, `//` rounding down,
+`min`, `max`,
 `a if cond else b`, comparisons and `date("YYYY-MM-DD")`.
 """
 from __future__ import annotations
@@ -76,7 +77,7 @@ class Entry:
         for side in sorted(self.between):
             if side in self.amounts:
                 want = evaluate(self.amounts[side], env)
-                if by_type.get(side) != want:
+                if not same(by_type.get(side), want):
                     return f"the {side} answer {_show(by_type.get(side))} is not its known {_show(want)}"
         return None
 
@@ -93,7 +94,7 @@ class Entry:
             want = max(by_type[s] for s in self.between)
         else:
             want = by_type.get(self.governs)
-        if weighed != want:
+        if not same(weighed, want):
             return f"the weighed answer {_show(weighed)} is not the {self.governs} answer {_show(want)}"
         return None
 
@@ -127,9 +128,25 @@ def _exact(v: Any) -> Any:
 
 _BRACE = re.compile(r"\{([^{}]+)\}")
 _OPS = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b,
-        ast.Mult: lambda a, b: a * b, ast.Div: lambda a, b: a / b}
+        ast.Mult: lambda a, b: a * b, ast.Div: lambda a, b: a / b,
+        ast.FloorDiv: lambda a, b: Fraction(a // b)}
 _CMP = {ast.Lt: lambda a, b: a < b, ast.LtE: lambda a, b: a <= b, ast.Gt: lambda a, b: a > b,
         ast.GtE: lambda a, b: a >= b, ast.Eq: lambda a, b: a == b, ast.NotEq: lambda a, b: a != b}
+
+
+def same(got: Any, want: Any) -> bool:
+    """The answer is the formula's. l4 prints a fraction with no finite
+    decimal (26/6) as the nearest double, so such a value is held to that
+    double; every other is held exactly."""
+    if got == want:
+        return True
+    if not (isinstance(got, Fraction) and isinstance(want, Fraction)):
+        return False
+    d = want.denominator
+    for p in (2, 5):
+        while d % p == 0:
+            d //= p
+    return d != 1 and float(got) == float(want)
 
 
 def names(formula: str) -> list[str]:

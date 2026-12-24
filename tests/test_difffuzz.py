@@ -131,7 +131,8 @@ class OneSidePerType(unittest.TestCase):
             if q.area != "salary":
                 colls = [s.collection for s in q.sources]
                 self.assertEqual(len(colls), len(set(colls)), q.key)
-                self.assertTrue(all(s.members for s in q.sources), q.key)
+                # the root's weighed answer stands beside the types, not in one
+                self.assertTrue(all(s.members or s.governs for s in q.sources), q.key)
 
     def test_the_later_circular_answers_for_its_type(self):
         circ = next(s for s in self.q.sources if s.key == "circular")
@@ -153,6 +154,24 @@ class OneSidePerType(unittest.TestCase):
         D.by_type(self.q, r.answers, r.chosen)
         self.assertEqual(r.verdict(self.q), "disagree")
         self.assertEqual(r.chosen["circular"], "circular tashpah/11")
+
+
+class TheRootAlone(unittest.TestCase):
+    """The root chooses among the types' answers, so where they agree and it
+    gives another, the root is wrong (MMS-944)."""
+
+    def verdict(self, **answers):
+        q = next(q for q in Q.all_questions() if q.key == "severance")
+        r = D.Row("#0", q.simplest())
+        for k, v in answers.items():
+            r.answers[k] = D.Answer(v)
+        return r.verdict(q)
+
+    def test_a_root_that_says_what_no_type_says(self):
+        self.assertEqual(self.verdict(root="JUST OF 0", statute="0", takanon="0"), "agree")
+        self.assertEqual(self.verdict(root="JUST OF 1", statute="0", takanon="0"), "disagree")
+        self.assertEqual(self.verdict(root="JUST OF 1", statute="0", takanon="NOTHING"), "disagree")
+        self.assertEqual(self.verdict(statute="0", takanon="0"), "agree")  # the root not asked yet
 
 
 class FoldedBundle(unittest.TestCase):
@@ -388,7 +407,7 @@ class ExpectedList(unittest.TestCase):
 
     @staticmethod
     def name(e):
-        return e.question, tuple(sorted(e.between)), e.governs, tuple(sorted(e.when))
+        return e.question, tuple(sorted(e.between)), e.governs, str(sorted(e.when.items()))
 
     def seed7(self):
         rows = json.loads((Path(__file__).resolve().parent / "difffuzz_seed7_expected.json").read_text())
@@ -400,7 +419,7 @@ class ExpectedList(unittest.TestCase):
 
     def test_what_seed_7_found_stays_expected(self):
         rows = self.seed7()
-        self.assertEqual(len(rows), 40)
+        self.assertEqual(len(rows), 47)
         used = set()
         for r in rows:
             q, row = self.row(r["question"], r["facts"], **r["answers"])

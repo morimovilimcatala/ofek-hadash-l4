@@ -565,18 +565,22 @@ Bumping `L4_COMMIT` means re-running it, and checking the patch still applies.
 
 `tools/difffuzz.py` (`make fuzz`) draws made-up cases and asks each
 document type (the agreements, the takanon, the circulars, the statutes)
-the same question, then lays the answers side by side. Instruments of one
-type are never set against each other. The questions are in
+the same question, then lays the answers side by side, one answer a type.
+(Instruments of one type are set against each other by a check of its own,
+below.) The questions are in
 `tools/difffuzz_questions.py`: the root's pay items, salary components and
 month's salary, each through the root's views (every collection with
 precedence, and each type alone), and the rights and obligations several
 provisions answer on their own (age hours, recuperation days, the day-care
-supplement, a child's illness, sick hours, notice, a principal's frontal
-hours, a mother's position), where a type's answer is its latest
+supplement, a child's illness, sick hours, annual leave, notice, a
+principal's frontal hours, a mother's position; and on a dismissal: the
+severance, the notice, whether it is barred, whether it may be proposed and
+its last day), where a type's answer is its latest
 instrument that answers (the later over the earlier; the takanon's
 sections in the order listed). A case where two types that answered give
-different answers is a disagreement; the root's weighed answer is shown
-beside them and is never counted.
+different answers is a disagreement; the root's weighed answer (the salary's, and the termination root's on a
+dismissal) is shown beside them and is not counted, but on a dismissal
+where the types agree and it is none of theirs.
 
 Some differences are what the law expects: one type governs the other (an
 agreement over the takanon, a later circular over it, a statute's floor
@@ -635,6 +639,20 @@ files under `build/difffuzz/`, against `build/l4-lean/`, cached by the file
 and the state of `l4/`. The salary questions share one file importing the
 root, which takes a few minutes and several GB; one root runs at a time.
 
+### Within a document type
+
+`tools/difffuzz_within.py` (`make fuzz-within`) reads the same cases and
+answers and sets the instruments of one type against each other, which the
+one answer a type hides: an older circular behind the latest, an Oz LaTmura
+clause behind Ofek Hadash's. Every instrument that answers a case gives its
+type's common answer, unless `data/difffuzz-within.toml` lists it as
+departing: it speaks to other people, or a later instrument replaced its
+rule. The entry gives the reason and the provisions, and pins the
+instrument's known answer as a formula, so one that drifts from its own rule
+is shown whoever it speaks to. Rights and obligations only: the pay items'
+instruments are compared within their type by `unresolved contradictions`
+(`l4/tests/root-tests.l4`). The fuzz gate runs it with the two fuzzers.
+
 MCP mode (`tools/difffuzz_mcp.py`) asks a deployment of `l4/roots/root.l4`
 (`l4 deploy`) through an L4 MCP server's `evaluate` tool instead of
 `l4 run`: the same cases and the same views, as JSON arguments. It asks the
@@ -660,7 +678,14 @@ another instrument's answer:
 - **later**: a later month never pays less, also where the instrument that
   governs the item changes between the two months (the failure names both),
   unless `data/invfuzz-exceptions.toml` lists the drop with its provision;
-- **nonneg** (never negative): no amount, rate or count is below zero.
+- **nonneg** (never negative): no amount, rate or count is below zero;
+- **roles**: what a role pays by itself (pedagogical coordinator, mentor of
+  one to six interns, junior-division head, grade coordinator, deputy,
+  kindergarten head) is the same held alone and held beside the others. It is
+  read before the cap on how many role allowances are paid, so the cap's
+  choice never shows as one role moving another;
+- **more-roles**: one more role, or one more intern, never lowers what the
+  role allowances come to after the cap.
 
 Only the law's one answer is checked, never a document type on its own:
 for the salary, the root's weighed answer; for a right, which the root does
@@ -688,18 +713,29 @@ mistake. It makes one small change at a time in a copy of an instrument's
 L4, a number one higher or a comparison that lets its bound in or keeps it
 out, only in the definitions the question reaches, and answers the
 fuzzers' own cases with the changed copy. Each change is caught by the diff
-fuzz, the invariant fuzz or both; missed (a document type's answer changed
-and neither noticed); hidden (another instrument of its type answers first,
-so no type's answer moved); or not reached (no case the fuzzers draw
+fuzz, the comparison within its type, the invariant fuzz or several of them;
+missed (a document type's answer changed and none noticed); hidden (another
+instrument of its type answers first, so no type's answer moved, and the
+comparison within the type did not see it); or not reached (no case the fuzzers draw
 reaches the line, though a sweep of every value of the question's facts
 does). A change no value reaches, such as a year the question's expression
 fixes or a band's open end, is out of reach and not counted. The
 report is `build/mutfuzz/report-<seed>.md`. Only the rights are changed:
 the salary reads the root, which takes minutes to load once a change.
 
-`tools/fuzz_gate.py` (`make fuzz-gate`) runs both fuzzers on seed 7, random
-cases only, and fails on any disagreement or failing rule that
-`data/fuzz-known.json` does not record. The fuzz workflow
+`tools/fuzz_gate.py` (`make fuzz-gate`) runs both fuzzers, and the
+comparison within a type, on seed 7, random cases only, and fails on any
+disagreement, departure or failing rule that `data/fuzz-known.json` does not
+record. The fuzz workflow
 (`.github/workflows/fuzz.yml`) runs it on every push. The record is written
 by `python3 tools/fuzz_gate.py --write`, never by hand, so a finding becomes
 known in the commit that writes it.
+
+Seed 7 draws the same cases every time, so every night
+`.github/workflows/fuzz-nightly.yml` runs `make fuzz-nightly`: a random
+seed, with many more cases of each right. It prints the seed first and last;
+`make fuzz-nightly SEED=<seed>` (or the workflow started by hand with that
+seed) draws the same cases again. It writes nothing, and fails on a finding
+of a kind the record does not hold (the same check, on the same question):
+a lead to sort into a bug in our L4, a difference the law expects or a
+question for the lawyer, never a check on a push.

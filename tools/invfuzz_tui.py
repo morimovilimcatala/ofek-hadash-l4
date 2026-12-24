@@ -34,7 +34,8 @@ from difffuzz_tui import STACKED_CSS, EditScreen, SeedScreen, free_width, header
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 VERDICT = {"holds": ("✓", "green"), "fails": ("✗", "bold white on red"), "excepted": ("§", "bold black on yellow"),
            "silent": ("·", "dim"), "pending": ("…", "yellow"), "error": ("!", "bold magenta")}
-INV_STYLE = {"seniority": "cyan", "position": "green", "sum": "yellow", "later": "magenta", "nonneg": "blue"}
+INV_STYLE = {"seniority": "cyan", "position": "green", "sum": "yellow", "later": "magenta", "nonneg": "blue",
+             "roles": "bright_cyan", "more-roles": "bright_green"}
 
 
 def verdict_cell(c: I.Check) -> Text:

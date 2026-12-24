@@ -46,6 +46,11 @@ ALIASES: dict[str, str] = {
     "months of work": r"^months of work",
     "complexity level": r"^complexity( level)?$|^level$",
     "age of the youngest child": r"youngest child|^child's age$",
+    "year of work": r"^the year of work",
+    "years of service": r"^years of (work|service)$|^years worked continuously$",
+    "days since it ended": r"^days since the (period|absence|fertility)",
+    "months with the employer": r"^months with the employer$",
+    "which child the treatment is towards": r"^which of her children",
 }
 
 # How long one module may take; past it the module adds no cases (and says so).

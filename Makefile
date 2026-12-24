@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: all l4 roots wasm site hunt tla test test-serial serve fuzz invfuzz mutfuzz fuzz-gate clean
+.PHONY: all l4 roots wasm site hunt tla test test-serial serve fuzz invfuzz mutfuzz fuzz-within fuzz-gate fuzz-nightly clean
 all: l4 site hunt test
 
 l4:
@@ -48,8 +48,15 @@ invfuzz:
 mutfuzz:
 	$(PY) tools/mutfuzz.py $(MUTFUZZ)
 
+fuzz-within:
+	$(PY) tools/difffuzz_within.py $(WITHIN)
+
 fuzz-gate:
 	$(PY) tools/fuzz_gate.py $(GATE)
+
+# a random seed, printed; SEED=4711 draws a night's cases again
+fuzz-nightly:
+	$(PY) tools/fuzz_gate.py --random $(if $(SEED),--seed $(SEED)) $(GATE)
 
 serve: site
 	$(PY) -m http.server -d build/site 8000

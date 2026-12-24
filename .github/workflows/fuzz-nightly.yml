@@ -1,0 +1,60 @@
+# Both fuzzers on a random seed, every night (tools/fuzz_gate.py --random):
+# the push gate (fuzz.yml) draws seed 7 every time, so what seed 7 never
+# draws it never sees. The run prints its seed first and last, with the
+# command that draws the same cases again, and fails on a kind of finding
+# data/fuzz-known.json does not hold; it writes nothing. A red night is a lead
+# to sort: a bug in the L4, a difference the law expects, or a question for
+# the lawyer. Nothing waits on it: it is no check on a push.
+name: fuzz-nightly
+
+on:
+  schedule:
+    - cron: "17 1 * * *"  # 03:17 in Israel in winter, 04:17 in summer
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "a seed to draw again (empty: a random one)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-nightly
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    # the runner fuzz.yml uses, and its reasons: the pinned l4, 16 GB
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Restore the l4 archive
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/l4-shelf
+          key: l4-shelf-${{ hashFiles('toolchain/L4_SHELF') }}
+
+      - name: Install l4 at the pin
+        run: toolchain/fetch-l4.sh ~/.local/bin/l4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # no answers are restored or kept: a new seed asks new cases, and the
+      # push gate's cache is not to fill with them
+      - name: Draw a random seed and hold it to the record's kinds of finding
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          set -o pipefail
+          PATH="$HOME/.local/bin:$PATH" make fuzz-nightly SEED="$SEED" | tee night.txt
+
+      - name: Say what the night drew
+        if: always()
+        run: |
+          { echo '```'; cat night.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

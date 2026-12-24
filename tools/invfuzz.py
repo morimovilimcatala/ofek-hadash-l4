@@ -27,6 +27,13 @@ that each instrument's answer, and each of the root's views, should keep:
               that governs changes between the two months counts too (it
               names both), unless data/invfuzz-exceptions.toml lists it
   nonneg      never negative: no amount, rate or count is below 0
+  roles       what a role pays by itself does not move with the teacher's
+              other roles: its amount before the cap on how many role
+              allowances are paid, the role held alone against held beside
+              every other. Which roles the cap then pays is a rule of its
+              own, below, so the cap never shows as one role moving another
+  more roles  one more role (or one more intern) never lowers what the role
+              allowances come to in the month, after the cap
 and the rights questions' cases include the boundary cases `l4 coverage`
 finds (tools/difffuzz_bounds.py), where a step is most likely.
 
@@ -116,9 +123,59 @@ def title_question(items: list[str], key: str) -> Q.Question:
             f"map (GIVEN i YIELD `the title that governs the item` i {CASE % v} {MONTH}) ({lst})")))
 
 
+# The roles a case may hold, and what each pays by itself: the root's own
+# amount for a role it answers, held or not and before the cap; for a role
+# whose allowance the case lists among §1.1ו's, that allowance at a rate of
+# ours, with the shekel minimum the law sets for the role. Asked of the law's
+# one answer only. A deputy's and a kindergarten head's are one allowance
+# there ("management"), and the root gives the kindergarten head's where the
+# case says both, so neither is held beside the other.
+COORDINATOR, MENTOR, JUNIOR = ("holds the pedagogical coordinator's role", "the interns the teacher mentors",
+                               "heads the junior division")
+GRADE, DEPUTY, KINDERGARTEN = "coordinates a grade", "is a deputy", "heads a kindergarten"
+ROLES_HELD: dict[str, tuple[int, ...]] = {
+    COORDINATOR: (True,), MENTOR: (1, 2, 3, 4, 5, 6), JUNIOR: (True,),
+    GRADE: (True,), DEPUTY: (True,), KINDERGARTEN: (True,)}
+NOT_BESIDE = {DEPUTY: KINDERGARTEN, KINDERGARTEN: DEPUTY}
+
+
+def _law_view(call: Callable[[str], str]) -> list[Q.Source]:
+    return [s for s in _views(call) if s.governs]
+
+
+def _root_role(item: str) -> Callable[[str], str]:
+    return lambda v: f"`the item as a percentage allowance in the month` `{item}` {CASE % v} {MONTH}"
+
+
+def _listed_role(kind: str, rate: str) -> Callable[[str], str]:
+    return lambda v: f"`the percentage allowance by the law` `{kind}` {rate} {CASE % v} {MONTH}"
+
+
+def role_question(role: str, title: str, call: Callable[[str], str]) -> Q.Question:
+    return Q.Question(key="helper:role:" + title.replace(" ", "-"), area="salary",
+                      title=f"the {title}'s own allowance, before the cap", hebrew="", unit="₪",
+                      fields=Q.SALARY_FIELDS, shared=True, prelude=Q.salary_prelude, sources=_law_view(call))
+
+
+ROLE_QUESTIONS = {
+    COORDINATOR: role_question(COORDINATOR, "pedagogical coordinator",
+                               _root_role("the pedagogical coordinator's allowance rate")),
+    MENTOR: role_question(MENTOR, "mentor", _root_role("the mentor's allowance rate")),
+    JUNIOR: role_question(JUNIOR, "junior-division head", _root_role("the junior-division head's allowance")),
+    GRADE: role_question(GRADE, "grade coordinator",
+                         _listed_role("subject, laboratory, grade-level and social coordination", "0.07")),
+    DEPUTY: role_question(DEPUTY, "deputy", _listed_role("management", "0.1")),
+    KINDERGARTEN: role_question(KINDERGARTEN, "kindergarten head", _listed_role("management", "0.1")),
+}
+ROLE_OF = {q.key: role for role, q in ROLE_QUESTIONS.items()}
+ROLE_TOTAL = Q.Question(
+    key="helper:role-total", area="salary", title="the role allowances paid in the month, after the cap", hebrew="",
+    unit="₪", fields=Q.SALARY_FIELDS, shared=True, prelude=Q.salary_prelude,
+    sources=_law_view(lambda v: f"`the role allowances by the law` {CASE % v} {MONTH} EMPTY"))
+
 TITLES = {i: title_question([i], "helper:governs:" + i) for i in MONEY_ITEMS}
 ALL_TITLES = title_question(MONEY_ITEMS, "helper:governs:all")
-HELPERS = [PARTS, ALL_TITLES, *TITLES.values()]
+HELPERS = [PARTS, ALL_TITLES, *TITLES.values(), *ROLE_QUESTIONS.values(), ROLE_TOTAL]
 
 
 @lru_cache(maxsize=1)
@@ -154,7 +211,12 @@ SUM = Invariant("sum", "the month's salary is the sum of its parts",
 LATER = Invariant("later", "a later month never pays less",
                   "pay steps down only where an instrument dates a change")
 NONNEG = Invariant("nonneg", "never negative", "a pay, a rate, a count of days or hours is never below 0")
-INVARIANTS = [SENIORITY, POSITION, SUM, LATER, NONNEG]
+ROLES = Invariant("roles", "a role's pay does not move with another role",
+                  "each role's allowance is set on its own; the cap on their number chooses which are paid and "
+                  "changes none")
+MORE_ROLES = Invariant("more-roles", "one more role never lowers it",
+                       "the cap pays the highest allowances, so a further role can only add")
+INVARIANTS = [SENIORITY, POSITION, SUM, LATER, NONNEG, ROLES, MORE_ROLES]
 INV = {i.key: i for i in INVARIANTS}
 
 # question key -> (fact moved, +1 where it only adds, -1 where it only takes)
@@ -163,6 +225,9 @@ MONOTONE: dict[str, list[tuple[str, int]]] = {
     "recuperation-days": [("year of seniority", +1)],
     "annual-leave": [("year of work", +1)],
     "notice": [("months of work", +1)],
+    "severance": [("years of service", +1), ("last pay", +1)],
+    "dismissal-notice": [("months of work", +1), ("day of the notice", -1)],
+    "dismissal-bar": [("days since it ended", -1), ("months with the employer", +1)],
     "daycare": [("children under five", +1)],
     "sick-hours": [("position base hours", +1)],
     "child-illness": [("age of the child", -1)],
@@ -190,6 +255,19 @@ ROLE_FACTS = {"holds the pedagogical coordinator's role": False, "heads the juni
               "a further role approved by the district manager": False, "the interns the teacher mentors": 0}
 
 
+def role_case(case: dict, rng: random.Random) -> dict:
+    """A drawn case for the roles rules: three in four are a teacher of the
+    reform in a month from 9/2023 on, when every role's allowance is in force
+    with its shekel minimum (the agreement of 19.10.2022 §10); a plain draw
+    lands there one time in eight. The rest are as drawn."""
+    case = dict(case)
+    if rng.random() < 0.75:
+        case["paid by the Ofek Hadash tables"] = True
+        case["the post in the reform"] = "a teacher in the tables"
+        case["the salary month"] = add_months(date(2023, 9, 1), rng.randint(0, 39))
+    return case
+
+
 def salary_plan() -> list[tuple[Invariant, str]]:
     """(invariant, question key) for the salary questions."""
     out = [(SENIORITY, pay("the combined salary of a full position")), (SENIORITY, "monthly-salary")]
@@ -197,6 +275,7 @@ def salary_plan() -> list[tuple[Invariant, str]]:
     out += [(SUM, "monthly-salary")]
     out += [(LATER, pay(i)) for i in MONEY_ITEMS] + [(LATER, "monthly-salary")]
     out += [(NONNEG, pay(i)) for i in MONEY_ITEMS] + [(NONNEG, "monthly-salary")]
+    out += [(ROLES, q.key) for q in ROLE_QUESTIONS.values()] + [(MORE_ROLES, ROLE_TOTAL.key)]
     return out
 
 
@@ -222,6 +301,7 @@ LAW_SOURCE = Q.Source("law", "result", "root", "", lambda c: "",
 # What each case a check reads is called on screen and in the report.
 SHOWN = {"less": "before", "more": "after", "p": "before", "p'": "after", "earlier": "before",
          "later": "after", "earlier gov": "governs before", "later gov": "governs after",
+         "alone": "this role alone", "beside": "beside the others", "fewer": "before", "one more": "after",
          "total": "month", "parts": "sum of parts", "case": "result",
          "less table": "table before", "more table": "table after", "p table": "table before",
          "p' table": "table after", "earlier table": "table before", "later table": "table after"}
@@ -255,7 +335,9 @@ class Probe:
     qkey: str
     pid: str
     base: dict
-    param: Any                 # seniority: (fact, step); position: p'; later: months; else None
+    # seniority: (fact, step); position: p'; later: months; roles: the other
+    # roles held beside it, ((fact, value), …); more-roles: (fact, value); else None
+    param: Any
     origin: str = "random"     # random, coverage or edit
     shrunk: tuple[dict, Any] | None = None
     shrink_of: str | None = None  # the source the shrink kept failing
@@ -271,6 +353,10 @@ class Probe:
             return f"{field_of(self.q, f).label} {'+' if step > 0 else ''}{step}"
         if self.inv is POSITION:
             return f"position → {self.param}"
+        if self.inv is ROLES:
+            return "beside: " + ", ".join(_role_label(self.q, f, v) for f, v in self.param)
+        if self.inv is MORE_ROLES:
+            return "+ " + _role_label(self.q, *self.param)
         if self.inv is LATER:
             return f"+{self.param} month{'s' if self.param != 1 else ''}"
         return ""
@@ -335,6 +421,14 @@ class Probe:
             later["the salary month"] = add_months(base["the salary month"], param)
             gov = ALL_TITLES if q.key == "monthly-salary" else TITLES[q.title]
             return {"earlier": (q, base), "later": (q, later), "earlier gov": (gov, base), "later gov": (gov, later)}
+        if self.inv is ROLES:
+            role = ROLE_OF[q.key]
+            alone = {**base, **{f: _none_held(f) for f in ROLES_HELD}, role: base[role] or ROLES_HELD[role][0]}
+            return {"alone": (q, alone), "beside": (q, {**alone, **dict(param)})}
+        if self.inv is MORE_ROLES:
+            name, value = param
+            fewer = {**base, name: value - 1 if name == MENTOR else False}
+            return {"fewer": (q, fewer), "one more": (q, {**base, name: value})}
         return {"case": (q, base)}
 
     def simplest_param(self, base: dict | None = None) -> Any:
@@ -348,7 +442,24 @@ class Probe:
             return 1 if base.get(name) != 1 else 0.5
         if self.inv is LATER:
             return 1
+        if self.inv is ROLES:
+            return self.param[:1]
         return self.param
+
+    def fewer_params(self, param: Any) -> list[Any]:
+        """The smaller steps shrinking tries besides the simplest: for the
+        roles held beside this one, all but each of them."""
+        if self.inv is ROLES and len(param) > 1:
+            return [param[:k] + param[k + 1:] for k in range(len(param))]
+        return []
+
+
+def _none_held(fact: str) -> Any:
+    return 0 if fact == MENTOR else False
+
+
+def _role_label(q: Q.Question, fact: str, value: Any) -> str:
+    return f"{field_of(q, fact).label}" + (f" {value}" if fact == MENTOR else "")
 
 
 def check(probe: Probe, skey: str, got: dict[str, dict[str, D.Answer]], case: dict | None = None,
@@ -411,6 +522,17 @@ def check(probe: Probe, skey: str, got: dict[str, dict[str, D.Answer]], case: di
             want = x * p2 / p if p else None
             return Check("fails", f"{a.show()} at {float(p):g} but {b.show()} at {float(p2):g}"
                          + (f" (pro rata: {float(want):,.2f})" if want is not None else ""))
+        return Check("holds")
+    if inv in (ROLES, MORE_ROLES):
+        a, b = (ans["alone"], ans["beside"]) if inv is ROLES else (ans["fewer"], ans["one more"])
+        if inv is ROLES and a.answered != b.answered:
+            return Check("fails", f"{a.show()} alone but {b.show()} beside the other roles")
+        if not (a.answered and b.answered):
+            return Check("silent")
+        if inv is ROLES and a.key != b.key:
+            return Check("fails", f"{a.show()} alone but {b.show()} beside the other roles")
+        if inv is MORE_ROLES and b.key < a.key:
+            return Check("fails", f"{a.show()} → {b.show()} with one more role")
         return Check("holds")
     if inv is LATER:
         a, b = ans["earlier"], ans["later"]
@@ -540,6 +662,16 @@ class Run:
             return [Probe(inv, qkey, cid, dict(case), rng.choice(choices), origin)]
         if inv is LATER:
             return [Probe(inv, qkey, cid, dict(case), rng.choice([1, 12]), origin)]
+        if inv in (ROLES, MORE_ROLES):
+            case = role_case(case, rng)
+            if inv is MORE_ROLES:
+                name = rng.choice(list(ROLES_HELD))
+                return [Probe(inv, qkey, cid, case, (name, rng.choice(ROLES_HELD[name])), origin)]
+            role = ROLE_OF[qkey]
+            case[role] = rng.choice(ROLES_HELD[role])
+            others = tuple((f, rng.choice(vals)) for f, vals in ROLES_HELD.items()
+                           if f not in (role, NOT_BESIDE.get(role)))
+            return [Probe(inv, qkey, cid, case, others, origin)]
         return [Probe(inv, qkey, cid, dict(case), None, origin)]
 
     def say(self, line: str) -> None:
@@ -779,6 +911,7 @@ class Run:
             sp = probe.simplest_param(cur)
             if par != sp:
                 steps.append((cur, sp))
+            steps += [(cur, prm) for prm in probe.fewer_params(par)]
             if not steps:
                 break
             together = dict(cur)

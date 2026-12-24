@@ -12,10 +12,11 @@ circulars, statutes) the same question (tools/difffuzz_questions.py: the pay
 items, the salary components and the month's salary through the root's
 views, one per type; the rights and obligations through the provisions that
 speak to them, each type's answer its latest instrument that answers), and
-lays the answers side by side. Instruments of one type are never set against
-each other. A case where two types that answered give different answers is a
-DISAGREEMENT; the root's weighed answer is shown beside them and never
-counted. A disagreement every pair of which data/difffuzz-expected.toml
+lays the answers side by side, one answer a type; the instruments of one type
+are set against each other by tools/difffuzz_within.py. A case where two types
+that answered give different answers is a DISAGREEMENT; the root's weighed
+answer is shown beside them and not counted, but on a right where the types
+agree and it is another. A disagreement every pair of which data/difffuzz-expected.toml
 names, a difference the law expects because one type governs the other
 (tools/difffuzz_expected.py), is shown as EXPECTED, with its reason, and not
 counted either. For a teacher paid by the Ofek Hadash tables, the 3%, 2008
@@ -322,12 +323,11 @@ def render(source: Q.Source, case: dict, tag: str) -> tuple[list[str], str]:
     expression writes are hoisted to definitions named after `tag`."""
     recs = Q.collect_records()
     expr = source.expr(case)
-    defs = []
-    for j, rec in enumerate(recs):
-        name = f"`fuzz record {tag} {j}`"
-        defs.append(f"{name} MEANS\n    {rec}")
-        expr = expr.replace(f"`fuzz record @{j}`", name)
-    return defs, expr
+
+    def named(text: str) -> str:  # a record may hold another
+        return re.sub(r"`fuzz record @(\d+)`", lambda m: f"`fuzz record {tag} {m.group(1)}`", text)
+
+    return [f"`fuzz record {tag} {j}` MEANS\n    {named(rec)}" for j, rec in enumerate(recs)], named(expr)
 
 
 def salary_job(cases: list[tuple[str, dict]], wanted: list[tuple[Q.Question, Q.Source]], name: str) -> Job:
@@ -439,9 +439,22 @@ class Row:
         keys = {self.answers[s.key].key for s in live if self.answers[s.key].answered}
         if len(keys) > 1:
             return "expected" if self.expected(q) else "disagree"
+        if self.root_alone(q):
+            return "disagree"
         if any(self.answers[s.key].error for s in live):
             return "error"
         return "agree" if keys else "silent"
+
+    def root_alone(self, q: Q.Question) -> bool:
+        """The types that answered a right agree, and the question root's
+        answer is none of theirs: it chooses among them, so it has nothing
+        to say that no type says. (The salary root's answer is one of its
+        views' by construction, or a sum of several items' and so of none.)"""
+        if q.area == "salary":
+            return False
+        by_type, weighed = self._typed(q)
+        return (weighed is not None and weighed is not E.NO_ROOT
+                and len(set(by_type.values())) == 1 and weighed not in by_type.values())
 
     def expected(self, q: Q.Question) -> list[E.Entry] | None:
         """The expected list's entries that explain this case's differences,

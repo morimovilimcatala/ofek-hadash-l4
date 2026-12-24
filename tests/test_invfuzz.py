@@ -1,6 +1,7 @@
 """tools/invfuzz.py's own logic: which cases a probe asks, when a check
 holds, fails or is excepted, and that the plan names questions that exist.
 The L4 is not run here; `make invfuzz` runs it."""
+import random
 import sys
 import tempfile
 import unittest
@@ -80,6 +81,28 @@ class Asks(unittest.TestCase):
         asks = self.probe(I.POSITION, "monthly-salary", case, 0.5).asks()
         self.assertFalse(asks["p"][1]["is a deputy"])
         self.assertEqual(asks["p'"][1]["position fraction"], 0.5)
+
+    def test_a_role_alone_and_beside_every_other(self):
+        run = I.Run(seed=3, n=6, only="roles", bounds=False, exceptions=())
+        self.assertEqual({p.qkey for p in run.probes}, set(I.ROLE_OF))
+        for p in run.probes:
+            role, (alone, beside) = I.ROLE_OF[p.qkey], (c for _, c in p.asks().values())
+            self.assertEqual(alone[role], beside[role])
+            self.assertTrue(alone[role])
+            self.assertFalse(any(alone[f] for f in I.ROLES_HELD if f != role))
+            others = {f for f in I.ROLES_HELD if f not in (role, I.NOT_BESIDE.get(role))}
+            self.assertEqual({f for f in I.ROLES_HELD if beside[f]} - {role}, others)
+
+    def test_one_more_role_or_intern(self):
+        q = I.ROLE_TOTAL
+        for param, before, after in (((I.MENTOR, 5), 4, 5), ((I.GRADE, True), False, True)):
+            asks = self.probe(I.MORE_ROLES, q.key, q.simplest(), param).asks()
+            self.assertEqual((asks["fewer"][1][param[0]], asks["one more"][1][param[0]]), (before, after))
+
+    def test_mentors_have_up_to_six_interns(self):
+        interns = I.field_of(I.questions()["monthly-salary"], I.MENTOR)
+        self.assertEqual({interns.draw(random.Random(n)) for n in range(200)}, set(range(7)))
+        self.assertEqual(max(I.ROLES_HELD[I.MENTOR]), 6)
 
     def test_add_months(self):
         self.assertEqual(I.add_months(date(2025, 11, 1), 3), date(2026, 2, 1))
@@ -163,6 +186,22 @@ class Checks(unittest.TestCase):
         self.assertEqual(I.check(p, "s", answers(case={"s": "-1"})).verdict, "fails")
         self.assertEqual(I.check(p, "s", answers(case={"s": "0"})).verdict, "holds")
         self.assertEqual(I.check(p, "s", answers(case={"s": "NOTHING"})).verdict, "silent")
+
+    def test_a_role_beside_others(self):
+        q = I.questions()[I.ROLE_QUESTIONS[I.MENTOR].key]
+        p = I.Probe(I.ROLES, q.key, "#0", q.simplest(), ((I.COORDINATOR, True),))
+        k = p.sources()[0].key
+        for alone, beside, want in (("100", "100", "holds"), ("100", "0", "fails"), ("0", "100", "fails"),
+                                    ("NOTHING", "NOTHING", "silent"), ("100", "NOTHING", "fails")):
+            got = answers(alone={k: alone}, beside={k: beside})
+            self.assertEqual(I.check(p, k, got).verdict, want, (alone, beside))
+
+    def test_one_more_role_never_lowers_the_total(self):
+        q = I.ROLE_TOTAL
+        p = I.Probe(I.MORE_ROLES, q.key, "#0", q.simplest(), (I.MENTOR, 6))
+        k = p.sources()[0].key
+        for fewer, more, want in (("100", "100", "holds"), ("100", "150", "holds"), ("100", "99", "fails")):
+            self.assertEqual(I.check(p, k, answers(fewer={k: fewer}, **{"one more": {k: more}})).verdict, want)
 
     def test_an_error_is_reported(self):
         p = I.Probe(I.NONNEG, "notice", "#0", {}, None)

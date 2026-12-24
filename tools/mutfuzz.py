@@ -8,14 +8,17 @@
 It makes one small mistake at a time in a copy of an instrument's L4 (a
 number one higher, a comparison that lets its bound in or keeps it out),
 answers the fuzzers' own cases with the changed copy, and asks whether
-the diff fuzz (tools/difffuzz.py) would now show a new disagreement, or
-the invariant fuzz (tools/invfuzz.py) a new failure. Each change ends as
-one of:
+the diff fuzz (tools/difffuzz.py) would now show a new disagreement, the
+comparison within a document type (tools/difffuzz_within.py) an instrument
+that departs from its type, or the invariant fuzz (tools/invfuzz.py) a new
+failure. Each change ends as one of:
 
-  caught by both / caught by the diff fuzz / caught by the invariant fuzz
-  missed       a document type's answer changed and neither fuzzer noticed
+  caught by …  the diff fuzz, the within-type check, the invariant fuzz, or
+               several of them
+  missed       a document type's answer changed and nothing noticed
   hidden       the instrument's answer changed, but another instrument of
-               its type answers first, so neither fuzzer can see it
+               its type answers first, so no type's answer moved, and the
+               within-type check did not notice either
   not reached  no case the fuzzers draw reaches the changed line, though
                some value of the question's facts does
   out of reach no value of the question's facts reaches it (a value the
@@ -23,9 +26,11 @@ one of:
   broken       the changed copy does not compile (not counted)
 
 "missed", "hidden" and "not reached" are where the fuzzers are blind: the
-first needs a check that would see the changed answer, the second a
-comparison of the instruments within a type, the third a case that reaches
-the line. Only the rights are changed: a salary question reads the
+first two need a check that would see the changed answer, the third a case
+that reaches the line. Where a question root answers the question too (the
+dismissal ones), it is asked again with the changed module, since it reads
+it. `--without-within` counts as the check stood before the within-type
+comparison. Only the rights are changed: a salary question reads the
 root, which takes minutes to load, once a change.
 
 The changes are made only in definitions the question's expression reaches
@@ -53,6 +58,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import difffuzz as D  # noqa: E402
 import difffuzz_questions as Q  # noqa: E402
+import difffuzz_within as W  # noqa: E402
 import invfuzz as I  # noqa: E402
 
 ROOT = D.ROOT
@@ -263,6 +269,10 @@ def STATE() -> str:
 
 # ---------------------------------------------------------- noticing
 
+# What a change makes the sources answer: source -> case -> answer.
+Changed = dict[str, dict[str, D.Answer]]
+
+
 class Baseline:
     """One question's cases and answers as the two fuzzers see them now."""
 
@@ -289,37 +299,45 @@ class Baseline:
                 self.before.setdefault(d, {}).update(ans)
 
     def members(self, row: D.Row) -> dict[str, D.Answer]:
-        keys = {m.key for s in self.q.sources for m in s.members}
+        keys = {m.key for m in self.q.asked()}
         return {k: v for k, v in row.answers.items() if k in keys}
 
-    def sides(self, d: str, skey: str | None = None, a: D.Answer | None = None) -> dict[str, Any]:
+    def sides(self, d: str, got: Changed | None = None) -> dict[str, Any]:
         """Each document type's answer to a case: its first instrument that
-        answers, as the diff fuzz picks it (D.by_type)."""
+        answers, as the diff fuzz picks it (D.by_type); and the root's own,
+        where a question root answers it."""
         ans = dict(self.before.get(d, {}))
-        if skey is not None:
-            ans[skey] = a
-        if any(m.key not in ans for s in self.q.sources for m in s.members):
+        for skey, by_case in (got or {}).items():
+            if d in by_case:
+                ans[skey] = by_case[d]
+        if any(m.key not in ans for m in self.q.asked()):
             return {}
         D.by_type(self.q, ans)
         return {s.key: ans[s.key].raw for s in self.q.sources if s.key in ans}
 
-    def surfaces(self, skey: str, got: dict[str, D.Answer]) -> list[str]:
+    def surfaces(self, got: Changed) -> list[str]:
         """The cases where the change reaches a document type's answer."""
-        return [d for d, a in got.items() if self.sides(d) and self.sides(d) != self.sides(d, skey, a)]
+        cases = {d for by_case in got.values() for d in by_case}
+        return [d for d in cases if self.sides(d) and self.sides(d) != self.sides(d, got)]
 
-    def diff_notices(self, skey: str, got: dict[str, D.Answer]) -> list[str]:
+    def changed_rows(self, got: Changed) -> list[tuple[D.Row, dict[str, D.Answer]]]:
+        """The diff fuzz's cases the change moves an answer of, with the
+        answers they now get."""
+        out = []
+        for r in self.diff.rows[self.q.key]:
+            d, ans = I.digest(r.case), self.members(r)
+            new = {k: by_case[d] for k, by_case in got.items()
+                   if d in by_case and k in ans and ans[k].raw != by_case[d].raw}
+            if new:
+                out.append((r, {**ans, **new}))
+        return out
+
+    def diff_notices(self, got: Changed) -> list[str]:
         """The tries the diff fuzz would now show differently: a disagreement
         that appears or goes, or a disagreement it already shows that now
         shows the changed number."""
         out = []
-        for r in self.diff.rows[self.q.key]:
-            d = I.digest(r.case)
-            if d not in got:
-                continue
-            ans = self.members(r)
-            if skey not in ans or ans[skey].raw == got[d].raw:
-                continue
-            ans[skey] = got[d]
+        for r, ans in self.changed_rows(got):
             new = D.Row(r.cid, r.case, ans)
             D.by_type(self.q, new.answers, new.chosen)
             was, now = r.verdict(self.q), new.verdict(self.q)
@@ -329,14 +347,24 @@ class Baseline:
                 out.append(r.cid)
         return out
 
-    def inv_notices(self, skey: str, got: dict[str, D.Answer]) -> list[str]:
+    def within_notices(self, got: Changed) -> list[str]:
+        """The tries where an instrument now departs from its type."""
+        out = []
+        for r, ans in self.changed_rows(got):
+            was = {v.member.key for v in W.bad(self.q, r.case, r.answers)}
+            if any(v.member.key not in was for v in W.bad(self.q, r.case, ans)):
+                out.append(r.cid)
+        return out
+
+    def inv_notices(self, got: Changed) -> list[str]:
         """The tries whose rule would now fail where it did not."""
         saved = {}
-        for d, a in got.items():
-            k = (self.q.key, d)
-            if k in self.inv.answers and skey in self.inv.answers[k]:
-                saved[k] = self.inv.answers[k]
-                self.inv.answers[k] = dict(self.inv.answers[k], **{skey: a})
+        for skey, by_case in got.items():
+            for d, a in by_case.items():
+                k = (self.q.key, d)
+                if k in self.inv.answers and skey in self.inv.answers[k]:
+                    saved.setdefault(k, self.inv.answers[k])
+                    self.inv.answers[k] = dict(self.inv.answers[k], **{skey: a})
         try:
             out = []
             for p in self.inv.probes:
@@ -347,6 +375,14 @@ class Baseline:
             return out
         finally:
             self.inv.answers.update(saved)
+
+
+CAUGHT = "the diff fuzz", "the within-type check", "the invariant fuzz"
+
+
+def outcome(diff: list, within: list, inv: list, surfaces: bool) -> str:
+    by = [name for name, hits in zip(CAUGHT, (diff, within, inv)) if hits]
+    return "caught by " + " and ".join(by) if by else "missed" if surfaces else "hidden"
 
 
 def run(args: argparse.Namespace) -> list[Mutant]:
@@ -362,7 +398,8 @@ def run(args: argparse.Namespace) -> list[Mutant]:
                 text = lean_text(s.module)
             except OSError:
                 continue
-            here = sites(text, reached(text, s.expr(q.simplest())))
+            defs, expr = D.render(s, q.simplest(), "x")
+            here = sites(text, reached(text, "\n".join([*defs, expr])))
             for site in rng.sample(here, min(args.m, len(here))):
                 mutants.append((Mutant(q.key, s.key, s.label, s.module, site[0] + 1, site[3], site[4],
                                        apply(text, site)), base, s))
@@ -373,6 +410,10 @@ def run(args: argparse.Namespace) -> list[Mutant]:
     def one(item: tuple[Mutant, Baseline, Q.Source]) -> None:
         m, base, s = item
         got = answer(m, base.q, s, base.cases)
+        changed: Changed = {s.key: got}
+        for root in base.q.sources:
+            if root.governs and root is not s:  # it reads the changed module
+                changed[root.key] = answer(m, base.q, root, base.cases)
         errors = [a.error for a in got.values() if a.error]
         if errors and len(errors) == len(got):
             m.outcome, m.detail = "broken", errors[0][:160]
@@ -396,19 +437,15 @@ def run(args: argparse.Namespace) -> list[Mutant]:
                 else:
                     m.outcome = "out of reach"
                     m.detail = "no value of the facts the question asks changes the answer"
-            elif not base.surfaces(s.key, got):
-                m.outcome = "hidden"
-                c = base.cases[moved[0]]
-                m.detail = (f"{len(moved)} of {len(got)} answers changed, but another instrument of its "
-                            "type answers first, so no type's answer moved")
             else:
-                diff, inv = base.diff_notices(s.key, got), base.inv_notices(s.key, got)
-                m.outcome = ("caught by both" if diff and inv else "caught by the diff fuzz" if diff
-                             else "caught by the invariant fuzz" if inv else "missed")
+                surfaces = bool(base.surfaces(changed))
+                m.outcome = outcome(base.diff_notices(changed), base.within_notices(changed) if args.within else [],
+                                    base.inv_notices(changed), surfaces)
                 c = base.cases[moved[0]]
                 m.detail = (f"{len(moved)} of {len(got)} answers changed, e.g. "
                             f"{was[moved[0]].show()} → {got[moved[0]].show()} at "
-                            + ("; ".join(D.diff_facts(base.q, c)) or "the simplest case"))
+                            + ("; ".join(D.diff_facts(base.q, c)) or "the simplest case")
+                            + ("" if surfaces else "; another instrument of its type answers first"))
         with lock:
             done[0] += 1
             print(f"[{done[0]}/{len(mutants)}] {m.where()} {m.what()}: {m.outcome}", flush=True)
@@ -418,7 +455,7 @@ def run(args: argparse.Namespace) -> list[Mutant]:
     return [m for m, _, _ in mutants]
 
 
-ORDER = ["missed", "hidden", "not reached", "out of reach", "caught by the diff fuzz", "caught by the invariant fuzz", "caught by both", "broken"]
+ORDER = ["missed", "hidden", "not reached", "out of reach"]
 
 
 def markdown(ms: list[Mutant], seed: int) -> str:
@@ -441,11 +478,11 @@ def markdown(ms: list[Mutant], seed: int) -> str:
         lines.append(f"| {qk} | {len(xs)} | {sum(x.outcome.startswith('caught') for x in xs)} | "
                      f"{sum(x.outcome == 'missed' for x in xs)} | {sum(x.outcome == 'hidden' for x in xs)} | "
                      f"{sum(x.outcome == 'not reached' for x in xs)} |")
-    for outcome in ORDER:
-        xs = [m for m in ms if m.outcome == outcome]
+    for kind in [*ORDER, *sorted({m.outcome for m in ms} - {*ORDER, "broken"}), "broken"]:
+        xs = [m for m in ms if m.outcome == kind]
         if not xs:
             continue
-        lines += ["", f"## {outcome} ({len(xs)})", "", "| question | instrument | where | change | what happened |",
+        lines += ["", f"## {kind} ({len(xs)})", "", "| question | instrument | where | change | what happened |",
                   "|---|---|---|---|---|"]
         for m in xs:
             lines.append(f"| {m.question} | {m.label} | {m.where()} | {m.what()} | {m.detail} |")
@@ -459,6 +496,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-m", type=int, default=6, help="changes tried in each instrument")
     ap.add_argument("--only", default="all", help="all, or one rights question's key")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--without-within", dest="within", action="store_false",
+                    help="leave the within-type comparison out of the count")
     ap.add_argument("--no-bounds", dest="bounds", action="store_false",
                     help="random cases only: leave out the boundary cases `l4 coverage` finds")
     args = ap.parse_args(argv)
