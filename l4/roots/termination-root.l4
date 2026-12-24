@@ -9,9 +9,11 @@
 -- the procedure section §1.28 names for each stage (§3.5, which §2.1.5
 -- applies to kindergartens too; §5.5; §6.5; §7.3.4 and §7.6.4 for the
 -- management posts), the Oz agreement's §49 and annex ה' for a
--- permanent Oz teacher dismissed for pedagogical reasons, and the two
--- statutes whose floors apply: the Advance Notice Law (days of notice) and
--- the Severance Pay Law (§12's amount, §31: the larger governs).
+-- permanent Oz teacher dismissed for pedagogical reasons, and the three
+-- statutes whose floors apply: the Women's Work Law (§9: what bars a
+-- dismissal, where §1.28 restates less of it), the Advance Notice Law (days
+-- of notice) and the Severance Pay Law (§12's amount, §31: the larger
+-- governs).
 --
 -- Asked of every kind of instrument it gives the law's answer; asked of one
 -- kind (`the instruments asked`: the takanon, the agreements, the
@@ -28,6 +30,7 @@ IMPORT `takanon-7-3`
 IMPORT `takanon-7-6`
 IMPORT `oz-founding-49`
 IMPORT `advance-notice-law`
+IMPORT `womens-work-law`
 IMPORT `severance-pay-law`
 
 § `שורש הפסקת העבודה — פיטורים`
@@ -58,6 +61,8 @@ DECLARE `termination case` HAS
     `last weekly wage`                     IS A NUMBER @desc for a wage-earner
     `years of service`                     IS A NUMBER @desc counted service, a part of a year as a fraction, all after 1.1.1964
     `protected`                            IS A `protected situation` @desc §1.28.2.1ט's facts (pregnancy, birth, fertility treatment)
+    `section 9's case`                     IS A `case under section 9` @desc which of the Women's Work Law's cases the dismissal falls in (`the case under section 9` tells it from the days since each absence)
+    `section 9(ה) covers the treatment`    IS A BOOLEAN @desc for one in fertility treatment (`section 9(ה) covers the treatment towards a birth`)
     `the instruments asked`                IS A `which instruments` TYPICALLY `every collection, with precedence` @desc every kind of instrument (the law's answer), or one kind alone (the takanon, the agreements, the circulars, the statutes), to compare what each says
 
 §§ `התשובה`
@@ -69,7 +74,7 @@ DECLARE `termination answer` HAS
     `the principal may sign`              IS A MAYBE BOOLEAN @desc §1.28.2.1א(1)
     `31 May is the last day for the notice` IS A MAYBE BOOLEAN @desc §1.28.2.1ג
     `the notice is in time`               IS A MAYBE BOOLEAN @desc by 31 May where that deadline applies
-    `the dismissal is barred`             IS A MAYBE BOOLEAN @desc §1.28.2.1ט, which brings in the Women's Employment Law
+    `the dismissal is barred`             IS A MAYBE BOOLEAN @desc §1.28.2.1ט (the takanon), the Women's Work Law §9 (the statutes); every kind: barred where either bars it
     `the next step for a tenured primary teacher` IS A MAYBE `council outcome` @desc §3.5ב.3, for a primary or kindergarten teacher (§2.1.5); nothing outside that case
     `may be proposed for dismissal`       IS A MAYBE BOOLEAN @desc a tenured teacher dismissed for pedagogical reasons, by the stage's rule: §3.5ב.6 (primary, and kindergarten by §2.1.5), §5.5(3)(ג) (middle), §6.5.12(א) (post-primary); a warning first in each; nothing elsewhere
     `who may remove from the management post` IS A MAYBE `removal from a management post` @desc §7.3.4(3)-(5) for a deputy, §7.6.4(17) for a principal; nothing outside the management posts
@@ -236,7 +241,7 @@ DECIDE `what the instruments asked leave unanswered for` c IS
     CONSIDER c's `the instruments asked`
     WHEN `the circulars alone` THEN LIST "no circular on dismissal is composed here"
     WHEN `the agreements alone` THEN LIST "the agreements composed here (Oz §49) set only the procedure; deadlines, signers, notice and severance are the takanon's and the statutes'"
-    WHEN `the statutes alone` THEN LIST "the statutes composed here set only the notice and the severance; the procedure is the takanon's and the agreements'"
+    WHEN `the statutes alone` THEN LIST "the statutes composed here set only the bars, the notice and the severance; the procedure is the takanon's and the agreements'"
     OTHERWISE `what is not composed for` c
 
 §§ `השאלה`
@@ -254,7 +259,12 @@ DECIDE `the dismissal under the law` c IS
         `the principal may sign`              IS `the takanon's` c (`the principal may dismiss` (`the §1.28 dismissal case of` c))
         `31 May is the last day for the notice` IS `the takanon's` c (`the 31 May deadline applies to` c)
         `the notice is in time`               IS `the takanon's` c ((NOT `the 31 May deadline applies to` c) OR c's `day of the dismissal notice` AT MOST `31 May`)
-        `the dismissal is barred`             IS `the takanon's` c (`the dismissal is barred` (c's `protected`))
+        `the dismissal is barred`             IS
+            CONSIDER c's `the instruments asked`
+            WHEN `every collection, with precedence` THEN JUST (`the takanon's bar` OR `the law's bar`)
+            WHEN `the takanon alone`                 THEN JUST `the takanon's bar`
+            WHEN `the statutes alone`                THEN JUST `the law's bar`
+            OTHERWISE NOTHING
         `the next step for a tenured primary teacher` IS
             IF `the takanon is asked for` c AND `a tenured primary teacher dismissed pedagogically` c
             THEN JUST (`the council's outcome` (c's `the council finds the work deficient`) (c's `already warned by the director-general`))
@@ -289,6 +299,18 @@ DECIDE `the dismissal under the law` c IS
             OTHERWISE NOTHING
         `not answered here`                   IS `what the instruments asked leave unanswered for` c
     WHERE
+        `the takanon's bar` MEANS `the dismissal is barred` (c's `protected`)
+        -- §1.28.2.1ט restates §9 and in two places protects less (45 days
+        -- after the leave where §9 has 60, a first or second child where §9
+        -- counts two births by treatment: F-1.28-g, F-1.28-h). The law is a
+        -- floor (instruments.statute-floor) and keeps what the takanon
+        -- gives beyond it (its §23).
+        `the law's bar` MEANS
+            `section 9 limits the dismissal`
+                (c's `section 9's case`)
+                (c's `protected`'s `months with this employer`)
+                (c's `section 9(ה) covers the treatment`)
+                (c's `protected`'s `has the minister of labour's permit`)
         `the law's days` MEANS
             `days of notice the Advance Notice Law asks for a dismissal` (`the Advance Notice Law's employee` c) (c's `months of work completed`)
         `the takanon's days` MEANS `1 September of the termination root` MINUS c's `day of the dismissal notice`

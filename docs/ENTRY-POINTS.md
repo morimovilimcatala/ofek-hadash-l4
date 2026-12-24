@@ -88,7 +88,8 @@ first:
 Oz agreement, the ground, tenure, the warning, the notice day, the service
 and the pay, the protected situations) and answers: the procedure's
 sections, who may sign, the 31 May deadline and whether the notice meets
-it, whether the Women's Employment Law bars it, the next step for a tenured
+it, whether takanon §1.28 or the
+Women's Work Law §9 bars it, the next step for a tenured
 primary teacher (§3.5), the days of notice the Advance Notice Law asks
 against the days the takanon gives, and the severance owed (takanon §1.28
 against the Severance Pay Law §12, the larger governing); asked of one
