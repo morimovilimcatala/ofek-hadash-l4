@@ -51,7 +51,11 @@ calls run past the bound depends on the machine and on how many files are
 re-hunted together, so totals drifted on the runner with no finding moving.
 data/hunt-record.json holds, for every file and hunter, the counts that
 file adds to the totals below, or "timeout" where the call ran past the
-bound, from a whole run on a four-core container with the binary CI uses.
+bound, from a whole run on a four-core container with the binary CI uses
+and the z3 it installs: since l4 3428b30 coverage's buckets proved
+impossible depend on the solver's version (MMS-937; ubuntu-26.04's z3 is
+4.13.3, an ubuntu-24.04 container's apt has 4.8.12, and pip's
+z3-solver==4.13.3.0 puts the runner's on PATH).
 A run, here or on the runner, must find exactly what the record says for
 every file and hunter that neither it nor the record timed out on; one
 either side timed out on is not compared, and --compare names them.
