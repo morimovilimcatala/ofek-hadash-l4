@@ -83,7 +83,7 @@ TAB = "מקורות סותרים"
 
 TYPE = {"agreement": "הסכם קיבוצי", "circular": "חוזר", "letter": "מכתב", "takanon": "תקנון",
         "qa": "שאלות ותשובות", "table": "טבלת שכר", "law": "חוק",
-        "payslip": "תלוש", "simulator": "סימולטור"}
+        "procedure": "נוהל שיבוץ", "payslip": "תלוש", "simulator": "סימולטור"}
 # the sources that say what is PAID, not what the law is: no page of theirs is
 # quoted or pictured, and each says whether it pays what the governing rule gives
 PAYING = ("payslip", "simulator")
@@ -186,7 +186,7 @@ def row_grades() -> dict[tuple[str, str, str], dict]:
 # has its own page, סתירה in finding means equal power"). Two circulars, or a
 # document against itself, are of equal power and stay findings. A document
 # that gives less than a statute is the same: the statute is stronger.
-CROSS_RANK = ("agreement", "letter", "qa", "takanon", "law")
+CROSS_RANK = ("agreement", "procedure", "letter", "qa", "takanon", "law")
 
 
 def homes(data: dict | None) -> dict[str, str]:
@@ -219,7 +219,7 @@ NOT_IN_ROOT = {
                "נסוג מפני ההסכם. לכן ההסכם קובע, וההבדל שבכרטיס נשאר בין הטקסטים בלבד; הכרטיס כתוב ביד.",
 }
 # the kinds of side the root weighs: what its collection roots register
-WEIGHED = ("takanon", "agreement", "circular")
+WEIGHED = ("takanon", "agreement", "circular", "procedure")
 
 # Where a row the root generates sits on the page, by the rule that settles
 # it (l4/roots/precedence.l4): the takanon against an agreement or a circular,
@@ -233,6 +233,7 @@ RULE_GROUP = {
     "מבוא התקנון: חוזר מאוחר יותר גובר": "takanon",
     "מבוא התקנון: אף מסמך שגובר על התקנון אינו מדבר": "takanon",
     "חוזר אינו גובר על ההסכם שהוא מבצע": "agreement",
+    "נוהל של המשרד אינו גובר על ההסכם שהוא מבצע": "procedure",
     "חוק הסכמים קיבוציים, סעיף 22: תנאי לטובת העובד עומד": "agreement",
     "חוק הסכמים קיבוציים, סעיף 23: ההוראה שלטובת העובד": "agreements",
     "חוק הסכמים קיבוציים, סעיף 19: ההסכם המאוחר בין אותם צדדים באותו עניין מחליף את המוקדם": "agreements",
@@ -291,7 +292,8 @@ def instruments() -> dict[str, tuple[str, str]]:
     import roots
     out: dict[str, tuple[str, str]] = {}
     for module, kind in (("takanon-root", "takanon"), ("agreements-root", "agreement"),
-                         ("circulars-root", "circular"), ("statutes-root", "law")):
+                         ("circulars-root", "circular"),
+                         ("procedures-root", "procedure"), ("statutes-root", "law")):
         for m, t in roots.registered(module):
             out.setdefault(m, (t, kind))
     return out
@@ -327,7 +329,8 @@ def cards(data: dict, rows: list[dict] | None) -> list[tuple[dict, dict | None]]
 
 def crops(data: dict) -> list[str]:
     """Every crop file the page shows, for the build to copy."""
-    out = [i["file"] for c in data["items"] for s in c["sides"] for i in s.get("images", [])]
+    out = [i["file"] for c in data["items"] for s in c["sides"] + c.get("other_scope", [])
+           for i in s.get("images", [])]
     out += [r["image"]["file"] for r in data["rules"].values() if r.get("image")]
     return out
 
@@ -375,6 +378,22 @@ def side_html(s: dict, *, clause_link, src) -> str:
             f'<b>{esc(s["label"])}</b></p><p class="cx-says">{esc(s["says"])}</p>{pic}'
             f'<blockquote class="cx-quote" lang="he" dir="rtl">{esc(s["quote"])}</blockquote>'
             f'<p class="cx-where">{lab}</p></div>')
+
+
+def scope_html(c: dict, *, clause_link, src, prose) -> str:
+    """A document that sets the same matter for OTHER people (`other_scope`):
+    shown on the card so a reader does not take it for a side, with whom it
+    reaches. Not a side: no case has both its answer and the sides'."""
+    out = ""
+    for s in c.get("other_scope", []):
+        href, label = clause_link(s["doc"], s["key"])
+        lab = f'<a href="{esc(href)}">{label}</a>' if href else label
+        pic = "".join(figure(i, s["quote"], src(i["file"])) for i in s.get("images", []))
+        out += (f'<div class="cx-side cx-scope"><h4>אוכלוסייה אחרת, לא צד בסתירה</h4>'
+                f'<p class="cx-who"><b>{esc(s["label"])}</b></p><p>{prose(s["says"])}</p>{pic}'
+                f'<blockquote class="cx-quote" lang="he" dir="rtl">{esc(s["quote"])}</blockquote>'
+                f'<p class="cx-where">{lab}</p></div>')
+    return out
 
 
 def rule_html(r: dict, note: str, *, prose, src) -> str:
@@ -579,6 +598,7 @@ def card(c: dict, rules: dict, *, prose, clause_link, finding_ids, src, evidence
             + sevwhy_html(c, prose=prose) + silent
             # what a departing payment means for a teacher (the client: "a משמעות section")
             + (f'<div class="cx-mean"><h4>משמעות</h4><p>{prose(c["meaning"])}</p></div>' if c.get("meaning") else "")
+            + scope_html(c, clause_link=clause_link, src=src, prose=prose)
             + (root_html(row, inst or {}, root_href) if row else "")
             + (f'<p class="cx-noroot">{esc(NOT_IN_ROOT[c["not_in_root"]])}</p>'
                if c.get("not_in_root") in NOT_IN_ROOT else "")

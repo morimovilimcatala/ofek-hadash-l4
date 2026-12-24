@@ -26,6 +26,9 @@ DATA = json.loads(contradictions.DATA.read_text(encoding="utf-8"))
 # that says what is PAID (a payslip, the simulator) is neither.
 SIDES = [(c, s) for c in DATA["items"] for s in c["sides"]
          if s["type"] not in contradictions.PAYING]
+# a document that sets the same matter for other people: shown beside the
+# sides, never as one of them, and held to the corpus and its crop the same way
+OTHER_SCOPE = [(c, s) for c in DATA["items"] for s in c.get("other_scope", [])]
 PAYING = [(c, s) for c in DATA["items"] for s in c["sides"]
           if s["type"] in contradictions.PAYING]
 # documents the corpus published after the vendored snapshot (corpus/SOURCE.toml);
@@ -50,7 +53,7 @@ def png_size(path: Path) -> tuple[int, int]:
 class EverySideQuotesTheCorpus(unittest.TestCase):
 
     def test_the_quote_is_the_row_it_names(self):
-        for c, s in SIDES:
+        for c, s in SIDES + OTHER_SCOPE:
             if s.get("law"):
                 continue  # quoted from the pinned statute: the next test
             if s["doc"] in NOT_VENDORED:
@@ -93,6 +96,24 @@ class EverySideQuotesTheCorpus(unittest.TestCase):
                 docs = [s.get("doc") or s["label"] for s in c["sides"]]
                 self.assertEqual(len(docs), len(set(docs)))
                 self.assertTrue(any(s["type"] not in contradictions.PAYING for s in c["sides"]))
+
+
+class AnotherPopulationIsNoSide(unittest.TestCase):
+    """A Ministry staffing procedure sets the allowances of State employees;
+    an owners' circular those of the owners' own schools. Where the two
+    differ the card says whose rule each is, and no side is added: the
+    contradiction is each one's with the agreement."""
+
+    def test_it_names_a_document_that_is_not_a_side(self):
+        self.assertTrue(OTHER_SCOPE)
+        for c, s in OTHER_SCOPE:
+            with self.subTest(item=c["id"]):
+                self.assertNotIn(s["doc"], [x.get("doc") for x in c["sides"]])
+
+    def test_no_card_sets_a_procedure_against_a_circular(self):
+        for c in DATA["items"]:
+            with self.subTest(item=c["id"]):
+                self.assertFalse({"procedure", "circular"} <= {s["type"] for s in c["sides"]})
 
 
 def doc_of(module: str) -> str | None:
@@ -239,7 +260,7 @@ class TheRootIsTheSource(unittest.TestCase):
 class EveryCropIsItsFile(unittest.TestCase):
 
     def test_each_crop_exists_at_the_size_the_data_says(self):
-        imgs = [i for _, s in SIDES for i in s.get("images", [])] + [
+        imgs = [i for _, s in SIDES + OTHER_SCOPE for i in s.get("images", [])] + [
             r["image"] for r in DATA["rules"].values() if r.get("image")]
         self.assertTrue(imgs)
         for i in imgs:
@@ -250,7 +271,7 @@ class EveryCropIsItsFile(unittest.TestCase):
                     self.assertTrue(0 <= m[0] < m[2] <= 1 and 0 <= m[1] < m[3] <= 1.01, m)
 
     def test_every_side_has_a_picture(self):
-        for c, s in SIDES:
+        for c, s in SIDES + OTHER_SCOPE:
             if s.get("law"):
                 continue  # a statute's words are its pinned text, linked to its page
             with self.subTest(item=c["id"]):

@@ -218,7 +218,16 @@ all the files to give one answer", and disagreements raised as errors.
   `its ruling`, by the collection's own rule. `l4/roots/takanon-root.l4` (one
   provision speaks), `agreements-root.l4` (§23, the provision in the
   employee's favour) and `circulars-root.l4` (the later circular over the
-  earlier, `precedence.later-circular`). The agreements' root holds one root
+  earlier, `precedence.later-circular`), and `procedures-root.l4` (MMS-947),
+  the Ministry's yearly staffing procedures: a collection of their own,
+  neither agreements nor owners' circulars. A procedure reaches State
+  employees and owners' employees on loan to an official junior high, so it
+  and a circular never speak to one case, and a difference between them is
+  one of population, not a contradiction; it never out-ranks an agreement
+  (`precedence.staffing-procedure`, a pick for the lawyer, MMS-948). The
+  procedures are encoded where they overlap the other collections, and
+  `tests/test_alignment.py`'s UNCITED holds how much of each is not encoded
+  yet. The agreements' root holds one root
   per family of agreements, as the corpus groups them (MMS-548):
   `ofek-hadash-root.l4`, `oz-latmura-root.l4`, `teachers-general-root.l4`
   and `framework-agreements-root.l4` (the client, 2026-11-15, MMS-538)
@@ -320,7 +329,8 @@ all the files to give one answer", and disagreements raised as errors.
   big for one run is checked in batches of its directives, each its own
   `l4 run` under GHC's compacting collector, their records merged
   (`BATCHED`: the salary root's tests, ~16 GB in one run at 7c8a28c, which
-  took GitHub's 16 GB runner down; under 8 GB a batch of 40, MMS-922). An 8 GB
+  took GitHub's 16 GB runner down; under 8 GB a batch of 40, MMS-922; and
+  the root's own, 13 GB in one run at 3428b30 with the procedures, MMS-947). An 8 GB
   container cannot hold the roots' tests at 2dfaca0; CI checks them.
   (At the old pin the root took ~21 GB and 25 minutes, and was checked on
   demand only; MMS-551.)

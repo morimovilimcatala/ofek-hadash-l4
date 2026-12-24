@@ -125,6 +125,7 @@ def collection_graph(graph: dict[Path, list[Path]]) -> tuple[dict[Path, list[Pat
     g = {k: list(v) for k, v in graph.items()}
     g[(lib / "circulars-root.l4").resolve()] += real(l4 / "circulars")
     g[(lib / "takanon-root.l4").resolve()] += real(l4 / "takanon")
+    g[(lib / "procedures-root.l4").resolve()] += real(l4 / "procedures")
     families = {d.name: d for d in sorted((l4 / "agreements").iterdir()) if d.is_dir()}
     roots = sorted(f.resolve() for f in lib.glob("*root.l4"))
     for name, d in families.items():
@@ -350,7 +351,7 @@ class AgreementsStandOnTheirOwnRules(unittest.TestCase):
         rel = target.relative_to(ROOT / "l4").parts
         if rel[0] == "shared":   # a module a collection shares is the collection's (MMS-776)
             rel = rel[1:]
-        if rel[0].startswith("circulars"):
+        if rel[0].startswith(("circulars", "procedures")):
             return True
         return rel[0] == "takanon" and target.name != "common.l4"
 

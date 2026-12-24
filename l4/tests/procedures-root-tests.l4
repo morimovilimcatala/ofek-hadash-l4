@@ -1,0 +1,183 @@
+-- Tests of the staffing procedures' root (l4/roots/procedures-root.l4). They
+-- sit beside it and not in it (the client, 2026-10-22: "assertions about a
+-- file should sit next to it, not be included in it"); the site shows them on
+-- its page. `make l4` checks procedures-root through this file, which imports
+-- it.
+--
+-- Beside the root's own questions this is the differential test of the
+-- procedures (MMS-947): the same teacher's question put to the staffing
+-- procedure, to the agreement and to the circular to the owning bodies of the
+-- same school year. Each edition's own file sets its whole table of roles
+-- against the agreements; here are the pay items all three speak to.
+
+IMPORT prelude
+IMPORT `procedures-root`
+IMPORT `base-agreement-39`
+IMPORT `2017-03-19_ofek-hadash_march-2017-amendment`
+IMPORT `2019-20_tashaf_01`
+IMPORT `2020-21_tashpa_01`
+IMPORT `2021-22_tashpab_02`
+IMPORT `2022-23_tashpag_02`
+IMPORT `2024-25_tashpah_01`
+IMPORT `2025-26_tashpo_01`
+
+§ `בדיקות שורש נוהלי השיבוץ`
+
+-- What the site's page of this root lists (tools/roots.py): each
+-- instrument it includes, its module and its name.
+#EVAL map (GIVEN i YIELD CONCAT i's `module`, " | ", i's `title`) `the staffing procedures' instruments`
+
+#ASSERT count `the staffing procedures' instruments` EQUALS 8
+#ASSERT count (nub (map (GIVEN i YIELD i's `module`) `the staffing procedures' instruments`)) EQUALS 8
+#ASSERT all (GIVEN i YIELD i's `kind` EQUALS `a Ministry of Education procedure` AND null (i's `signed by`)) `the staffing procedures' instruments`
+
+§§ `המקרים`
+
+-- A teacher of a primary or special-education school who heads the junior
+-- division, coordinates the curriculum, mentors interns or holds three
+-- roles, on the site's example of a combined salary, 11,387.80; off the
+-- reform's tables, so that the Ofek 2022 supplement does not enter and the
+-- shares can be read straight off the amounts.
+GIVEN `salary month` IS A DATE
+      employer IS A `the teacher's employer`
+      school IS A `the kind of school in the case`
+      interns IS A NUMBER
+      approved IS A BOOLEAN
+GIVETH A `teaching case`
+DECIDE `a role holder of the procedures' tests` `salary month` employer school interns approved IS
+    `teaching case` WITH
+        `the salary month`                IS `salary month`
+        `employer`                        IS employer
+        `in post-primary education`       IS FALSE
+        `in the upper division`           IS FALSE
+        `represented by the secondary teachers' organisation` IS FALSE
+        `in a population whose 5% step was put off` IS FALSE
+        `combined salary today`           IS 11387.80
+        `supplement 2001 today`           IS 0
+        `supplement 2008 today`           IS 0
+        `combined salary in December 2007` IS 0
+        `supplement 2001 in December 2007` IS 0
+        `the kind of school`               IS school
+        `holds the pedagogical coordinator's role` IS TRUE
+        `the interns the teacher mentors`  IS interns
+        `heads the junior division`        IS TRUE
+        `coordinates a grade`              IS FALSE
+        `is a deputy`                      IS FALSE
+        `heads a kindergarten`             IS FALSE
+        `the classes in each grade`        IS 4
+        `the roles the teacher holds`      IS 3
+        `a further role approved by the district manager` IS approved
+        `paid by the Ofek Hadash tables`  IS FALSE
+        `the post in the reform`          IS `a teacher in the tables`
+        `the education`                   IS `with a first degree`
+        `the seniority the tables count`  IS 0
+        `the grade in the tables`         IS 0
+        `the school's complexity level`   IS 0
+
+GIVEN y IS A NUMBER
+GIVETH A `teaching case`
+DECIDE `a State teacher in the year from` y IS
+    `a role holder of the procedures' tests` (DATE_FROM_DMY 1 9 y) `employed by the State` `another school` 4 TRUE
+
+GIVEN y IS A NUMBER
+GIVETH A `teaching case`
+DECIDE `an owner's special-education teacher in the year from` y IS
+    `a role holder of the procedures' tests` (DATE_FROM_DMY 1 9 y) `employed by another owning body` `a recognised unofficial special-education school` 4 TRUE
+
+GIVEN i IS A `pay item`, c IS A `teaching case`
+GIVETH A LIST OF NUMBER
+DECIDE `what the procedures say` i c IS
+    map (GIVEN x YIELD x's `answer`) (`the staffing procedures' claims on` i c)
+
+`the items the procedures speak to` MEANS
+    LIST `the pedagogical coordinator's allowance rate`, `the mentor's allowance rate`, `the junior-division head's allowance`, `the role allowances counted`
+
+§§ `מהדורה אחת לשנה, ושתיקה היכן שהמהדורה חסרה`
+
+-- One edition a year, and none for תשע"ז, תשע"ח and תשפ"ד, which the corpus
+-- does not hold. תשע"ט has no pedagogical coordinator yet.
+#ASSERT map (GIVEN y YIELD count (`the staffing procedures' claims on` `the junior-division head's allowance` (`a State teacher in the year from` y))) (LIST 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026) EQUALS (LIST 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1)
+#ASSERT null (`the staffing procedures' claims on` `the pedagogical coordinator's allowance rate` (`a State teacher in the year from` 2018))
+
+§§ `אוכלוסייה אחרת: למי הנוהל מדבר ולמי החוזר`
+
+-- The procedures say nothing of a teacher in an owner's own school, and the
+-- circulars to the owning bodies nothing of a State teacher: a figure that
+-- differs between the two is not two answers to one question.
+#ASSERT all (GIVEN y YIELD all (GIVEN i YIELD null (`the staffing procedures' claims on` i (`an owner's special-education teacher in the year from` y))) `the items the procedures speak to`) (LIST 2018, 2019, 2020, 2021, 2022, 2024, 2025, 2026)
+#ASSERT isNothing (`the junior-division head's allowance according to circular תשפ"ה/1` (`a State teacher in the year from` 2024))
+#ASSERT isNothing (`the junior-division head's allowance according to circular תשפ"ו/1` (`a State teacher in the year from` 2025))
+#ASSERT isNothing (`the pedagogical coordinator's rate according to circular תש"ף/1` (`a State teacher in the year from` 2019))
+#ASSERT isNothing (`the role allowances counted according to circular תשפ"ו/1` (`a State teacher in the year from` 2025))
+
+-- An owner's employee placed in an official junior high is the procedures'
+-- and not the circulars'.
+`an owner's teacher on loan to an official junior high` MEANS
+    `a role holder of the procedures' tests` (DATE_FROM_DMY 1 9 2024) `employed by another owning body` `an official junior high of a six-year school` 4 TRUE
+#ASSERT `what the procedures say` `the pedagogical coordinator's allowance rate` `an owner's teacher on loan to an official junior high` EQUALS (LIST 8%)
+#ASSERT isNothing (`the pedagogical coordinator's rate according to circular תשפ"ה/1` `an owner's teacher on loan to an official junior high`)
+
+§§ `גמול ניהול חטיבה צעירה`
+
+-- 13% of 11,387.80 to תשפ"ג; 20% from תשפ"ה, and the agreement of 19.10.2022
+-- the same figure on the same base in every year both speak.
+#ASSERT map (GIVEN y YIELD `what the procedures say` `the junior-division head's allowance` (`a State teacher in the year from` y)) (LIST 2018, 2022, 2024, 2025, 2026) EQUALS (LIST (LIST 1480.414), (LIST 1480.414), (LIST 2277.56), (LIST 2277.56), (LIST 2277.56))
+GIVEN y IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the procedure of the year pays the junior-division head as the agreement does` y IF
+    CONSIDER `the junior-division head's allowance according to the agreement of 19.10.2022 and its annexes` (`a State teacher in the year from` y)
+    WHEN NOTHING THEN FALSE
+    WHEN JUST a THEN `what the procedures say` `the junior-division head's allowance` (`a State teacher in the year from` y) EQUALS (LIST a)
+#ASSERT all `the procedure of the year pays the junior-division head as the agreement does` (LIST 2024, 2025, 2026)
+
+-- The circulars of the same two years print the grade coordinator's 7%, and
+-- on this salary its 1,100 ₪: for the owners' teachers, whom the agreement
+-- gives the State teacher's 2,277.56 as well. The difference on the
+-- circular's side is 1,177.56 ₪ a month between the two texts; what any
+-- owner paid, neither text says.
+#ASSERT `the junior-division head's allowance according to circular תשפ"ה/1` (`an owner's special-education teacher in the year from` 2024) EQUALS (JUST 1100)
+#ASSERT `the junior-division head's allowance according to circular תשפ"ו/1` (`an owner's special-education teacher in the year from` 2025) EQUALS (JUST 1100)
+#ASSERT `the junior-division head's allowance according to the agreement of 19.10.2022 and its annexes` (`an owner's special-education teacher in the year from` 2025) EQUALS (JUST 2277.56)
+#ASSERT 2277.56 MINUS 1100 EQUALS 1177.56
+
+§§ `רכז פדגוגי`
+
+-- 6% to תשפ"ג in both; from the raise of 1.9.2023 the procedures print the
+-- agreement's 8% and the circulars of תשפ"ה and תשפ"ו still print 6%.
+#ASSERT map (GIVEN y YIELD `what the procedures say` `the pedagogical coordinator's allowance rate` (`a State teacher in the year from` y)) (LIST 2019, 2020, 2021, 2022, 2024, 2025, 2026) EQUALS (LIST (LIST 6%), (LIST 6%), (LIST 6%), (LIST 6%), (LIST 8%), (LIST 8%), (LIST 8%))
+#ASSERT `the pedagogical coordinator's rate according to circular תש"ף/1` (`an owner's special-education teacher in the year from` 2019) EQUALS (JUST (6%))
+#ASSERT `the pedagogical coordinator's rate according to circular תשפ"א/1` (`an owner's special-education teacher in the year from` 2020) EQUALS (JUST (6%))
+#ASSERT `the pedagogical coordinator's rate according to circular תשפ"ב/2` (`an owner's special-education teacher in the year from` 2021) EQUALS (JUST (6%))
+#ASSERT `the pedagogical coordinator's rate according to circular תשפ"ג/2` (`an owner's special-education teacher in the year from` 2022) EQUALS (JUST (6%))
+#ASSERT `the pedagogical coordinator's rate according to circular תשפ"ה/1` (`an owner's special-education teacher in the year from` 2024) EQUALS (JUST (6%))
+#ASSERT `the pedagogical coordinator's rate according to circular תשפ"ו/1` (`an owner's special-education teacher in the year from` 2025) EQUALS (JUST (6%))
+
+§§ `גמול חונך`
+
+-- Not a difference of population: the procedures and the circulars cap the
+-- mentor alike, at three interns, and the agreement of 19.3.2017 pays 2.4%
+-- "for each intern". For a fourth, 7.2% against 9.6%.
+#ASSERT all (GIVEN y YIELD `what the procedures say` `the mentor's allowance rate` (`a State teacher in the year from` y) EQUALS (LIST 7.2%)) (LIST 2018, 2019, 2020, 2021, 2022, 2024, 2025, 2026)
+#ASSERT `the mentor's rate according to circular תשפ"ו/1` (`an owner's special-education teacher in the year from` 2025) EQUALS (JUST (7.2%))
+#ASSERT `the mentor's rate according to the agreement of 19.3.2017` (`a State teacher in the year from` 2025) EQUALS (JUST (9.6%))
+`the staffing procedures cap a mentor at three interns` MEANS
+    NOT (`what the procedures say` `the mentor's allowance rate` (`a State teacher in the year from` 2025)
+         EQUALS (LIST (fromMaybe 0 (`the mentor's rate according to the agreement of 19.3.2017` (`a State teacher in the year from` 2025)))))
+#ASSERT `the staffing procedures cap a mentor at three interns`
+
+§§ `מספר גמולי התפקיד`
+
+-- Three roles, a third approved by the district manager: three allowances
+-- by the agreement's §39(ב) and by every edition, two by the circulars of
+-- תש"ף/1, תשפ"ב/2 and תשפ"ו/1, which print no exception. Without the approval,
+-- two — and, from תשפ"א, three where one of the roles is a mentor's.
+#ASSERT all (GIVEN y YIELD `what the procedures say` `the role allowances counted` (`a State teacher in the year from` y) EQUALS (LIST 3)) (LIST 2018, 2019, 2020, 2021, 2022, 2024, 2025, 2026)
+#ASSERT `the role allowances counted according to the base agreement` (`a State teacher in the year from` 2025) EQUALS (JUST 3)
+#ASSERT `the role allowances counted according to circular תשפ"ו/1` (`an owner's special-education teacher in the year from` 2025) EQUALS (JUST 2)
+
+GIVEN y IS A NUMBER, interns IS A NUMBER
+GIVETH A `teaching case`
+DECIDE `a State teacher with no approval in the year from` y interns IS
+    `a role holder of the procedures' tests` (DATE_FROM_DMY 1 9 y) `employed by the State` `another school` interns FALSE
+#ASSERT all (GIVEN y YIELD `what the procedures say` `the role allowances counted` (`a State teacher with no approval in the year from` y 0) EQUALS (LIST 2)) (LIST 2018, 2019, 2020, 2021, 2022, 2024, 2025, 2026)
+#ASSERT map (GIVEN y YIELD `what the procedures say` `the role allowances counted` (`a State teacher with no approval in the year from` y 1)) (LIST 2018, 2019, 2020, 2026) EQUALS (LIST (LIST 2), (LIST 2), (LIST 3), (LIST 3))

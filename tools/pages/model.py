@@ -240,7 +240,7 @@ HEB_YEARS = {"tashsaz": 'תשס"ז', "tashsach": 'תשס"ח', "tashsat": 'תשס
              "tashaa": 'תשע"א', "tashab": 'תשע"ב', "tashag": 'תשע"ג', "tashad": 'תשע"ד',
              "tashae": 'תשע"ה', "tashav": 'תשע"ו', "tashaz": 'תשע"ז', "tashach": 'תשע"ח',
              "tashat": 'תשע"ט', "tashaf": 'תש"פ', "tashpa": 'תשפ"א', "tashpab": 'תשפ"ב',
-             "tashpag": 'תשפ"ג', "tashpad": 'תשפ"ד', "tashpah": 'תשפ"ה', "tashpo": 'תשפ"ו',
+             "tashpag": 'תשפ"ג', "tashpad": 'תשפ"ד', "tashpah": 'תשפ"ה', "tashpo": 'תשפ"ו', "tashpaz": 'תשפ"ז',
              "tashsa": 'תשס"א'}
 
 
@@ -259,6 +259,9 @@ def doc_label(doc: str) -> str:
     m = re.fullmatch(r"[\d-]+_sachar_([\d]+-\d+-\d+)_.*", stem)
     if coll == "circulars-sachar" and m:
         return f"חוזר שכר {m[1]}"
+    m = re.fullmatch(r"[\d-]+_moe_staffing-placement_([a-z]+)", stem)
+    if coll == "procedures" and m and m[1] in HEB_YEARS:
+        return f"נוהל השיבוץ {HEB_YEARS[m[1]]}"
     return akn.title(doc)
 
 

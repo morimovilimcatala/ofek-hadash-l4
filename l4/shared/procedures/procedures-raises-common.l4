@@ -1,0 +1,102 @@
+-- What the staffing procedures of תשפ"ה, תשפ"ו and תשפ"ז say of the raises of
+-- 1.9.2023 (MMS-947), alike in all three: the special-education allowance, the
+-- pay of an escort on a trip, and, in תשפ"ה's body, the raised role rates.
+-- Each is set against the agreement of 19.10.2022 and the decision of
+-- 2.11.2022, imported.
+
+IMPORT prelude
+IMPORT `procedures-common`
+IMPORT `base-agreement-131`
+IMPORT `2022-10-19_ofek-hadash_wage-agreement`
+IMPORT `2022-11-02_ofek-hadash_vaadat-maakav_corrections-and-annex-he`
+
+§ `נוהלי הקליטה והשיבוץ — ההגדלות מיום 1.9.2023`
+
+`the day before the raises` MEANS DATE_FROM_DMY 31 8 2023
+
+§§ `שיעורי גמולי התפקיד`
+
+@desc A raise as a staffing procedure states it: the role, the share it was and the share it becomes.
+DECLARE `raise of a role allowance` HAS
+    `the role raised` IS A `role in the staffing procedures`
+    `the share before` IS A NUMBER
+    `the share after`  IS A NUMBER
+
+GIVEN r IS A `role in the staffing procedures`, was IS A NUMBER, becomes IS A NUMBER
+GIVETH A `raise of a role allowance`
+DECIDE `a raise of` r was becomes IS
+    `raise of a role allowance` WITH `the role raised` IS r, `the share before` IS was, `the share after` IS becomes
+
+`the raises the staffing procedures state` MEANS
+    LIST (`a raise of` (`a counsellor in the staffing procedures` `a permanent licence`) (12%) (18%)),
+         (`a raise of` (`a counsellor in the staffing procedures` `a temporary licence`) (8%) (12%)),
+         (`a raise of` `a second deputy in the staffing procedures` (13%) (20%)),
+         (`a raise of` `a junior-division head in the staffing procedures` (13%) (20%)),
+         (`a raise of` (`a social-education coordinator in the staffing procedures` `a primary school`) (6%) (8%)),
+         (`a raise of` (`a social-education coordinator in the staffing procedures` `a junior high school`) (10%) (10%)),
+         (`a raise of` `a pedagogical coordinator in the staffing procedures` (6%) (8%))
+
+GIVEN u IS A `raise of a role allowance`
+GIVETH A BOOLEAN
+DECIDE `the raise is as agreed` u IF
+        (`the terms the agreements set for the role` (u's `the role raised`) `the day before the raises`)'s `the share` EQUALS u's `the share before`
+    AND (`the terms the agreements set for the role` (u's `the role raised`) `1 September 2023`)'s `the share` EQUALS u's `the share after`
+
+§§ `גמול חינוך מיוחד`
+
+@desc A raise of the special-education allowance as a staffing procedure states it.
+DECLARE `raise of special education` HAS
+    `the special-education share before` IS A NUMBER
+    `for a Matia teacher without the class educator's allowance` IS A BOOLEAN
+    `for hours in an autism or severe-disorder class` IS A BOOLEAN
+    `the special-education share after`  IS A NUMBER
+
+GIVEN was IS A NUMBER, matia IS A BOOLEAN, autism IS A BOOLEAN, becomes IS A NUMBER
+GIVETH A `raise of special education`
+DECIDE `a special-education raise of` was matia autism becomes IS
+    `raise of special education` WITH
+        `the special-education share before` IS was
+        `for a Matia teacher without the class educator's allowance` IS matia
+        `for hours in an autism or severe-disorder class` IS autism
+        `the special-education share after`  IS becomes
+
+`the special-education raises the staffing procedures state` MEANS
+    LIST (`a special-education raise of` (9%) FALSE FALSE (10%)),
+         (`a special-education raise of` (14%) FALSE FALSE (15%)),
+         (`a special-education raise of` (14%) FALSE TRUE (17%)),
+         (`a special-education raise of` (9%) TRUE FALSE (15%)),
+         (`a special-education raise of` (9%) TRUE TRUE (17%))
+
+GIVEN u IS A `raise of special education`
+GIVETH A BOOLEAN
+DECIDE `the special-education raise is as agreed` u IF
+    `the special-education allowance rate`
+        (`a special-education teacher with` (u's `the special-education share before`)
+             (u's `for a Matia teacher without the class educator's allowance`) FALSE
+             (u's `for hours in an autism or severe-disorder class`))
+        `1 September 2023`
+    EQUALS u's `the special-education share after`
+
+§§ `ליווי טיולים`
+
+-- "0.7% ... מהשכר החודשי המשולב למשרה מלאה (ולא בהתאם להיקף משרתו)": of a
+-- teacher on half a position of 10,000, 70 and not 35.
+`the staffing procedures' activity unit is as agreed` MEANS
+    `the value of an activity unit` 10000 5000 `1 September 2023` EQUALS 0.7% TIMES 10000
+
+-- The rows as the procedures print them: hours placed that day, and the
+-- substitution hours paid, never more than the activity's.
+`the staffing procedures' escort rows` MEANS
+    LIST (LIST 0, 7), (LIST 1, 6), (LIST 2, 5), (LIST 3, 4), (LIST 4, 3), (LIST 5, 2), (LIST 6, 1), (LIST 7, 0)
+
+`the staffing procedures' escort hours are as agreed` MEANS
+    all (GIVEN r YIELD
+             all (GIVEN h YIELD `the substitution hours annex ה pays` (`the placed hours of an annex ה row` r) h
+                                    EQUALS min (`the paid hours of an annex ה row` r) h)
+                 (LIST 1, 3, 5, 8, 12))
+        `the staffing procedures' escort rows`
+
+#ASSERT all (GIVEN u YIELD `the raise is as agreed` u) `the raises the staffing procedures state`
+#ASSERT all (GIVEN u YIELD `the special-education raise is as agreed` u) `the special-education raises the staffing procedures state`
+#ASSERT `the staffing procedures' activity unit is as agreed`
+#ASSERT `the staffing procedures' escort hours are as agreed`

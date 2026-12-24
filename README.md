@@ -79,7 +79,7 @@ definition, then click a condition to answer it.
 |---|---|
 | `corpus/` | read-only snapshot of the corpus's Akoma Ntoso (`SOURCE.toml` names the commit) and its document list |
 | `l4/<corpus path>/<section>.l4` | one L4 file per section, laid out like the corpus; every module's file name is unique (the base agreement's sections are `base-agreement-<N>.l4`, the Oz LaTmura agreement's `oz-founding-<N>.l4`) |
-| `l4/shared/<collection>/` | the modules a collection's documents share and that encode no document of their own: the circulars' `…-common` families, the takanon's `common`, the base and Oz agreements' helpers, the tables' and the tariffs' types and in-force choice (MMS-776); a collection's root imports them with its documents |
+| `l4/shared/<collection>/` | the modules a collection's documents share and that encode no document of their own: the circulars' `…-common` families, the takanon's `common`, the staffing procedures' `procedures-common`, the base and Oz agreements' helpers, the tables' and the tariffs' types and in-force choice (MMS-776); a collection's root imports them with its documents |
 | `l4/roots/` | the root, the collections' roots and `precedence.l4`, the precedence between collections they apply (MMS-521, MMS-776) |
 | `l4/lib/` | what every collection speaks: the shared vocabulary, the parties, the property checks, and a measure several instruments share (`escort-day.l4`) |
 | `l4/tests/` | every module's tests file, `<module>-tests.l4`, beside what it tests and not in it |
@@ -107,7 +107,11 @@ definition, then click a condition to answer it.
   The agreements are listed by family (the corpus's folders: Ofek Hadash, Oz
   LaTmura, the teachers' general agreements, the public-sector framework
   agreements), the tables by folder (the agreements' annexes, the portal's
-  tables), the circulars by school year. Each section
+  tables), the circulars by school year, and the Ministry's yearly staffing
+  and placement procedures as a collection of their own: they carry the
+  agreements out for State employees, where the circulars do for the owners'
+  schools. A card whose matter such a document sets for other people shows it
+  beside the sides as "אוכלוסייה אחרת" (`other_scope`), never as a side. Each section
   is a two-column comparison, paragraph by paragraph: the text, and the L4
   that encodes it (switchable to `l4 render`'s natural-language rendering). The
   results of the file's `#EVAL`/`#ASSERT`/`#TRACE` sit under the code they test.

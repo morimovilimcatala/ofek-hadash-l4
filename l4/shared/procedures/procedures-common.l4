@@ -1,0 +1,392 @@
+-- What the Ministry's yearly staffing and placement procedures (נוהל קליטת
+-- מועמדים ושיבוץ עובדי הוראה) share (MMS-947): whom they reach, the roles their
+-- annex on the Ofek Hadash reform maps, the terms the collective agreements
+-- set for those roles, and the terms the editions print alike. Each edition
+-- is a file of its own (l4/procedures/), with what it prints otherwise, and
+-- is set there against the agreements role by role.
+--
+-- A staffing procedure carries the agreements out for the State's own
+-- schools. It is not an agreement and signs nothing away; it is not a
+-- circular to the owning bodies either, and reaches none of the schools
+-- those circulars are addressed to. A figure of its that departs from the
+-- agreement is a departure of the weaker source, and a figure a circular
+-- prints for an owner's teacher is a figure for somebody else.
+
+IMPORT prelude
+IMPORT vocabulary
+IMPORT `base-agreement-common`
+IMPORT `base-agreement-39`
+IMPORT `base-agreement-131`
+IMPORT `2017-03-19_ofek-hadash_march-2017-amendment`
+IMPORT `2021-06-17_ofek-hadash_gan-cluster-managers`
+IMPORT `2022-10-19_ofek-hadash_wage-agreement`
+
+§ `נוהלי הקליטה והשיבוץ — המשותף לכל המהדורות`
+
+§§ `על מי הנוהל חל`
+
+-- Every edition reaches the State's teaching employees, and beside them an
+-- owner's employees placed in an official junior high (from תשפ"א the words
+-- are "on loan from the owning body", איחוד משכורת). It reaches no teacher of
+-- an owner's own school: those are the owners' circulars' addressees. The
+-- case has no fact for the loan, so an owner's teacher in the official
+-- junior high of a six-year school stands for them.
+GIVEN c IS A `teaching case`
+GIVETH A BOOLEAN
+DECIDE `the staffing procedures reach` c IF
+       c's `employer` EQUALS `employed by the State`
+    OR c's `the kind of school` EQUALS `an official junior high of a six-year school`
+
+-- An edition is for one school year, from its 1 September. Its table of the
+-- Ofek Hadash roles says nothing of the upper division, which is under Oz
+-- LaTmura and has a table of its own.
+GIVEN c IS A `teaching case`, y IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the staffing procedure of the year speaks of` c y IF
+        `the staffing procedures reach` c
+    AND NOT c's `in the upper division`
+    AND `the salary month is in the school year from` c y
+
+§§ `התפקידים שהנוהל ממפה`
+
+@desc A role the staffing procedures' table of the Ofek Hadash roles prices, with the facts its price turns on.
+DECLARE `role in the staffing procedures` IS ONE OF
+    `a second deputy in the staffing procedures`
+    `a junior-division head in the staffing procedures`
+    `a kindergarten cluster manager in the staffing procedures` HAS `the kindergartens of the cluster` IS A NUMBER
+    `a class educator in the staffing procedures`
+    `a first-grade class educator in the staffing procedures`
+    `a subject coordinator in the staffing procedures` HAS `the stage of the subject` IS A `school stage`
+    `a road-safety coordinator in the staffing procedures`
+    `a security coordinator in the staffing procedures`
+    `a social-education coordinator in the staffing procedures` HAS `the stage of social education` IS A `school stage`
+    `a grade coordinator in the staffing procedures` HAS `the stage of the grade` IS A `school stage`, `the classes of the grade` IS A NUMBER
+    `a counsellor in the staffing procedures` HAS `the licence held` IS A `counselling licence`
+    `a laboratory coordinator in the staffing procedures`
+    `an evaluation coordinator in the staffing procedures`
+    `a trips coordinator in the staffing procedures`
+    `an inclusion coordinator in the staffing procedures`
+    `an evaluator of learning functions in the staffing procedures`
+    `a mentor in the staffing procedures` HAS `the interns accompanied` IS A NUMBER
+    `a pedagogical coordinator in the staffing procedures`
+
+@desc What a role is paid: a share of the combined salary, and the shekel amount it is not to fall below (0 where none is set). The higher of the two is paid.
+DECLARE `allowance terms` HAS
+    `the share`       IS A NUMBER
+    `the least paid`  IS A NUMBER
+
+GIVEN share IS A NUMBER, least IS A NUMBER
+GIVETH AN `allowance terms`
+DECIDE `the higher of a share and a least sum` share least IS
+    `allowance terms` WITH `the share` IS share, `the least paid` IS least
+
+-- The month's allowance of a full position by those terms.
+GIVEN t IS AN `allowance terms`, base IS A NUMBER
+GIVETH A NUMBER
+DECIDE `what the terms pay on` t base IS
+    max (t's `the share` TIMES base) (t's `the least paid`)
+
+§§ `מה ההסכמים קובעים לכל תפקיד`
+
+-- The agreements' own rules, imported: the base agreement's §39 as the
+-- agreements of 19.3.2017, 17.6.2021 and 19.10.2022 changed it. Before
+-- 1.9.2023 no role has a shekel minimum.
+GIVEN r IS A `role with a shekel minimum`, d IS A DATE
+GIVETH AN `allowance terms`
+DECIDE `the terms §10 of the agreement of 19.10.2022 sets` r d IS
+    `the higher of a share and a least sum`
+        (`the rate §10 compares` r d)
+        (IF d `is on or after` `1 September 2023` THEN `the shekel minimum` r ELSE 0)
+
+GIVEN l IS A `counselling licence`, d IS A DATE
+GIVETH A NUMBER
+DECIDE `the highest counselling rate the agreements set` l d IS
+    IF d `is on or after` `1 September 2023`
+    THEN `the highest counselling allowance rate`
+             (IF l EQUALS `a permanent licence`
+              THEN `a permanent licence in the agreement of 19.10.2022`
+              ELSE `a temporary licence in the agreement of 19.10.2022`) d
+    ELSE `the maximum counselling rate as amended in 2017` l d
+
+GIVEN r IS A `role in the staffing procedures`, d IS A DATE
+GIVETH AN `allowance terms`
+DECIDE `the terms the agreements set for the role` r d IS
+    CONSIDER r
+    WHEN `a second deputy in the staffing procedures` THEN `the terms §10 of the agreement of 19.10.2022 sets` `deputy in the agreement of 19.10.2022` d
+    WHEN `a junior-division head in the staffing procedures` THEN `the terms §10 of the agreement of 19.10.2022 sets` `junior-division management` d
+    WHEN `a kindergarten cluster manager in the staffing procedures` n THEN `the higher of a share and a least sum` (`the cluster-management allowance rate on` n d) 0
+    WHEN `a class educator in the staffing procedures` THEN `the terms §10 of the agreement of 19.10.2022 sets` `class education in the agreement of 19.10.2022` d
+    WHEN `a first-grade class educator in the staffing procedures` THEN `the terms §10 of the agreement of 19.10.2022 sets` `first-grade class education in the agreement of 19.10.2022` d
+    WHEN `a subject coordinator in the staffing procedures` s THEN `the higher of a share and a least sum` (`the role rate` (`subject coordinator` s)) 0
+    WHEN `a road-safety coordinator in the staffing procedures` THEN `the higher of a share and a least sum` (`the role rate` `road-safety coordinator in base agreement §39`) 0
+    WHEN `a security coordinator in the staffing procedures` THEN `the higher of a share and a least sum` (`the role rate` `security coordinator`) 0
+    WHEN `a social-education coordinator in the staffing procedures` s THEN
+        `the higher of a share and a least sum`
+            (`the social-education coordinator's rate`
+                 (IF s EQUALS `a primary school`
+                  THEN `a primary school in the agreement of 19.10.2022`
+                  ELSE `a junior high school in the agreement of 19.10.2022`) d) 0
+    WHEN `a grade coordinator in the staffing procedures` s n THEN `the terms §10 of the agreement of 19.10.2022 sets` (`grade coordination` n) d
+    WHEN `a counsellor in the staffing procedures` l THEN `the higher of a share and a least sum` (`the highest counselling rate the agreements set` l d) 0
+    WHEN `a laboratory coordinator in the staffing procedures` THEN `the higher of a share and a least sum` (`the role rate` `laboratory coordinator in base agreement §39`) 0
+    WHEN `an evaluation coordinator in the staffing procedures` THEN `the higher of a share and a least sum` (`the role rate` `evaluation and measurement coordinator`) 0
+    WHEN `a trips coordinator in the staffing procedures` THEN `the higher of a share and a least sum` (`the rate of a new role allowance` `trips coordinator in the agreement of 19.3.2017` d) 0
+    WHEN `an inclusion coordinator in the staffing procedures` THEN `the higher of a share and a least sum` (`the rate of a new role allowance` `coordinator of inclusion and special populations` d) 0
+    WHEN `an evaluator of learning functions in the staffing procedures` THEN `the higher of a share and a least sum` (`the rate of a new role allowance` `evaluator of learning functions in a junior high school` d) 0
+    WHEN `a mentor in the staffing procedures` n THEN `the higher of a share and a least sum` (`the rate of a new role allowance` (`mentor teacher or mentor kindergarten teacher` n) d) 0
+    WHEN `a pedagogical coordinator in the staffing procedures` THEN
+        `the higher of a share and a least sum`
+            (IF d `is on or after` `1 September 2023`
+             THEN `the pedagogical coordinator's rate` d
+             ELSE `the rate of a new role allowance` `pedagogical coordinator (curriculum planning)` d) 0
+
+-- §10's 7% and 6% are §39(א)(9)'s own, so the comparison before 1.9.2023,
+-- when §10 is not in force yet, reads the same rates.
+#ASSERT `the rate §10 compares` (`grade coordination` 4) (DATE_FROM_DMY 1 9 2020) EQUALS `the role rate` (`grade coordinator in base agreement §39` 4)
+#ASSERT `the rate §10 compares` (`grade coordination` 5) (DATE_FROM_DMY 1 9 2020) EQUALS `the role rate` (`grade coordinator in base agreement §39` 5)
+#ASSERT `the rate §10 compares` `class education in the agreement of 19.10.2022` (DATE_FROM_DMY 1 9 2020) EQUALS `the role rate` `homeroom teacher`
+#ASSERT `the rate §10 compares` `first-grade class education in the agreement of 19.10.2022` (DATE_FROM_DMY 1 9 2020) EQUALS `the role rate` `homeroom teacher of a first grade`
+
+§§ `מה המהדורות מדפיסות בלשון אחת`
+
+-- The mentor's row, in every edition alike: 2.4% for each intern, "and up
+-- to three interns to a mentor".
+GIVEN n IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the mentor's rate the staffing procedures print` n IS
+    2.4% TIMES (min n 3)
+
+-- The rows whose figure every edition with a table prints alike. NOTHING
+-- for a role whose figure changed between the editions: each group of
+-- editions says those below.
+GIVEN r IS A `role in the staffing procedures`
+GIVETH A MAYBE `allowance terms`
+DECIDE `the terms every edition prints alike` r IS
+    CONSIDER r
+    WHEN `a subject coordinator in the staffing procedures` s THEN JUST (`the higher of a share and a least sum` (IF s EQUALS `a primary school` THEN 6% ELSE 8%) 0)
+    WHEN `a road-safety coordinator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (6%) 0)
+    WHEN `a security coordinator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (6%) 0)
+    WHEN `a laboratory coordinator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (3%) 0)
+    WHEN `an evaluation coordinator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (6%) 0)
+    WHEN `a trips coordinator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (6%) 0)
+    WHEN `an inclusion coordinator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (6%) 0)
+    WHEN `an evaluator of learning functions in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (6%) 0)
+    WHEN `a mentor in the staffing procedures` n THEN JUST (`the higher of a share and a least sum` (`the mentor's rate the staffing procedures print` n) 0)
+    OTHERWISE NOTHING
+
+-- תשע"ט to תשפ"ג, before the raises of 1.9.2023: a flat 13% for a second
+-- deputy, a junior-division head and a cluster manager; 10% and 11.5% for
+-- a class educator; the counsellor's 9% and 6%, 12% and 8% from תש"פ. The
+-- primary grade coordinator's row differs from edition to edition and is
+-- each one's own, as is the pedagogical coordinator's, which begins in תש"פ.
+GIVEN r IS A `role in the staffing procedures`, d IS A DATE
+GIVETH A MAYBE `allowance terms`
+DECIDE `the terms the editions of תשע"ט to תשפ"ג print alike` r d IS
+    CONSIDER r
+    WHEN `a second deputy in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (13%) 0)
+    WHEN `a junior-division head in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (13%) 0)
+    WHEN `a class educator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (10%) 0)
+    WHEN `a first-grade class educator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (11.5%) 0)
+    WHEN `a social-education coordinator in the staffing procedures` s THEN JUST (`the higher of a share and a least sum` (IF s EQUALS `a primary school` THEN 6% ELSE 10%) 0)
+    WHEN `a counsellor in the staffing procedures` l THEN
+        JUST (`the higher of a share and a least sum`
+                  (IF d `is on or after` (DATE_FROM_DMY 1 9 2019)
+                   THEN (IF l EQUALS `a permanent licence` THEN 12% ELSE 8%)
+                   ELSE (IF l EQUALS `a permanent licence` THEN 9% ELSE 6%)) 0)
+    OTHERWISE `the terms every edition prints alike` r
+
+-- תשפ"ה to תשפ"ז, after them. "13% or 20% (by the date of the increase), or
+-- 1,100 ₪, the higher of the two": the date is the agreement's own
+-- (1.9.2023), which every one of these school years follows, so the figure
+-- they carry is 20%.
+GIVEN d IS A DATE
+GIVETH A NUMBER
+DECIDE `13% or 20%, by the date of the increase` d IS
+    IF d `is on or after` `1 September 2023` THEN 20% ELSE 13%
+
+GIVEN r IS A `role in the staffing procedures`, d IS A DATE
+GIVETH A MAYBE `allowance terms`
+DECIDE `the terms the editions of תשפ"ה to תשפ"ז print alike` r d IS
+    CONSIDER r
+    WHEN `a second deputy in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (`13% or 20%, by the date of the increase` d) 1100)
+    WHEN `a junior-division head in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (`13% or 20%, by the date of the increase` d) 1100)
+    WHEN `a kindergarten cluster manager in the staffing procedures` n THEN JUST (`the higher of a share and a least sum` (IF n AT MOST 6 THEN 25% ELSE 28%) 0)
+    WHEN `a class educator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (10%) 1000)
+    WHEN `a first-grade class educator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (11.5%) 1000)
+    WHEN `a social-education coordinator in the staffing procedures` s THEN JUST (`the higher of a share and a least sum` (IF s EQUALS `a primary school` THEN 8% ELSE 10%) 0)
+    WHEN `a grade coordinator in the staffing procedures` s n THEN
+        IF n AT LEAST 3
+        THEN JUST (`the higher of a share and a least sum` (IF n `is above` 4 THEN 6% ELSE 7%) 1100)
+        ELSE NOTHING
+    WHEN `a counsellor in the staffing procedures` l THEN JUST (`the higher of a share and a least sum` (IF l EQUALS `a permanent licence` THEN 18% ELSE 12%) 0)
+    WHEN `a pedagogical coordinator in the staffing procedures` THEN JUST (`the higher of a share and a least sum` (8%) 0)
+    OTHERWISE `the terms every edition prints alike` r
+
+-- The primary grade coordinator's row as תשפ"א, תשפ"ב and תשפ"ג print it: "3- 4
+-- כיתות בשכבה 6%, מעל 4 כיתות בשכבה 7%". It is the agreement's row (§39(א)(9))
+-- with its two figures exchanged: the edition before (תש"פ), the junior-high
+-- row of these same tables and every edition after print 7% up to 4
+-- classes and 6% above.
+GIVEN n IS A NUMBER
+GIVETH A MAYBE `allowance terms`
+DECIDE `the primary grade coordinator's terms with the figures exchanged` n IS
+    IF n AT LEAST 3
+    THEN JUST (`the higher of a share and a least sum` (IF n `is above` 4 THEN 7% ELSE 6%) 0)
+    ELSE NOTHING
+
+-- The junior-high grade coordinator's row to תשפ"ג, from 3 classes in the
+-- grade: 7% up to 4 classes, 6% above.
+GIVEN n IS A NUMBER
+GIVETH A MAYBE `allowance terms`
+DECIDE `the junior-high grade coordinator's terms to תשפ"ג` n IS
+    IF n AT LEAST 3
+    THEN JUST (`the higher of a share and a least sum` (IF n `is above` 4 THEN 6% ELSE 7%) 0)
+    ELSE NOTHING
+
+§§ `ההשוואה בין מהדורה להסכמים`
+
+-- The share an edition prints; 0 where it prints none.
+GIVEN printed IS A MAYBE `allowance terms`
+GIVETH A NUMBER
+DECIDE `the share printed` printed IS
+    CONSIDER printed
+    WHEN NOTHING THEN 0
+    WHEN JUST t THEN t's `the share`
+
+-- Every role, over the sizes where an answer could turn: the grid each
+-- edition is checked on.
+`the roles checked` MEANS
+    LIST `a second deputy in the staffing procedures`,
+         `a junior-division head in the staffing procedures`,
+         `a kindergarten cluster manager in the staffing procedures` 5,
+         `a kindergarten cluster manager in the staffing procedures` 6,
+         `a kindergarten cluster manager in the staffing procedures` 7,
+         `a class educator in the staffing procedures`,
+         `a first-grade class educator in the staffing procedures`,
+         `a subject coordinator in the staffing procedures` `a primary school`,
+         `a subject coordinator in the staffing procedures` `a junior high school`,
+         `a road-safety coordinator in the staffing procedures`,
+         `a security coordinator in the staffing procedures`,
+         `a social-education coordinator in the staffing procedures` `a primary school`,
+         `a social-education coordinator in the staffing procedures` `a junior high school`,
+         `a grade coordinator in the staffing procedures` `a primary school` 3,
+         `a grade coordinator in the staffing procedures` `a primary school` 4,
+         `a grade coordinator in the staffing procedures` `a primary school` 5,
+         `a grade coordinator in the staffing procedures` `a junior high school` 3,
+         `a grade coordinator in the staffing procedures` `a junior high school` 4,
+         `a grade coordinator in the staffing procedures` `a junior high school` 5,
+         `a counsellor in the staffing procedures` `a temporary licence`,
+         `a counsellor in the staffing procedures` `a permanent licence`,
+         `a laboratory coordinator in the staffing procedures`,
+         `an evaluation coordinator in the staffing procedures`,
+         `a trips coordinator in the staffing procedures`,
+         `an inclusion coordinator in the staffing procedures`,
+         `an evaluator of learning functions in the staffing procedures`,
+         `a mentor in the staffing procedures` 1,
+         `a mentor in the staffing procedures` 3,
+         `a mentor in the staffing procedures` 4,
+         `a pedagogical coordinator in the staffing procedures`
+
+-- Whether an edition's figure is the agreements'. An edition that prints
+-- none for the role says nothing against them.
+GIVEN printed IS A MAYBE `allowance terms`, agreed IS AN `allowance terms`
+GIVETH A BOOLEAN
+DECIDE `the edition is as agreed` printed agreed IF
+    CONSIDER printed
+    WHEN NOTHING THEN TRUE
+    WHEN JUST t THEN t's `the share` EQUALS agreed's `the share` AND t's `the least paid` EQUALS agreed's `the least paid`
+
+GIVEN printed IS A FUNCTION FROM `role in the staffing procedures` AND DATE TO MAYBE `allowance terms`
+      d IS A DATE
+GIVETH A LIST OF `role in the staffing procedures`
+DECIDE `the roles the edition prices otherwise than the agreements` printed d IS
+    filter (GIVEN r YIELD NOT `the edition is as agreed` (printed r d) (`the terms the agreements set for the role` r d)) `the roles checked`
+
+GIVEN printed IS A FUNCTION FROM `role in the staffing procedures` AND DATE TO MAYBE `allowance terms`
+      d IS A DATE
+GIVETH A LIST OF `role in the staffing procedures`
+DECIDE `the roles the edition does not price` printed d IS
+    filter (GIVEN r YIELD isNothing (printed r d)) `the roles checked`
+
+-- The first and the last day of a school year: an agreement that takes
+-- effect inside it would show between the two.
+GIVEN y IS A NUMBER
+GIVETH A DATE
+DECIDE `the first day of the school year` y IS DATE_FROM_DMY 1 9 y
+
+GIVEN y IS A NUMBER
+GIVETH A DATE
+DECIDE `the last day of the school year` y IS DATE_FROM_DMY 31 8 (y PLUS 1)
+
+§§ `מה מהדורה טוענת לפני השורש`
+
+-- A role's share as an edition's claim, for a case it speaks of.
+GIVEN c IS A `teaching case`, y IS A NUMBER, printed IS A MAYBE `allowance terms`
+GIVETH A MAYBE NUMBER
+DECIDE `the share the edition claims` c y printed IS
+    IF `the staffing procedure of the year speaks of` c y
+    THEN (CONSIDER printed
+          WHEN NOTHING THEN NOTHING
+          WHEN JUST t THEN JUST (t's `the share`))
+    ELSE NOTHING
+
+-- The shekels a role is paid at a full position, on the base the agreement
+-- of 19.10.2022 computes its own on (§5.4): the combined salary and, from
+-- 1.9.2022, the Ofek 2022 supplement its annexes give the case. The same
+-- base for both, so that no difference between the procedure and the
+-- agreement comes from the base (convention
+-- reading.ofek-2022-in-role-allowances). The supplement is an input here,
+-- as it is in the agreement's own claim; l4/roots/procedures-root.l4 gives
+-- the annexes' amount.
+GIVEN c IS A `teaching case`, y IS A NUMBER, printed IS A MAYBE `allowance terms`
+      `the Ofek 2022 supplement of the case` IS A NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `the shekels the edition claims` c y printed `the Ofek 2022 supplement of the case` IS
+    IF `the staffing procedure of the year speaks of` c y
+    THEN (CONSIDER printed
+          WHEN NOTHING THEN NOTHING
+          WHEN JUST t THEN
+              JUST (`what the terms pay on` t
+                        (c's `combined salary today` PLUS `the Ofek 2022 supplement of the case`)))
+    ELSE NOTHING
+
+-- How many role allowances a teacher may hold: two, and a third where the
+-- district manager approved it — the base agreement's §39(ב), which the
+-- editions repeat. From תשפ"א a mentor's role is counted as the third
+-- without the manager's approval (the staffing clerk's is enough): the
+-- first input says whether the edition is one of those.
+GIVEN `a mentor's third role needs no manager` IS A BOOLEAN
+      `approved by the district manager` IS A BOOLEAN
+      `one of the roles is a mentor's` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `the role allowances a staffing procedure allows` `a mentor's third role needs no manager` `approved by the district manager` `one of the roles is a mentor's` IS
+    IF     `approved by the district manager`
+        OR (`a mentor's third role needs no manager` AND `one of the roles is a mentor's`)
+    THEN 3
+    ELSE 2
+
+GIVEN c IS A `teaching case`, y IS A NUMBER, `a mentor's third role needs no manager` IS A BOOLEAN
+GIVETH A MAYBE NUMBER
+DECIDE `the role allowances the edition claims are counted` c y `a mentor's third role needs no manager` IS
+    IF `the staffing procedure of the year speaks of` c y
+    THEN JUST (min (c's `the roles the teacher holds`)
+                   (`the role allowances a staffing procedure allows` `a mentor's third role needs no manager`
+                        (c's `a further role approved by the district manager`)
+                        (c's `the interns the teacher mentors` AT LEAST 1)))
+    ELSE NOTHING
+
+-- An edition as an instrument: the Ministry's, signed by no union, and for
+-- §29 of the Budget Foundations Law practised for the State's teaching
+-- employees alone and approved by no minister.
+GIVEN `the file` IS A STRING, `the name` IS A STRING, `the letter's date` IS A DATE
+GIVETH AN `instrument`
+DECIDE `a staffing procedure` `the file` `the name` `the letter's date` IS
+    `instrument` WITH
+        `module`        IS `the file`
+        `title`         IS `the name`
+        `kind`          IS `a Ministry of Education procedure`
+        `is the takanon` IS FALSE
+        `issued`        IS `the letter's date`
+        `signed by`     IS EMPTY
+        `practised for all state employees` IS FALSE
+        `approved by the Finance Minister`  IS FALSE

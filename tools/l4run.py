@@ -584,8 +584,11 @@ FIRST_MB = 4.0
 # default copying one holds twice it: checks 101-163 alone peak at 7.9 GB
 # with it, 14.1 without, in 7:00 against 5:04. Their records are merged
 # into the file's one record. The value is the batch's size and the
-# estimate the scheduler reserves for one batch.
-BATCHED = {"l4/tests/salary-root-tests.l4": (40, 9.0)}
+# estimate the scheduler reserves for one batch. The root's own tests joined
+# them with the staffing procedures (MMS-947): in one run they peaked at
+# 13.0 GB, and once past the 14 a container has, where the estimate is 9.8.
+BATCHED = {"l4/tests/salary-root-tests.l4": (40, 9.0),
+           "l4/tests/root-tests.l4": (40, 9.0)}
 
 
 def batched(path: Path) -> tuple[int, float] | None:
