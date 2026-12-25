@@ -1,0 +1,190 @@
+-- What the staffing procedures say of the least position a teacher may be
+-- placed in, of the trial years before tenure, and of the letter that
+-- extends them (MMS-949), in one wording across the editions that have each.
+-- Set against what sets them, imported: the base agreement's §27, §26 of the
+-- agreement of 19.10.2022, which raises its floor, and the takanon's §§3.4
+-- (primary) and 5.4 (junior high), which the Ministry's own newer procedures
+-- prevail over by the takanon's introduction.
+
+IMPORT prelude
+IMPORT `vocabulary`
+IMPORT `base-agreement-27`
+IMPORT `2022-10-19_ofek-hadash_wage-agreement`
+IMPORT `takanon-3-4`
+IMPORT `takanon-5-4`
+IMPORT `terms`
+
+§ `נוהלי הקליטה והשיבוץ — היקף משרה מינימלי, תקופת ניסיון וקביעות`
+
+§§ `היקף משרה מינימלי`
+
+-- Half a position for a new teacher to תשפ"ג, 80% from 1.9.2024; a third for
+-- an intern, an existing teacher and a teacher in special education. The
+-- edition of תשפ"ד, the year of the 70% floor, is not in the corpus.
+GIVEN `the school year begins in` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `least position of a new teacher by the staffing procedures` `the school year begins in` IS
+    IF `the school year begins in` AT LEAST 2024 THEN 80% ELSE 50%
+
+`least position of any other teacher by the staffing procedures` MEANS 1/3
+
+GIVEN y IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the new teacher's floor is the agreement's in the year` y IF
+    `least position of a new teacher by the staffing procedures` y EQUALS `the position §27(ג) is below` (DATE_FROM_DMY 1 9 y)
+
+`the new teacher's floor to תשפ"ג is the agreement's` MEANS
+    all (GIVEN y YIELD `the new teacher's floor is the agreement's in the year` y) (range 2015 2022)
+
+`the new teacher's floor from תשפ"ה is the agreement's` MEANS
+    all (GIVEN y YIELD `the new teacher's floor is the agreement's in the year` y) (range 2024 2026)
+
+GIVEN k IS A `part-time teacher kind`, p IS A NUMBER
+GIVETH A `part-time teacher`
+DECIDE `a teacher placed in a part position` k p IS
+    `part-time teacher` WITH
+        kind IS k
+        `position fraction` IS p
+        `position in the year before the school moved` IS 1
+        `approved by the head of teaching personnel` IS FALSE
+
+`the other teachers' floor is §27's` MEANS
+        `the position is allowed under section 27` (`a teacher placed in a part position` `a new special-education teacher` `least position of any other teacher by the staffing procedures`)
+    AND `the position is allowed under section 27` (`a teacher placed in a part position` `an existing teacher in base agreement §27` `least position of any other teacher by the staffing procedures`)
+    AND NOT `the position is allowed under section 27` (`a teacher placed in a part position` `a new special-education teacher` 0.32)
+    AND NOT `the position is allowed under section 27` (`a teacher placed in a part position` `an existing teacher in base agreement §27` 0.32)
+
+§§ `שנות הניסיון`
+
+-- To תשפ"ג tenure may follow a second year ("שנה ב (גמר ניסיון)"); from תשפ"ה
+-- it follows a third ("מתן הקביעות יהיה לאחר שלוש שנות ניסיון"), which the
+-- edition of תשפ"ה lists among the changes "בהתאם להסכם הקיבוצי מיום
+-- 19.10.2022". That agreement sets no trial: its §21 leaves the entry into
+-- tenure to "הוראות משרד החינוך כפי שיהיו מזמן לזמן", and the example of its
+-- §21.11 has a teacher of 1.9.2025 tenured on 1.9.2028. The words are those of
+-- a letter of the Minister and the Director-General of 21.10.2022, chapter ג,
+-- item 3, which is outside the corpus (`the source of the third trial year`;
+-- MMS-985). The letter gives the third year to teachers who start work from
+-- 1.9.2023; the editions print it with no such limit.
+GIVEN `the school year begins in` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `trial years before tenure by the staffing procedures` `the school year begins in` IS
+    IF `the school year begins in` AT LEAST 2024 THEN 3 ELSE 2
+
+`the source of the third trial year` MEANS
+    `outside the corpus` "מכתב שרת החינוך ומנכ\"לית המשרד מיום 21.10.2022, עיקרי הסכם השכר החדש, פרק ג, סעיף 3"
+
+-- A third of a position is enough in the first year ("33%", which the edition
+-- of תשע"ו writes "33% משרה (1/3 משרה)"); from the second, a new teacher's
+-- least position.
+GIVEN `the school year begins in` IS A NUMBER, `the trial year` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `least position in a trial year by the staffing procedures` `the school year begins in` `the trial year` IS
+    IF `the trial year` EQUALS 1
+    THEN 1/3
+    ELSE `least position of a new teacher by the staffing procedures` `the school year begins in`
+
+-- A year counts with six full months of work, without the summer; in a
+-- junior high five months and twenty days are as good.
+GIVEN `the school year begins in` IS A NUMBER
+      `the trial year` IS A NUMBER
+      `in a junior high` IS A BOOLEAN
+      `full months of work` IS A NUMBER
+      `days beyond them` IS A NUMBER
+      p IS A NUMBER @desc the position fraction
+GIVETH A BOOLEAN
+DECIDE `counts as a trial year by the staffing procedures` `the school year begins in` `the trial year` `in a junior high` `full months of work` `days beyond them` p IF
+        p AT LEAST `least position in a trial year by the staffing procedures` `the school year begins in` `the trial year`
+    AND (   `full months of work` AT LEAST 6
+         OR (    `in a junior high`
+             AND `full months of work` EQUALS 5
+             AND `days beyond them` AT LEAST 20))
+
+`the staffing procedures to תשפ"ג ask the takanon's two trial years` MEANS
+    all (GIVEN y YIELD
+                `trial years before tenure by the staffing procedures` y EQUALS `years of probation of a certified teacher` 0
+            AND `trial years before tenure by the staffing procedures` y EQUALS `work years of the trial before any extension` `a certified junior-high trial`)
+        (range 2018 2022)
+
+`a certified junior-high trial` MEANS
+    `middle-school trial` WITH
+        `licence`                        IS `a permanent teaching licence in takanon §5.4`
+        `years added by extension notices` IS 0
+        `work years completed`           IS 0
+
+-- The takanon counts any trial year at a third of a position. A teacher of
+-- 40% in the second year has a trial year by it and none by the procedures.
+`the staffing procedures ask more of a second trial year than the takanon` MEANS
+    all (GIVEN y YIELD
+            `least position in a trial year by the staffing procedures` y 2 GREATER THAN `least position fraction for a year of probation`)
+        (range 2018 2026)
+
+-- The same step in a junior high, by the takanon's own rule of what counts as
+-- a work year: six months at 40%.
+`a second year at 40% of a position counts by the takanon alone` MEANS
+        `counts as a work year`
+            (`year of middle-school work` WITH
+                `months worked in the school year`  IS 6
+                `position fraction during them`     IS 0.4
+                `days worked in the school year`    IS 0
+                `position fraction during the days` IS 0)
+    AND all (GIVEN y YIELD NOT `counts as a trial year by the staffing procedures` y 2 TRUE 6 0 0.4) (range 2018 2026)
+    AND all (GIVEN y YIELD `counts as a trial year by the staffing procedures` y 1 TRUE 5 20 0.4) (range 2018 2026)
+
+`the staffing procedures from תשפ"ה ask a third trial year` MEANS
+        `trial years before tenure by the staffing procedures` 2024 GREATER THAN `years of probation of a certified teacher` 0
+    AND `trial years before tenure by the staffing procedures` 2024 GREATER THAN `work years of the trial before any extension` `a certified junior-high trial`
+
+-- Which governs: "נהלי משרד החינוך" are among the sources the takanon's
+-- introduction puts above it (F-terms-a reads them so whatever their date).
+`a staffing procedure prevails over the takanon` MEANS
+    `prevails over the takanon`
+        (`conflicting source` WITH
+            `source kind`   IS `a Ministry of Education procedure`
+            `source issued` IS DATE_FROM_DMY 28 5 2024)
+        (DATE_FROM_DMY 1 1 2020)
+
+-- The position tenure is given for is the one of its first day, and from
+-- תשפ"א "לא יותר ממשרה מלאה אחת"; the editions before print no cap.
+GIVEN `the school year begins in` IS A NUMBER, `position on the first day` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the position of tenure by the staffing procedures` `the school year begins in` `position on the first day` IS
+    IF `the school year begins in` AT LEAST 2020
+    THEN min 1 `position on the first day`
+    ELSE `position on the first day`
+
+§§ `בלי תואר ותעודת הוראה`
+
+-- Without a degree and a teaching certificate there is no tenure, and the
+-- work ends after three years in a junior high or four in a primary school:
+-- as long as the takanon's trial of an uncertified teacher.
+GIVEN `in a junior high` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `years of work without the qualifications by the staffing procedures` `in a junior high` IS
+    IF `in a junior high` THEN 3 ELSE 4
+
+`the years without the qualifications are the takanon's` MEANS
+        `years of work without the qualifications by the staffing procedures` FALSE EQUALS `years of probation of an uncertified teacher` 0
+    AND `years of work without the qualifications by the staffing procedures` TRUE
+            EQUALS `work years of the trial before any extension`
+                       (`middle-school trial` WITH
+                            `licence`                          IS `a temporary licence that did not become permanent`
+                            `years added by extension notices` IS 0
+                            `work years completed`             IS 0)
+
+§§ `הודעה על הארכת הניסיון`
+
+-- By 30 June in a kindergarten or a primary school, by 20 June in a junior
+-- high: the takanon's §3.4.19, and §5.4's `notice of an extended trial`,
+-- whose day is written inside the duty itself.
+GIVEN `in a junior high` IS A BOOLEAN, `the school year begins in` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `days from 1 September to the last notice of an extended trial` `in a junior high` `the school year begins in` IS
+    IF `in a junior high`
+    THEN `days from 1 September of takanon §5.4 to` 20 6 `the school year begins in`
+    ELSE `days from 1 September of takanon §3.4 to` 30 6 `the school year begins in`
+
+`the last day for the notice is the takanon's` MEANS
+    all (GIVEN y YIELD
+            `days from 1 September to the last notice of an extended trial` FALSE y EQUALS `the last day for notices and warnings` y)
+        (range 2018 2026)
