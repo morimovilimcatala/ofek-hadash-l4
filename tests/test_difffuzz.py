@@ -419,7 +419,7 @@ class ExpectedList(unittest.TestCase):
 
     def test_what_seed_7_found_stays_expected(self):
         rows = self.seed7()
-        self.assertEqual(len(rows), 47)
+        self.assertEqual(len(rows), 52)
         used = set()
         for r in rows:
             q, row = self.row(r["question"], r["facts"], **r["answers"])
@@ -479,10 +479,12 @@ class ExpectedList(unittest.TestCase):
         self.assertEqual(row.verdict(q), "disagree")
 
     def test_the_junior_head_entry_is_scoped_to_its_circular(self):
-        """Circular תשפ"ד/1 speaks for a Ma'ayan school of an owning body
-        from September 2023; elsewhere other circulars speak."""
+        """The owners' circulars from תשפ"ד speak for a Ma'ayan school or an
+        unofficial special-education school of an owning body, of a teacher
+        on Ofek Hadash terms; elsewhere no circular does."""
         key = "pay:junior-division-head's-allow"
         for facts in ({"the kind of school": "another school"},
+                      {"paid by the Ofek Hadash tables": False},
                       {"employer": "employed by the State"},
                       {"the salary month": "2023-01-01"}):
             q, row = self.seed7_row(key, "#10")
