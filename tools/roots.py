@@ -423,6 +423,7 @@ CIRCULAR_ANSWER_ITEMS = {
     "the mentor's rate": "the mentor's allowance rate",
     "the junior-division head's allowance": "the junior-division head's allowance",
     "the role allowances counted": "the role allowances counted",
+    "the 3% supplement": "the 3% supplement of 2001",
     "the 2011 supplement": "the 2011 public-sector supplement",
     "the 1994 supplement": "the 1994 supplement of a full position",
     "the Ofek 2022 supplement of a full position": "the Ofek 2022 supplement of a full position",
