@@ -68,6 +68,9 @@ class Asks(unittest.TestCase):
         self.assertEqual(asks["later"][1]["the salary month"], I.LAST_MONTH)
         self.assertEqual(asks["earlier"][1]["the salary month"], date(2025, 12, 1))
         self.assertIs(asks["earlier gov"][0], I.ALL_TITLES)
+        # the month is read before the reduction of 2025-2026, a drop the law sets
+        self.assertIs(asks["later"][0], I.UNREDUCED)
+        self.assertIn("later table", asks)
 
     def test_the_sum_asks_the_parts_on_the_same_case(self):
         q = I.questions()["monthly-salary"]

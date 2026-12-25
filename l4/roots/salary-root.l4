@@ -40,6 +40,12 @@
 -- §36(ד)(2) adds (`the doctorate supplement by the law`), from the case's
 -- own education.
 --
+-- From May 2025 to December 2026 the month is reduced as the agreement of
+-- 29.6.2025 reduces the salary of a State teacher on Ofek Hadash terms
+-- (`the pay reduction by the law`), and what the month cannot say of the
+-- reductions of 2025-2026 is listed, not guessed (`what the month leaves
+-- unanswered`).
+--
 -- Nothing here re-encodes a rule: §1.1's components are §1.1's functions,
 -- and the law's answer is the root's.
 
@@ -50,6 +56,8 @@ IMPORT `takanon-1-12`
 IMPORT `tables-in-force-common`
 IMPORT `2022-10-19_ofek-hadash_wage-agreement`
 IMPORT `base-agreement-36`
+IMPORT `ofek-hadash-agreements-common`
+IMPORT `2025-06-29_ofek-hadash_approved-teacher-agreement_wage-reduction-2025-2026`
 
 § `השכר לחודש לפי הדין`
 
@@ -261,12 +269,20 @@ DECIDE `the salary component the law answers` s c m IS
             THEN JUST (`§1.1's figure for` s (`the month by the law` c m))
             ELSE JUST a
 
-@export A teaching employee's salary for a month, by the law: section 1.1's components, each the law's answer where the root has one, the pay items the month adds beside them, the doctorate supplement, the percentage allowances held, and the role allowances of the roles the case holds
+@export A teaching employee's salary for a month, by the law: section 1.1's components, each the law's answer where the root has one, the pay items the month adds beside them, the doctorate supplement, the percentage allowances held, and the role allowances of the roles the case holds, less the pay reduction of 2025-2026
 GIVEN c IS A `teaching case` @desc the facts of the case §1.1 does not ask about
       m IS A `salary month` @desc the salary month, as §1.1 describes it
       `the allowances held` IS A LIST OF `allowance held` @desc the percentage allowances held that month, with their rates
 GIVETH A NUMBER
 DECIDE `monthly salary` c m `the allowances held` IS
+    gross MINUS `the pay reduction by the law` c m gross
+    WHERE
+        gross MEANS `the salary before the pay reduction` c m `the allowances held`
+
+-- The month's parts together, before the reduction of 2025-2026.
+GIVEN c IS A `teaching case`, m IS A `salary month`, `the allowances held` IS A LIST OF `allowance held`
+GIVETH A NUMBER
+DECIDE `the salary before the pay reduction` c m `the allowances held` IS
     sum (map (GIVEN s YIELD `salary component amount` s c m) `§1.1's components`)
         PLUS `the items the month adds, in the month` c m
         PLUS `the doctorate supplement by the law` c m `the allowances held`
@@ -538,6 +554,64 @@ DECIDE `the doctorate supplement by the law` c m `the allowances held` IS
     THEN `the doctorate supplement` `a doctorate`
              (`salary component amount` `the combined salary` c m PLUS `the Ofek 2022 supplement by the law` c m)
     ELSE 0
+
+§§ `הפחתת השכר בשנים 2025–2026`
+
+-- The agreement of 29.6.2025, its own rules (MMS-964): 0.95% of the
+-- determining base for the salary months from May to December 2025 and 1.2%
+-- for those of 2026 (§§9-10), of an employee it covers (§§6-7): in the
+-- State's service, on Ofek Hadash terms, not in supervision or headquarters.
+-- Its determining base (§8) is the salary paid in money by the month, but
+-- for clothing, recuperation and the reimbursement of expenses, none of
+-- which is a part of the month here: so it is every part of the month.
+GIVEN c IS A `teaching case`
+GIVETH AN `employee of the agreement of 29.6.2025`
+DECIDE `the case as the agreement of 29.6.2025 asks it` c IS
+    `employee of the agreement of 29.6.2025` WITH
+        `in the civil service at the Ministry of Education` IS c's `employer` EQUALS `employed by the State`
+        `ranked on the teaching employees' scale`      IS TRUE
+        `in an institution as Ofek Hadash defines it, or an ulpan, on Ofek Hadash terms` IS c's `paid by the Ofek Hadash tables`
+        `in a guidance role on Ofek Hadash terms`      IS FALSE
+        `in a college that trains teaching employees`  IS FALSE
+        `in a supervision or headquarters role`        IS c's `in a supervision or headquarters role`
+
+-- The salary month as the agreements count it (`month`).
+GIVEN m IS A `salary month`
+GIVETH A NUMBER
+DECIDE `the month counted` m IS
+    `month` (DATE_YEAR (m's `month`)) (DATE_MONTH (m's `month`))
+
+GIVEN c IS A `teaching case`, m IS A `salary month`, gross IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the pay reduction by the law` c m gross IS
+    IF     `the case asks the agreements` c
+       AND `covered by the agreement of 29.6.2025` (`the case as the agreement of 29.6.2025 asks it` c)
+    THEN `the reduction` gross (`the month counted` m)
+    ELSE 0
+
+-- What the month does not say of the reductions of 2025-2026, as the page
+-- says it: the case does not hold the fact the rule asks, or the rule is the
+-- law of 27.3.2025's own, which the corpus does not hold (circular
+-- תשפ"ה/9, ב, tells the owners its rates: 3.307% from 1.4.2025 to
+-- 31.12.2025 and 1.2% in 2026, where no approved agreement sets others).
+GIVEN c IS A `teaching case`, m IS A `salary month`
+GIVETH A LIST OF STRING
+DECIDE `what the month leaves unanswered` c m IS
+    IF NOT `the case asks the agreements` c
+    THEN EMPTY
+    ELSE concat (LIST
+        (IF n AT LEAST `month` 2025 4 AND n AT MOST `month` 2026 12 AND NOT (covered AND n AT LEAST `month` 2025 5)
+         THEN LIST "הפחתת השכר לפי חוק ההפחתה מיום 27.3.2025 אינה מחושבת כאן: החוק אינו בקורפוס, וההסכם מיום 29.6.2025 חל רק על עובדי הוראה בשירות המדינה בתנאי אופק חדש, החל במשכורת מאי 2025 (סעיפים 6, 7, 10 ו־13)."
+         ELSE EMPTY),
+        (IF covered AND n AT LEAST `month` 2025 9 AND n AT MOST `month` 2025 12
+         THEN LIST "ההפחתה בגובה קידום הוותק של ספטמבר 2025 (סעיף 16 להסכם מיום 29.6.2025) אינה מחושבת כאן: המקרה אינו אומר אם המורה קודם בוותק באותו חודש."
+         ELSE EMPTY),
+        (IF covered AND n AT LEAST `month` 2025 12 AND n AT MOST `month` 2026 1
+         THEN LIST "העברת ההפחתה בין דצמבר 2025 לינואר 2026 בסכום התשלום עבור פעילויות בית ספריות (סעיף 14 להסכם מיום 29.6.2025) אינה מחושבת כאן: המקרה אינו אומר מה שולם."
+         ELSE EMPTY))
+    WHERE
+        n       MEANS `the month counted` m
+        covered MEANS `covered by the agreement of 29.6.2025` (`the case as the agreement of 29.6.2025 asks it` c)
 
 §§ `גמולי התפקיד כתוספות אחוזיות`
 

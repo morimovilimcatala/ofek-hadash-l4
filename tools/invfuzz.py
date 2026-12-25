@@ -105,7 +105,19 @@ PARTS = Q.Question(
         f" PLUS `the items the month adds, in the month` {CASE % v} {MONTH}"
         f" PLUS `the doctorate supplement by the law` {CASE % v} {MONTH} EMPTY"
         f" PLUS `the percentage allowances by the law` {CASE % v} {MONTH} EMPTY"
-        f" PLUS `the role allowances by the law` {CASE % v} {MONTH} EMPTY")))
+        f" PLUS `the role allowances by the law` {CASE % v} {MONTH} EMPTY"
+        f" MINUS `the pay reduction by the law` {CASE % v} {MONTH}"
+        f" (`the salary before the pay reduction` {CASE % v} {MONTH} EMPTY)")))
+
+# The month's salary before the reduction of 2025-2026 (the agreement of
+# 29.6.2025), which by law pays a later month less than an earlier one: what
+# "a later month never pays less" is asked of.
+UNREDUCED = Q.Question(
+    key="helper:unreduced-month", area="salary", title="the month's salary before the pay reduction", hebrew="",
+    unit="₪", fields=Q.SALARY_FIELDS, shared=True, prelude=Q.salary_prelude,
+    sources=_views(lambda v: (
+        f"IF `the law gives the month no salary` {CASE % v} {MONTH} THEN NOTHING"
+        f" ELSE JUST (`the salary before the pay reduction` {CASE % v} {MONTH} EMPTY)")))
 
 MONEY_ITEMS = ["the combined salary of a full position", "the 3% supplement of 2001",
                "the 2008 public-sector supplement", "the 2011 public-sector supplement",
@@ -176,7 +188,7 @@ ROLE_TOTAL = Q.Question(
 
 TITLES = {i: title_question([i], "helper:governs:" + i) for i in MONEY_ITEMS}
 ALL_TITLES = title_question(MONEY_ITEMS, "helper:governs:all")
-HELPERS = [PARTS, ALL_TITLES, *TITLES.values(), *ROLE_QUESTIONS.values(), ROLE_TOTAL]
+HELPERS = [PARTS, UNREDUCED, ALL_TITLES, *TITLES.values(), *ROLE_QUESTIONS.values(), ROLE_TOTAL]
 
 
 @lru_cache(maxsize=1)
@@ -208,9 +220,11 @@ SENIORITY = Invariant("seniority", "more seniority never lowers it",
 POSITION = Invariant("position", "scales with position",
                      "the instrument pays it by the share of a position the teacher holds")
 SUM = Invariant("sum", "the month's salary is the sum of its parts",
-                "the root sums §1.1's components, the items the month adds, the doctorate supplement and the allowances")
+                "the root sums §1.1's components, the items the month adds, the doctorate supplement and "
+                "the allowances, less the pay reduction of 2025-2026")
 LATER = Invariant("later", "a later month never pays less",
-                  "pay steps down only where an instrument dates a change")
+                  "pay steps down only where an instrument dates a change; the month is read before the reduction "
+                  "of 2025-2026, which is one")
 NONNEG = Invariant("nonneg", "never negative", "a pay, a rate, a count of days or hours is never below 0")
 ROLES = Invariant("roles", "a role's pay does not move with another role",
                   "each role's allowance is set on its own; the cap on their number chooses which are paid and "
@@ -388,7 +402,7 @@ class Probe:
         if self.q.key == "monthly-salary" and self.inv in (SENIORITY, POSITION, LATER):
             comb = questions()[pay("the combined salary of a full position")]
             for label, (q, c) in list(out.items()):
-                if q is self.q:
+                if q in (self.q, UNREDUCED):
                     out[f"{label} table"] = (comb, c)
         return out
 
@@ -421,6 +435,8 @@ class Probe:
             later = dict(base)
             later["the salary month"] = add_months(base["the salary month"], param)
             gov = ALL_TITLES if q.key == "monthly-salary" else TITLES[q.title]
+            if q.key == "monthly-salary":
+                q = UNREDUCED
             return {"earlier": (q, base), "later": (q, later), "earlier gov": (gov, base), "later gov": (gov, later)}
         if self.inv is ROLES:
             role = ROLE_OF[q.key]

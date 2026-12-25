@@ -45,7 +45,7 @@ convention.
 | Question | Ask | Facts | Tests (worked cases) |
 |---|---|---|---|
 | What is a pay item worth this month? | `pay item amount` in `l4/roots/root.l4` | `teaching case` | `l4/tests/root-tests.l4` |
-| What is the month's salary? | `monthly salary` in `l4/roots/salary-root.l4` | `teaching case` | `l4/tests/salary-root-tests.l4` |
+| What is the month's salary? | `monthly salary` in `l4/roots/salary-root.l4`; what it cannot say, `what the month leaves unanswered` | `teaching case` | `l4/tests/salary-root-tests.l4` |
 | May this teacher be dismissed, and what is owed? | `the dismissal under the law` in `l4/roots/termination-root.l4` | `termination case` | `l4/tests/termination-root-tests.l4` |
 
 To ask one, write a file beside the tests, import the root, build the facts
@@ -678,10 +678,13 @@ another instrument's answer:
   it pro rata only up to a full post and the full-post amount above one
   (day care), it scales with the position up to a full post;
 - **sum**: the month's salary is the sum of its components, the items the
-  month adds and the allowances;
+  month adds, the doctorate supplement and the allowances, less the pay
+  reduction of 2025-2026;
 - **later**: a later month never pays less, also where the instrument that
   governs the item changes between the two months (the failure names both),
   unless `data/invfuzz-exceptions.toml` lists the drop with its provision;
+  the month's salary is read before the reduction of 2025-2026, which the
+  law sets as a drop;
 - **nonneg** (never negative): no amount, rate or count is below zero;
 - **roles**: what a role pays by itself (pedagogical coordinator, mentor of
   one to six interns, junior-division head, grade coordinator, deputy,
