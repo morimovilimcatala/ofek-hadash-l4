@@ -1,0 +1,154 @@
+-- What the staffing procedures say of principals and first deputies (MMS-949):
+-- the frontal hours each teaches by the school's complexity level, the mean
+-- level that keeps the pay of one eight years in the post, and when a level
+-- is computed. The words and the table are the same across the editions but
+-- for one row, so each edition's file names the year its table is of. Set
+-- against what sets them, imported: chapters א, ו and ז of the principals'
+-- agreement of 4.3.2015.
+
+IMPORT prelude
+IMPORT `complexity-tables`
+IMPORT `2015-03-04_ofek-hadash_principals-pay-changes`
+
+§ `נוהלי הקליטה והשיבוץ — מנהלים וסגנים ראשונים`
+
+§§ `שעות הוראה לפי רמת המורכבות`
+
+GIVEN level IS A NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `a principal's frontal hours by the staffing procedures` level IS
+    `the figure for level` level `in the table from level` 1 (LIST 9, 9, 9, 8, 8, 7, 7, 6)
+
+-- The table prints a primary school and a farm or marine centre serving
+-- primary schools in two columns, where §65 sets one table for both. At level
+-- 8 the editions of תשע"ו and תשע"ט print 18 in both, those of תש"ף to תשפ"ג
+-- 19 in both, and those from תשפ"ה 18 for the school and 19 for the centre.
+GIVEN `the school year begins in` IS A NUMBER, `a farm or marine centre` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `a primary first deputy's hours at level 8 by the staffing procedures` `the school year begins in` `a farm or marine centre` IS
+    BRANCH
+        IF `the school year begins in` AT MOST 2018 THEN 18
+        IF `the school year begins in` AT MOST 2022 THEN 19
+        IF `a farm or marine centre` THEN 19
+        OTHERWISE 18
+
+GIVEN `the school year begins in` IS A NUMBER
+      k IS A `a first deputy's institution under §65`
+      `a farm or marine centre` IS A BOOLEAN
+      level IS A NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `a first deputy's frontal hours by the staffing procedures` `the school year begins in` k `a farm or marine centre` level IS
+    CONSIDER k
+    WHEN `a primary school, or a farm or marine centre serving primary pupils` THEN
+        `the figure for level` level `in the table from level` 1
+            (append (LIST 21, 21, 21, 21, 20, 20, 19)
+                    (LIST `a primary first deputy's hours at level 8 by the staffing procedures` `the school year begins in` `a farm or marine centre`))
+    WHEN `a junior high school, or a farm or marine centre serving junior high pupils` THEN
+        `the figure for level` level `in the table from level` 1 (LIST 11, 11, 11, 11, 11, 11, 9, 9)
+    WHEN `a multi-stage special-education school` THEN
+        `the figure for level` level `in the table from level` 3 (LIST 15, 15, 14, 14, 13, 13)
+    WHEN `a farm or marine centre serving both primary and junior high pupils` THEN
+        `the figure for level` level `in the table from level` 1 (LIST 16, 16, 16, 16, 15, 15, 14, 13)
+
+`the principal's frontal hours of the staffing procedures are §64's` MEANS
+    all (GIVEN l YIELD `a principal's frontal hours by the staffing procedures` l EQUALS `a principal's frontal hours from 1.9.2015` l) (range 1 8)
+
+GIVEN y IS A NUMBER
+      `a farm or marine centre` IS A BOOLEAN
+      k IS A `a first deputy's institution under §65`
+      levels IS A LIST OF NUMBER
+GIVETH A BOOLEAN
+DECIDE `the first deputy's hours are §65's` y `a farm or marine centre` k levels IF
+    all (GIVEN l YIELD
+            `a first deputy's frontal hours by the staffing procedures` y k `a farm or marine centre` l
+            EQUALS `a first deputy's frontal hours from 1.9.2015` k l)
+        levels
+
+-- Every column but the primary school's and its centres', at every level, and
+-- those two at every level but 8.
+GIVEN y IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the first deputy's hours but at level 8 of a primary school are §65's in the year` y IF
+    all (GIVEN f YIELD
+                `the first deputy's hours are §65's` y f `a junior high school, or a farm or marine centre serving junior high pupils` (range 1 8)
+            AND `the first deputy's hours are §65's` y f `a multi-stage special-education school` (range 1 8)
+            AND `the first deputy's hours are §65's` y f `a farm or marine centre serving both primary and junior high pupils` (range 1 8)
+            AND `the first deputy's hours are §65's` y f `a primary school, or a farm or marine centre serving primary pupils` (range 1 7))
+        (LIST TRUE, FALSE)
+
+GIVEN y IS A NUMBER, `a farm or marine centre` IS A BOOLEAN
+GIVETH A MAYBE NUMBER
+DECIDE `a primary first deputy's hours at level 8 in the year` y `a farm or marine centre` IS
+    `a first deputy's frontal hours by the staffing procedures` y `a primary school, or a farm or marine centre serving primary pupils` `a farm or marine centre` 8
+
+`§65's hours at level 8 of a primary school` MEANS
+    `a first deputy's frontal hours from 1.9.2015` `a primary school, or a farm or marine centre serving primary pupils` 8
+
+`the staffing procedures of תש"ף to תשפ"ג ask a level-8 primary first deputy for an hour more than §65` MEANS
+        `§65's hours at level 8 of a primary school` EQUALS JUST 18
+    AND all (GIVEN y YIELD
+                    `a primary first deputy's hours at level 8 in the year` y FALSE EQUALS JUST 19
+                AND `a primary first deputy's hours at level 8 in the year` y TRUE EQUALS JUST 19)
+            (range 2019 2022)
+
+`the staffing procedures from תשפ"ה ask it still of a farm's or a marine centre's` MEANS
+    all (GIVEN y YIELD
+                `a primary first deputy's hours at level 8 in the year` y FALSE EQUALS `§65's hours at level 8 of a primary school`
+            AND `a primary first deputy's hours at level 8 in the year` y TRUE EQUALS JUST 19)
+        (range 2024 2026)
+
+§§ `מורכבות אישית ממוצעת`
+
+-- One eight consecutive years in the post is paid by the higher of the
+-- school's level that year and the mean of the last four years' levels: §68,
+-- and §69 for a first deputy, which compare the two salaries and not the two
+-- levels. The two come to one wherever the tables rise with the level.
+GIVEN `consecutive years in the post` IS A NUMBER, `the year's level` IS A NUMBER, `the mean level` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the level a manager is paid by, by the staffing procedures` `consecutive years in the post` `the year's level` `the mean level` IS
+    IF `consecutive years in the post` AT LEAST 8
+    THEN max `the year's level` `the mean level`
+    ELSE `the year's level`
+
+GIVEN a IS A `2015 salary annex`, `consecutive years in the post` IS A NUMBER, `the grade` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the mean level gives §68's pay` a `consecutive years in the post` `the grade` IF
+    all (GIVEN l YIELD
+            all (GIVEN m YIELD
+                    `the 2015 table pay` a (`the level a manager is paid by, by the staffing procedures` `consecutive years in the post` l m) `the grade`
+                    EQUALS `the table pay of a manager of eight years after a change of level` a `the grade` l m `consecutive years in the post`)
+                (range 1 8))
+        (range 1 8)
+
+`the mean level of the staffing procedures gives §68's pay` MEANS
+    all (GIVEN n YIELD
+            all (GIVEN g YIELD
+                        `the mean level gives §68's pay` `annex א of 2015` n g
+                    AND `the mean level gives §68's pay` `annex ד of 2015` n g
+                    AND `the mean level gives §68's pay` `annex ג of 2015` n g)
+                (LIST 1, 2, 3, 4))
+        (LIST 7, 8)
+
+§§ `מועד חישוב הרמה`
+
+-- Existing schools: in May of the year before, by the data of that month,
+-- which leaves the Ministry time for §7's notice of 30 June. New ones: in
+-- December, from the start of the school year, as §8 says. Growing schools:
+-- by the May data, and again in December, retroactively; no agreement in the
+-- corpus has a rule for them. The Ministry's letter of 21.10.2022, which is
+-- outside the corpus, has it from 1.9.2023 (chapter ד, item 5).
+GIVEN `the lowest level its kind may have` IS A NUMBER, `the level set by December` IS A MAYBE NUMBER
+GIVETH A NUMBER
+DECIDE `a new institution's level by the staffing procedures` `the lowest level its kind may have` `the level set by December` IS
+    CONSIDER `the level set by December`
+    WHEN JUST l THEN l
+    WHEN NOTHING THEN `the lowest level its kind may have`
+
+`a new institution's level is set as §8 says` MEANS
+        `a new institution's level by the staffing procedures` 1 (JUST 3) EQUALS `a new institution's level for the year` 1 (JUST 3)
+    AND `a new institution's level by the staffing procedures` 2 NOTHING EQUALS `a new institution's level for the year` 2 NOTHING
+
+GIVEN `the level by the May data` IS A NUMBER, `the level by the December data` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `a growing school's level for the year` `the level by the May data` `the level by the December data` IS
+    `the level by the December data`

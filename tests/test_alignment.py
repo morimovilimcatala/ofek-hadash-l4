@@ -35,15 +35,15 @@ def views():
 # the exact number of its text rows no segment cites: encoding more lowers it.
 # A document outside this table is encoded whole.
 UNCITED = {
-    "procedures/2015-04-29_moe_staffing-placement_tashav.xml": 274,
-    "procedures/2018-05-06_moe_staffing-placement_tashat.xml": 516,
-    "procedures/2019-05-12_moe_staffing-placement_tashaf.xml": 408,
-    "procedures/2020-05-26_moe_staffing-placement_tashpa.xml": 269,
-    "procedures/2021-05-24_moe_staffing-placement_tashpab.xml": 194,
-    "procedures/2022-05-23_moe_staffing-placement_tashpag.xml": 206,
-    "procedures/2024-05-28_moe_staffing-placement_tashpah.xml": 222,
-    "procedures/2025-05-27_moe_staffing-placement_tashpo.xml": 239,
-    "procedures/2026-05-24_moe_staffing-placement_tashpaz.xml": 240,
+    "procedures/2015-04-29_moe_staffing-placement_tashav.xml": 269,
+    "procedures/2018-05-06_moe_staffing-placement_tashat.xml": 509,
+    "procedures/2019-05-12_moe_staffing-placement_tashaf.xml": 399,
+    "procedures/2020-05-26_moe_staffing-placement_tashpa.xml": 258,
+    "procedures/2021-05-24_moe_staffing-placement_tashpab.xml": 185,
+    "procedures/2022-05-23_moe_staffing-placement_tashpag.xml": 197,
+    "procedures/2024-05-28_moe_staffing-placement_tashpah.xml": 209,
+    "procedures/2025-05-27_moe_staffing-placement_tashpo.xml": 229,
+    "procedures/2026-05-24_moe_staffing-placement_tashpaz.xml": 230,
 }
 
 
