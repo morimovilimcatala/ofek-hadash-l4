@@ -1,0 +1,207 @@
+-- What the staffing procedures say of working hours and days off (MMS-949),
+-- in one wording across the editions that have each: the hours that come off
+-- with age (תשפ"ב, תשפ"ג, תשפ"ה, תשפ"ו, תשפ"ז); the school-activity hours, the
+-- preparation day and the two vacation days (from תשפ"ה); and the 38-hour week
+-- of Oz LaTmura (from תשפ"ו). Each is set against the instrument that sets
+-- it, imported: the base agreement's §§26, 63 and 90, the takanon's §1.23, the
+-- agreement of 19.10.2022 (§§14, 16, 29) with the decision of 14.1.2025 (§7),
+-- and the Oz agreement of 23.9.2024 (§8).
+
+IMPORT prelude
+IMPORT `property_checks`
+IMPORT `base-agreement-26`
+IMPORT `base-agreement-63`
+IMPORT `base-agreement-90`
+IMPORT `takanon-1-23`
+IMPORT `2022-10-19_ofek-hadash_wage-agreement`
+IMPORT `2025-01-14_ofek-hadash_vaadat-maakev_taut-sofer-correction_agorot-salary-tables`
+IMPORT `2024-09-23_oz-latmura_work-week-restructuring`
+
+§ `נוהלי הקליטה והשיבוץ — שעות וימי חופשה`
+
+§§ `שעות גיל`
+
+-- A teacher who reaches 50 or 55 by 31 December has the hours off from the
+-- start of that school year; from 1 January, from the start of the next.
+GIVEN `year of birth` IS A NUMBER, `the age reached` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the first school year of the age hours the staffing procedures give` `year of birth` `the age reached` IS
+    `year of birth` PLUS `the age reached`
+
+`a teacher born in 1970, in the school year starting in` MEANS
+    GIVEN y YIELD
+        `age-hours case` WITH
+            `school year`                IS y
+            `birth year`                 IS 1970
+            `full-position base hours`   IS 24
+            `hours worked`               IS 24
+            `employed part-time`         IS FALSE
+            `was offered completion of the position and refused` IS FALSE
+            `refused on health grounds confirmed by the district medical committee` IS FALSE
+            `no full position could be found` IS FALSE
+            `pensioner employed under section 35 of the pensions law` IS FALSE
+            `mother of a child under 14` IS FALSE
+            `monthly salary of a full position` IS 0
+
+-- Both instruments give the day by the calendar year: §26(ד) and §1.23.1. The
+-- hours themselves are the agreement's of each teacher ("בכפוף להסכם העבודה
+-- הרלוונטי"), so the procedure names no number of its own for a teacher.
+`the staffing procedures start the age hours when the agreements do` MEANS
+    all (GIVEN age YIELD
+            all (GIVEN y YIELD
+                        (y AT LEAST `the first school year of the age hours the staffing procedures give` 1970 age) EQUALS (`age for the age hours` 1970 y AT LEAST age)
+                    AND (y AT LEAST `the first school year of the age hours the staffing procedures give` 1970 age) EQUALS (`reaches` age `by 31 December of the school year` (`a teacher born in 1970, in the school year starting in` y)))
+                (range 2018 2027))
+        (LIST 50, 55)
+
+-- A principal, or a first deputy, of 50 or more in a full position: 2 hours
+-- off the management hours, not the frontal ones. §63(ד) gives a principal
+-- and §90(ד) a first deputy the same 2, off what is not frontal teaching.
+`the age hours a manager has off by the staffing procedures` MEANS 2
+
+`the staffing procedures give managers the age hours of §§63 and 90` MEANS
+        `a principal's non-frontal hours` 9 0 49 MINUS `a principal's non-frontal hours` 9 0 50
+            EQUALS `the age hours a manager has off by the staffing procedures`
+    AND `a first deputy's non-frontal hours` 9 0 49 MINUS `a first deputy's non-frontal hours` 9 0 50
+            EQUALS `the age hours a manager has off by the staffing procedures`
+
+§§ `שעות פעילות בית ספרית`
+
+-- 40 hours a school year from תשפ"ד, where it was 18 in each half; no split
+-- between the halves; a meeting before the year opens counts up to 3 hours.
+`the activity hours a year by the staffing procedures` MEANS 40
+
+`the activity hours of the staffing procedures are as agreed` MEANS
+        `school-activity hours within the maximum` (DATE_FROM_DMY 1 9 2023) `the activity hours a year by the staffing procedures` 0
+    AND `school-activity hours within the maximum` (DATE_FROM_DMY 1 9 2023) 0 `the activity hours a year by the staffing procedures`
+    AND NOT `school-activity hours within the maximum` (DATE_FROM_DMY 1 9 2023) `the activity hours a year by the staffing procedures` 1
+    AND `school-activity hours within the maximum` (DATE_FROM_DMY 31 8 2023) 18 18
+    AND NOT `school-activity hours within the maximum` (DATE_FROM_DMY 31 8 2023) 19 17
+    AND `the activity hours a meeting before the opening of the school year counts for` 5 EQUALS 3
+
+§§ `יום היערכות`
+
+-- A teacher who took part in a preparation day of up to six hours may leave
+-- undone up to 2 individual hours in the first week and up to 4 stay hours
+-- for work meetings in the first two months: 6 in all, never more than the
+-- hours worked that day.
+GIVEN `worked that day` IS A NUMBER, `individual hours` IS A NUMBER, `stay hours` IS A NUMBER, `in the first week` IS A BOOLEAN, `in the first two months` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `the staffing procedures let the teacher leave undone` `worked that day` `individual hours` `stay hours` `in the first week` `in the first two months` IF
+        `individual hours` AT MOST (IF `in the first week` THEN 2 ELSE 0)
+    AND `stay hours` AT MOST (IF `in the first two months` THEN 4 ELSE 0)
+    AND `individual hours` PLUS `stay hours` AT MOST (min 6 `worked that day`)
+
+GIVEN w IS A NUMBER, i IS A NUMBER, s IS A NUMBER, f IS A BOOLEAN, m IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `the preparation day is as agreed for` w i s f m IF
+    `the staffing procedures let the teacher leave undone` w i s f m
+        EQUALS `a teacher may leave these hours undone after a preparation day` w i s f m
+
+GIVEN w IS A NUMBER, i IS A NUMBER, s IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the preparation day is as agreed whenever the hours fall` w i s IF
+        `the preparation day is as agreed for` w i s TRUE TRUE
+    AND `the preparation day is as agreed for` w i s TRUE FALSE
+    AND `the preparation day is as agreed for` w i s FALSE TRUE
+    AND `the preparation day is as agreed for` w i s FALSE FALSE
+
+GIVEN w IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the preparation day is as agreed for hours worked` w IF
+    all (GIVEN i YIELD
+            all (GIVEN s YIELD `the preparation day is as agreed whenever the hours fall` w i s)
+                (range 0 5))
+        (range 0 3)
+
+`the preparation day of the staffing procedures is as agreed` MEANS
+    all `the preparation day is as agreed for hours worked` (LIST 0, 1, 4, 5, 6)
+
+§§ `ימי חופשה`
+
+-- Two days for a full school year. For part of a year: in the Jewish and the
+-- Druze sector, one for each of the two dates the teacher must work; in the
+-- Arab sector, one for each day of the shortened spring vacation he must
+-- work; never more than two. The lead-in, as §29.1, speaks of a full
+-- position, and the rules under it do not: read as §29.1.1 is
+-- (F-ofek-hadash-wage-2022-h). "במגזר" is read as the sector of the
+-- institutions the teacher is placed in, as the decision's is
+-- (F-ofek-hadash-maakav-2025-a).
+GIVEN t IS A `sector vacation-day teacher`
+GIVETH A NUMBER
+DECIDE `the vacation days the staffing procedures give` t IS
+    min 2
+        (BRANCH IF t's `as §29 asks`'s `placed for a full school year` THEN 2
+                IF t's `the sector of the institutions he is placed in` EQUALS `the Arab sector`
+                THEN t's `days of the shortened spring vacation he must work`
+                OTHERWISE `the dates of the two he must work` (t's `as §29 asks`))
+
+GIVEN v IS A `vacation-day teacher`
+GIVETH A NUMBER
+DECIDE `the dates of the two he must work` v IS
+         (IF v's `must work on 13 Adar or the first day of the winter vacation` THEN 1 ELSE 0)
+    PLUS (IF v's `must work on 18 Iyar or the first day of the spring vacation` THEN 1 ELSE 0)
+
+GIVEN sector IS A `sector of 14.1.2025`, full IS A BOOLEAN, adar IS A BOOLEAN, iyar IS A BOOLEAN, spring IS A NUMBER
+GIVETH A `sector vacation-day teacher`
+DECIDE `a vacation-day teacher of` sector full adar iyar spring IS
+    `sector vacation-day teacher` WITH
+        `as §29 asks` IS `vacation-day teacher` WITH
+                             `placed for a full school year` IS full
+                             `placed in a full position`     IS TRUE
+                             `must work on 13 Adar or the first day of the winter vacation` IS adar
+                             `must work on 18 Iyar or the first day of the spring vacation` IS iyar
+        `the teacher's sector` IS sector
+        `the sector of the institutions he is placed in` IS sector
+        `days of the shortened spring vacation he must work` IS spring
+
+GIVEN t IS A `sector vacation-day teacher`
+GIVETH A BOOLEAN
+DECIDE `the vacation days are as agreed for` t IF
+    `the vacation days the staffing procedures give` t
+        EQUALS `the vacation days for the school year, as the decision of 14.1.2025 amends §29` t
+
+GIVEN sector IS A `sector of 14.1.2025`, spring IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the vacation days are as agreed whatever the placement` sector spring IF
+    all (GIVEN full YIELD
+            all (GIVEN adar YIELD
+                        `the vacation days are as agreed for` (`a vacation-day teacher of` sector full adar TRUE spring)
+                    AND `the vacation days are as agreed for` (`a vacation-day teacher of` sector full adar FALSE spring))
+                `both booleans`)
+        `both booleans`
+
+-- As §29 reads since the decision of 14.1.2025; and the days are neither
+-- carried over nor redeemed, and birth leave and reserve duty count as work.
+`the vacation days of the staffing procedures are as agreed` MEANS
+        all (GIVEN sector YIELD
+                all (GIVEN spring YIELD `the vacation days are as agreed whatever the placement` sector spring)
+                    (range 0 3))
+            (LIST `the Jewish sector`, `the Druze sector`, `the Arab sector`)
+    AND `the days carried to the next year` 2 EQUALS 0
+    AND `the pay for a vacation day not taken` EQUALS 0
+    AND `may take the day earned by the date` FALSE TRUE
+    AND NOT `may take the day earned by the date` FALSE FALSE
+
+§§ `שבוע העבודה ב"עוז לתמורה"`
+
+-- 38 weekly hours: 25 frontal; 3 individual, in groups of 3, or of 5 if the
+-- pedagogical team so decides; 10 supporting, in the school: meetings 2, team
+-- training 2, parents 1, preparation and marking 5.
+`the Oz week of the staffing procedures is as agreed` MEANS
+        `the position base in weekly hours` EQUALS 38
+    AND `frontal hours` EQUALS 25
+    AND `individual hours of the agreement of 23.9.2024` EQUALS 3
+    AND `teaching-support hours` EQUALS 10
+    AND `support hours by activity` EQUALS (LIST 2, 2, 1, 5)
+    AND all (GIVEN n YIELD
+                    `an individual-hours group may have` n FALSE EQUALS (n AT MOST 3)
+                AND `an individual-hours group may have` n TRUE EQUALS (n AT MOST 5))
+            (range 1 7)
+
+#ASSERT `the staffing procedures start the age hours when the agreements do`
+#ASSERT `the staffing procedures give managers the age hours of §§63 and 90`
+#ASSERT `the activity hours of the staffing procedures are as agreed`
+#ASSERT `the preparation day of the staffing procedures is as agreed`
+#ASSERT `the vacation days of the staffing procedures are as agreed`
+#ASSERT `the Oz week of the staffing procedures is as agreed`
