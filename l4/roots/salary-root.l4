@@ -35,6 +35,11 @@
 -- §1.1ו's base, since its §5.4 counts it in the percentage supplements
 -- computed on the combined salary.
 --
+-- And a teacher of the reform with a doctorate, whom the tables place on
+-- the second-degree table, is paid the 5% that the base agreement's
+-- §36(ד)(2) adds (`the doctorate supplement by the law`), from the case's
+-- own education.
+--
 -- Nothing here re-encodes a rule: §1.1's components are §1.1's functions,
 -- and the law's answer is the root's.
 
@@ -44,6 +49,7 @@ IMPORT `takanon-1-1`
 IMPORT `takanon-1-12`
 IMPORT `tables-in-force-common`
 IMPORT `2022-10-19_ofek-hadash_wage-agreement`
+IMPORT `base-agreement-36`
 
 § `השכר לחודש לפי הדין`
 
@@ -255,7 +261,7 @@ DECIDE `the salary component the law answers` s c m IS
             THEN JUST (`§1.1's figure for` s (`the month by the law` c m))
             ELSE JUST a
 
-@export A teaching employee's salary for a month, by the law: section 1.1's components, each the law's answer where the root has one, the pay items the month adds beside them, the percentage allowances held, and the role allowances of the roles the case holds
+@export A teaching employee's salary for a month, by the law: section 1.1's components, each the law's answer where the root has one, the pay items the month adds beside them, the doctorate supplement, the percentage allowances held, and the role allowances of the roles the case holds
 GIVEN c IS A `teaching case` @desc the facts of the case §1.1 does not ask about
       m IS A `salary month` @desc the salary month, as §1.1 describes it
       `the allowances held` IS A LIST OF `allowance held` @desc the percentage allowances held that month, with their rates
@@ -263,6 +269,7 @@ GIVETH A NUMBER
 DECIDE `monthly salary` c m `the allowances held` IS
     sum (map (GIVEN s YIELD `salary component amount` s c m) `§1.1's components`)
         PLUS `the items the month adds, in the month` c m
+        PLUS `the doctorate supplement by the law` c m `the allowances held`
         PLUS `the percentage allowances by the law` c m `the allowances held`
         PLUS `the role allowances by the law` c m `the allowances held`
 
@@ -498,6 +505,39 @@ GIVEN c IS A `teaching case`, m IS A `salary month`
 GIVETH A NUMBER
 DECIDE `the items the month adds, in the month` c m IS
     sum (map (GIVEN i YIELD `the item in the month` i c m) `the items the month adds`)
+
+§§ `תוספת הדוקטור`
+
+-- Whether the case asks the agreements: every collection, or them alone.
+GIVEN c IS A `teaching case`
+GIVETH A BOOLEAN
+DECIDE `the case asks the agreements` c IF
+       c's `the instruments asked` EQUALS `every collection, with precedence`
+    OR c's `the instruments asked` EQUALS `the agreements alone`
+
+-- The base agreement's §36(ד)(2), its own rule (MMS-965): a teacher with a
+-- third degree is placed on the second-degree table and is owed beside it
+-- "תוספת שכר בשיעור של 5% משכרו המשולב בטבלה". It is a percentage supplement
+-- computed on the combined salary, so from 1.9.2022 the Ofek 2022
+-- supplement counts in its base (the agreement of 19.10.2022, §5.4). Both
+-- are taken in the month, so it follows the position as they do. It is a
+-- teacher's ("מורה"): a principal and a first deputy are paid by their own
+-- tables, any degree alike. It is in the base of none of §1.1ו's allowances,
+-- which are computed on the components and not on each other. A caller who
+-- lists a degree allowance among §1.1ו's is paid that one, and not both.
+-- It is the agreements' rule: a case that asks another kind of instrument
+-- alone is not answered by it.
+GIVEN c IS A `teaching case`, m IS A `salary month`, `the allowances held` IS A LIST OF `allowance held`
+GIVETH A NUMBER
+DECIDE `the doctorate supplement by the law` c m `the allowances held` IS
+    IF     `the case asks the agreements` c
+       AND c's `paid by the Ofek Hadash tables`
+       AND c's `the post in the reform` EQUALS `a teacher in the tables`
+       AND c's `the education` EQUALS `with a doctorate`
+       AND NOT any (GIVEN h YIELD h's `allowance held is` EQUALS `MA or PhD degree`) `the allowances held`
+    THEN `the doctorate supplement` `a doctorate`
+             (`salary component amount` `the combined salary` c m PLUS `the Ofek 2022 supplement by the law` c m)
+    ELSE 0
 
 §§ `גמולי התפקיד כתוספות אחוזיות`
 

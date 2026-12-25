@@ -103,6 +103,7 @@ PARTS = Q.Question(
     sources=_views(lambda v: (
         f"sum (map (GIVEN s YIELD `salary component amount` s {CASE % v} {MONTH}) `§1.1's components`)"
         f" PLUS `the items the month adds, in the month` {CASE % v} {MONTH}"
+        f" PLUS `the doctorate supplement by the law` {CASE % v} {MONTH} EMPTY"
         f" PLUS `the percentage allowances by the law` {CASE % v} {MONTH} EMPTY"
         f" PLUS `the role allowances by the law` {CASE % v} {MONTH} EMPTY")))
 
@@ -207,7 +208,7 @@ SENIORITY = Invariant("seniority", "more seniority never lowers it",
 POSITION = Invariant("position", "scales with position",
                      "the instrument pays it by the share of a position the teacher holds")
 SUM = Invariant("sum", "the month's salary is the sum of its parts",
-                "the root sums §1.1's components, the items the month adds and the allowances")
+                "the root sums §1.1's components, the items the month adds, the doctorate supplement and the allowances")
 LATER = Invariant("later", "a later month never pays less",
                   "pay steps down only where an instrument dates a change")
 NONNEG = Invariant("nonneg", "never negative", "a pay, a rate, a count of days or hours is never below 0")
