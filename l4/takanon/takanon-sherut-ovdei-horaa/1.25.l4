@@ -850,14 +850,21 @@ DECIDE `notice of a sick absence` `a kindergarten teacher` IS
 @desc A teaching employee's sick-day hours for one school year.
 DECLARE `sick-hours year` HAS
     `position base hours`                  IS A NUMBER @desc the weekly hours of the employee's position base (an input)
-    `extent of employment in the year`     IS A NUMBER @desc the year's share of a position, above one included
+    `share of a position held`             IS A NUMBER @desc above one included
+    `share of the year employed`           IS A NUMBER @desc 1 for the whole school year; one hired on 1 February, about a half
     `hours absent from the fixed timetable` IS A NUMBER
 
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p5
 GIVEN y IS A `sick-hours year`
 GIVETH A NUMBER
+DECIDE `extent of employment in the year` y IS
+    y's `share of a position held` TIMES y's `share of the year employed`
+
+@ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p5
+GIVEN y IS A `sick-hours year`
+GIVETH A NUMBER
 DECIDE `sick-day hours of the year` y IS
-    `bases of hours in a year's sick leave` TIMES y's `position base hours` TIMES y's `extent of employment in the year`
+    `bases of hours in a year's sick leave` TIMES y's `position base hours` TIMES `extent of employment in the year` y
 
 -- akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p6 Announces examples ("below are a few examples") that the corpus text does not carry; a lost table is the corpus's to fix, and nothing here is a rule.
 
@@ -868,14 +875,17 @@ DECIDE `surplus sick-day hours` y IS
     max 0 (`sick-day hours of the year` y MINUS y's `hours absent from the fixed timetable`)
 
 -- The paragraph does not state the rate of conversion; the opening paragraph's
--- equation of 30 days with four bases of hours is used for it.
+-- equation of 30 days with four bases of hours is used for it. A day is as
+-- long as the position held, so a part of a position earns 30 shorter days
+-- for the whole year; a part of the year earns its part of the 30, which are
+-- "לשנה" (MMS-963).
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p8
 GIVEN y IS A `sick-hours year`
 GIVETH A NUMBER
 DECIDE `sick days credited at the year's end` y IS
-    IF y's `position base hours` TIMES y's `extent of employment in the year` EQUALS 0
+    IF `sick-day hours of the year` y EQUALS 0
     THEN 0
-    ELSE `surplus sick-day hours` y TIMES `sick-leave days a year`
+    ELSE `surplus sick-day hours` y TIMES `sick-leave days a year` TIMES y's `share of the year employed`
          DIVIDED BY `sick-day hours of the year` y
 
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p8
@@ -1832,9 +1842,12 @@ DECIDE `the basis the clarification gives` `the role changed` IS
 -- akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p147 Source list: an instrument clause 1.25.3.1 rests on (law, agreement, regulation or circular).
 
 -- Examples (placeholder figures).
-`a 30-hour full year with 40 hours absent` MEANS `sick-hours year` 30 1 40
+`a 30-hour full year with 40 hours absent` MEANS `sick-hours year` 30 1 1 40
 #ASSERT `sick-day hours of the year` `a 30-hour full year with 40 hours absent` EQUALS 120
 #ASSERT `sick days credited at the year's end` `a 30-hour full year with 40 hours absent` EQUALS 20
+-- A full position for half the year earns 15 days; half a position all year, 30.
+#ASSERT `sick days credited at the year's end` (`sick-hours year` 24 1 0.5 0) EQUALS 15
+#ASSERT `sick days credited at the year's end` (`sick-hours year` 24 0.5 1 0) EQUALS 30
 #ASSERT `the declared absences are within the declaration days` (LIST 2, 1)
 #ASSERT NOT `the declared absences are within the declaration days` (LIST 1, 1, 1)
 
@@ -4435,15 +4448,18 @@ DECIDE `the days used checked for` months IS
             `the months served checked of takanon §1.25`
 
 -- Clause 1ב: the days credited at the year's end are never negative and
--- never more than the year's 30, which a year with no absence earns in full.
+-- never more than the 30 of the part of the year employed, which a year with
+-- no absence earns in full, whatever the share of a position.
 #ASSERT all (GIVEN base YIELD
-                all (GIVEN extent YIELD
-                        all (GIVEN absent YIELD
-                                    `sick days credited at the year's end` (`sick-hours year` base extent absent) AT LEAST 0
-                                AND `sick days credited at the year's end` (`sick-hours year` base extent absent) AT MOST `sick-leave days a year`
-                                AND (absent GREATER THAN 0 OR extent EQUALS 0
-                                     OR `sick days credited at the year's end` (`sick-hours year` base extent absent) EQUALS `sick-leave days a year`))
-                            (LIST 0, 10, 60, 120, 200))
+                all (GIVEN position YIELD
+                        all (GIVEN part YIELD
+                                all (GIVEN absent YIELD
+                                            `sick days credited at the year's end` (`sick-hours year` base position part absent) AT LEAST 0
+                                        AND `sick days credited at the year's end` (`sick-hours year` base position part absent) AT MOST (`sick-leave days a year` TIMES part)
+                                        AND (absent GREATER THAN 0 OR position EQUALS 0
+                                             OR `sick days credited at the year's end` (`sick-hours year` base position part absent) EQUALS (`sick-leave days a year` TIMES part)))
+                                    (LIST 0, 10, 60, 120, 200))
+                            (LIST 0, 0.5, 1))
                     (LIST 0, 0.5, 1, 1.4))
             (LIST 24, 30)
 

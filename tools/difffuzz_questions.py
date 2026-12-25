@@ -700,7 +700,8 @@ sick_hours = Question(
         src("tak125", "takanon §1.25", T, "takanon-1-25",
             lambda c: "`sick-day hours of the year` " + R("sick-hours year", {
                 "position base hours": L(c, "position base hours"),
-                "extent of employment in the year": L(c, "position"),
+                "share of a position held": L(c, "position"),
+                "share of the year employed": "1",
                 "hours absent from the fixed timetable": "0",
             })),
         src("tashag5", 'circular tashag/5', C, "2012-13_tashag_05",
