@@ -30,20 +30,20 @@ def views():
 
 
 # The staffing procedures are encoded where they overlap the agreements and the
-# circulars (whom they reach, the role allowances, the raises, how many roles);
-# the rest of each is not encoded yet, and its page says "מקודד בחלקו". This is
+# circulars (whom they reach, the role allowances of both reforms, the raises,
+# how many roles); the rest of each is not encoded yet, and its page says "מקודד בחלקו". This is
 # the exact number of its text rows no segment cites: encoding more lowers it.
 # A document outside this table is encoded whole.
 UNCITED = {
     "procedures/2015-04-29_moe_staffing-placement_tashav.xml": 293,
-    "procedures/2018-05-06_moe_staffing-placement_tashat.xml": 552,
-    "procedures/2019-05-12_moe_staffing-placement_tashaf.xml": 453,
-    "procedures/2020-05-26_moe_staffing-placement_tashpa.xml": 326,
-    "procedures/2021-05-24_moe_staffing-placement_tashpab.xml": 246,
-    "procedures/2022-05-23_moe_staffing-placement_tashpag.xml": 255,
-    "procedures/2024-05-28_moe_staffing-placement_tashpah.xml": 318,
-    "procedures/2025-05-27_moe_staffing-placement_tashpo.xml": 350,
-    "procedures/2026-05-24_moe_staffing-placement_tashpaz.xml": 348,
+    "procedures/2018-05-06_moe_staffing-placement_tashat.xml": 547,
+    "procedures/2019-05-12_moe_staffing-placement_tashaf.xml": 439,
+    "procedures/2020-05-26_moe_staffing-placement_tashpa.xml": 308,
+    "procedures/2021-05-24_moe_staffing-placement_tashpab.xml": 226,
+    "procedures/2022-05-23_moe_staffing-placement_tashpag.xml": 237,
+    "procedures/2024-05-28_moe_staffing-placement_tashpah.xml": 300,
+    "procedures/2025-05-27_moe_staffing-placement_tashpo.xml": 335,
+    "procedures/2026-05-24_moe_staffing-placement_tashpaz.xml": 332,
 }
 
 
