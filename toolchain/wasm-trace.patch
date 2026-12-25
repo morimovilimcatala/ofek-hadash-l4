@@ -1,17 +1,25 @@
 diff --git a/jl4-core/src/L4/API.hs b/jl4-core/src/L4/API.hs
-index 7cf9cbaaa..98ef5436f 100644
+index d5df34daa..683b46c81 100644
 --- a/jl4-core/src/L4/API.hs
 +++ b/jl4-core/src/L4/API.hs
-@@ -20,6 +20,8 @@ module L4.API
+@@ -19,6 +19,8 @@ module L4.API
+   , l4Completions
    , l4SemanticTokens
    , l4Eval
-   , l4EvalResultsWith
 +  , l4EvalWithFiles
 +  , l4EvalWithFilesKeeping
    , l4VisualizeByName
    , l4StateGraphByName
    , l4CodeLenses
-@@ -48,7 +50,7 @@ import L4.Parser.AnnotationWarning (annotationWarningMessage, annotationWarningS
+@@ -36,6 +38,7 @@ import qualified Data.Text.Lazy as LazyText
+ import qualified Data.Text.Lazy.Encoding as LazyText
+ import qualified Data.List as List
+ import qualified Data.Vector as Vector
++import qualified Data.Map.Strict as Map
+ 
+ import L4.Lexer (execLexer, PosToken(..), TokenType(..), TLiterals(..), TSpaces(..), TIdentifiers(..))
+ 
+@@ -45,7 +48,7 @@ import L4.Parser.AnnotationWarning (annotationWarningMessage, annotationWarningS
  import qualified L4.Parser.ResolveAnnotation as Resolve
  import L4.TypeCheck (severity, prettyCheckErrorWithContext, applyFinalSubstitution)
  import L4.TypeCheck.Types (CheckResult(..), CheckErrorWithContext(..), Severity(..), Substitution)
@@ -20,7 +28,7 @@ index 7cf9cbaaa..98ef5436f 100644
  import L4.Syntax (Info(..), Type'(..), Resolved, OptionallyNamedType(..), TopDecl(..), Module(..), Section(..), directiveLabel)
  import L4.Diagnostic (evalResultSeverity)
  import qualified L4.Diagnostic as Diagnostic
-@@ -56,6 +58,9 @@ import L4.Annotation (emptyAnno)
+@@ -53,6 +56,9 @@ import L4.Annotation (emptyAnno)
  import qualified L4.Utils.IntervalMap as IV
  import qualified L4.EvaluateLazy as EL
  import L4.EvaluateLazy.Machine (prettyEvalException, prettyRefusal)
@@ -30,22 +38,24 @@ index 7cf9cbaaa..98ef5436f 100644
  
  import L4.TracePolicy (lspDefaultPolicy)
  import L4.EvaluateLazy.GraphVizOptions (defaultGraphVizOptions)
-@@ -67,7 +72,7 @@ import L4.Prove.Engine (ProveInput(..))
+@@ -62,9 +68,7 @@ import L4.FindDefinition (findDefinition)
+ import L4.FindReferences (findReferences)
  
  -- Import resolution (VFS + embedded libs)
- import L4.API.CheckedSource (CheckedSource(..), checkedSource)
--import L4.API.VirtualFS (checkLocatedAs, checkWithImports, emptyVFS, TypeCheckWithDepsResult(..), ResolvedImport(..))
-+import L4.API.VirtualFS (checkLocatedAs, checkWithImports, emptyVFS, vfsFromList, apiModuleLookup, moduleNameToProjectUri, typecheckWithDependenciesReusing, importNamesOf, outermostImports, TypeCheckWithDepsResult(..), ResolvedImport(..))
- import L4.Import.Resolution (extractImportNames)
- import qualified Data.Map.Strict as Map
+-import L4.API.VirtualFS (checkWithImports, checkWithImportsLocated, emptyVFS, TypeCheckWithDepsResult(..), ResolvedImport(..))
+-import L4.Import.Resolution (extractImportNames)
+-import qualified Data.Map.Strict as Map
++import L4.API.VirtualFS (checkWithImports, checkWithImportsLocated, emptyVFS, vfsFromList, extractImportNames, apiModuleLookup, moduleNameToProjectUri, typecheckWithDependenciesReusing, importNamesOf, outermostImports, TypeCheckWithDepsResult(..), ResolvedImport(..))
  import qualified L4.Export as Export
-@@ -262,14 +267,68 @@ l4Eval :: Text -> IO Text
- l4Eval = l4EvalOf . checkedSource
- 
- l4EvalOf :: CheckedSource -> IO Text
--l4EvalOf source =
--  case source.check of
-+l4EvalOf source = fst <$> l4EvalChecked Nothing source.check
+ import qualified L4.Export.Shape as Shape
+ import qualified L4.Evaluate.ValueLazy as ValLazy
+@@ -247,14 +251,68 @@ l4SemanticTokens source =
+ --
+ -- If there are parse or type errors, returns diagnostics instead.
+ l4Eval :: Text -> IO Text
+-l4Eval source =
+-  case checkWithImportsLocated emptyVFS source of
++l4Eval source = fst <$> l4EvalChecked Nothing (checkWithImportsLocated emptyVFS source)
 +
 +-- | The imports the last 'l4EvalWithFiles' resolved, with the module sources
 +-- and the import names they were resolved for. A caller that evaluates many
@@ -112,7 +122,7 @@ index 7cf9cbaaa..98ef5436f 100644
      Right result ->
        -- Only fail on actual errors: SInfo items (e.g. #CHECK type annotations)
        -- are informational, and SWarn items (exhaustiveness, the ASSUME
-@@ -280,10 +339,10 @@ l4EvalOf source =
+@@ -265,10 +323,10 @@ l4Eval source =
        in if not (null actualErrors)
          then
            -- Return type check errors as diagnostics
@@ -125,7 +135,7 @@ index 7cf9cbaaa..98ef5436f 100644
          else do
            -- First, evaluate all imported modules to build up the evaluation environment
            -- safe mode = True; the counted budgets, as in every editor
-@@ -293,17 +352,17 @@ l4EvalOf source =
+@@ -278,17 +336,17 @@ l4Eval source =
            -- does not force the rows for display. Assumed, not ruled.
            let evalConfig = evalConfig0 { EL.ledgerDisplay = EL.LedgerNotShown }
            
@@ -146,9 +156,9 @@ index 7cf9cbaaa..98ef5436f 100644
 -            ]
 +            ], Just importEnv)
  
- -- | Check and evaluate a source, and give what "L4.Prove.Engine" reads of it,
- -- with the evaluator configuration of 'l4Eval' (safe mode, counted budgets).
-@@ -432,20 +491,31 @@ l4EvalDirectiveOf source line col directiveType =
+ -- | Evaluate a specific directive at a given source position.
+ --
+@@ -383,20 +441,31 @@ l4EvalDirective source line col directiveType =
  -- cannot call into its own imports: a library that imports the prelude would
  -- then fail at run time with "fromMaybe is not in scope".
  evaluateImports :: EL.EvalConfig -> [ResolvedImport] -> IO ValLazy.Environment
@@ -192,11 +202,11 @@ index 7cf9cbaaa..98ef5436f 100644
 +  -- in the left-biased union (MMS-622)
 +  mconcat <$> traverse (\ri -> envOf ri.riModuleName) (outermostImports imports)
  
- -- | Evaluate every directive of a module in safe mode, with the language
- -- server's policy, under the configuration @change@ makes of that one, and give
-@@ -540,6 +610,28 @@ js_l4_eval source = do
-   checked <- editorSource $ Text.pack $ fromJSString source
-   toJSString . Text.unpack <$> l4EvalOf checked
+ -- | The Ontology view of the web editor: the file's types and the actors of its
+ -- PARTY clauses, with what it imports. Everything a web editor file imports is
+@@ -457,6 +526,28 @@ js_l4_eval source = do
+   result <- l4Eval $ Text.pack $ fromJSString source
+   pure $ toJSString $ Text.unpack result
  
 +-- | Evaluate L4 source code whose imports are given as a JSON list of
 +-- [module name, source] pairs.
@@ -223,23 +233,23 @@ index 7cf9cbaaa..98ef5436f 100644
  -- | Evaluate a specific directive at a position.
  foreign export javascript "l4_eval_directive"
    js_l4_eval_directive :: JSString -> Int -> Int -> JSString -> IO JSString
-@@ -760,9 +852,13 @@ evalResultToJson fields edr = Aeson.object $
+@@ -671,9 +762,13 @@ evalResultToJson fields edr = Aeson.object $
    , "success" .= isSuccess edr.result
    , "severity" .= Diagnostic.severityToInt (evalResultSeverity edr.result)
    ] ++
 -  case edr.range of
 +  (case edr.range of
-     Nothing -> []
--    Just r -> ["range" .= rangeToJson r]
++    Nothing -> []
 +    Just r -> ["range" .= rangeToJson r])
 +  -- #EVALTRACE: the trace `l4 run` prints, as text and as a tree
 +  ++ (case edr.trace of
-+    Nothing -> []
+     Nothing -> []
+-    Just r -> ["range" .= rangeToJson r]
 +    Just tr -> ["traceText" .= prettyLayout tr, "trace" .= traceToJson tr])
    -- the run's notes (an early act, R-X6; an empty window) and the TYPICALLY
    -- defaults it took (W11), only when there are any, so a directive with none is
    -- unchanged; the same lines @l4 run --json@ carries under the same key
-@@ -795,6 +891,29 @@ evalResultToJson fields edr = Aeson.object $
+@@ -706,6 +801,29 @@ evalResultToJson fields edr = Aeson.object $
      isSuccess (EL.Assertion (EL.Undetermined _)) = Aeson.Null
      isSuccess (EL.Reduction (EL.ReducedUndetermined _)) = Aeson.Null
  
@@ -270,12 +280,12 @@ index 7cf9cbaaa..98ef5436f 100644
  prettyEvalResult :: ConstructorFieldNames -> EL.EvalDirectiveValue -> Text
  prettyEvalResult _fields (EL.Assertion a)                    = EL.prettyAssertionOutcome a
 diff --git a/jl4-core/src/L4/API/VirtualFS.hs b/jl4-core/src/L4/API/VirtualFS.hs
-index ccd27d86f..7bdfb5280 100644
+index bbd2f09e5..7df4aeb1e 100644
 --- a/jl4-core/src/L4/API/VirtualFS.hs
 +++ b/jl4-core/src/L4/API/VirtualFS.hs
-@@ -34,6 +34,10 @@ module L4.API.VirtualFS
+@@ -33,6 +33,10 @@ module L4.API.VirtualFS
+   , checkWithImports
    , checkWithImportsLocated
-   , checkLocatedAs
    , checkWithImportsAndUri
 +  , apiModuleLookup
 +  , typecheckWithDependenciesReusing
@@ -284,8 +294,8 @@ index ccd27d86f..7bdfb5280 100644
      -- * Re-exports from shared resolution
    , TypeCheckWithDepsResult(..)
    , ResolvedImport(..)
-@@ -60,6 +64,9 @@ import L4.Import.Resolution
-   , resolveImports
+@@ -55,6 +59,9 @@ import L4.Import.Resolution
+   , extractImportNames
    , moduleNameToProjectUri
    , typecheckWithDependenciesKnowingLocated
 +  , typecheckWithDependenciesReusing
@@ -295,7 +305,7 @@ index ccd27d86f..7bdfb5280 100644
    , ResolvedImport(..)
    )
 diff --git a/jl4-core/src/L4/EvaluateLazy.hs b/jl4-core/src/L4/EvaluateLazy.hs
-index b9cf0dd77..074e17580 100644
+index 8d34839aa..5bea4abde 100644
 --- a/jl4-core/src/L4/EvaluateLazy.hs
 +++ b/jl4-core/src/L4/EvaluateLazy.hs
 @@ -1,6 +1,7 @@
@@ -314,7 +324,7 @@ index b9cf0dd77..074e17580 100644
  import GHC.Conc (setAllocationCounter, enableAllocationLimit, disableAllocationLimit)
  import Data.Time (UTCTime, getCurrentTime)
  import qualified Data.Time as Time
-@@ -2367,10 +2369,21 @@ forEachDirectiveFreshHeap prepare runDirective importsEnv baseEnv m n =
+@@ -2357,10 +2359,21 @@ forEachDirectiveFreshHeap prepare runDirective importsEnv baseEnv m n =
  -- Ruled by Meng 2026-11-26 (CLEANSLATE): every @#EVAL@, @#TRACE@ and
  -- jl4-service request reads an imported rule afresh, as it reads the file's
  -- own, with no opt-out for the service (smucclaw/l4-ide#1116).
@@ -338,10 +348,10 @@ index b9cf0dd77..074e17580 100644
        -- exists before any of them is closed over the others
        cells <- for (Map.toList imports) \ (u, rf) -> do
 diff --git a/jl4-core/src/L4/Import/Resolution.hs b/jl4-core/src/L4/Import/Resolution.hs
-index ff00edeb8..94b21a04b 100644
+index c0bed9996..98e9bc887 100644
 --- a/jl4-core/src/L4/Import/Resolution.hs
 +++ b/jl4-core/src/L4/Import/Resolution.hs
-@@ -53,6 +53,9 @@ module L4.Import.Resolution
+@@ -51,6 +51,9 @@ module L4.Import.Resolution
    , typecheckWithDependenciesKnowing
    , typecheckWithDependenciesLocated
    , typecheckWithDependenciesKnowingLocated
@@ -351,17 +361,21 @@ index ff00edeb8..94b21a04b 100644
    , TypeCheckWithDepsResult(..)
    ) where
  
-@@ -173,6 +176,9 @@ data ResolvedImport = ResolvedImport
-     -- ^ The entities of 'riTypeChecked' with its substitution applied, which
-     -- is what the modules that import this one see. A field, so that it is
-     -- worked out once however many modules do.
+@@ -154,6 +157,13 @@ data ResolvedImport = ResolvedImport
+   , riSource :: Text
+   , riParsed :: Module Name
+   , riTypeChecked :: CheckResult
++  , riZonkedEntityInfo :: EntityInfo
++    -- ^ 'riTypeChecked''s entity info under its own final substitution, as
++    -- 'combineResolvedImports' merges it: made once per module (lazily), not
++    -- once per module that imports it.
 +  , riClosure :: Set.Set Text
 +    -- ^ Every module this one imports, transitively: the ones
 +    -- 'outermostImports' need not merge once this one is merged.
    }
    deriving stock (Generic)
  
-@@ -251,7 +257,7 @@ resolveImports shared lookupModule inProgress resolved (modName : rest)
+@@ -230,7 +240,7 @@ resolveImports lookupModule inProgress resolved (modName : rest)
                  Left err -> pure $ Left err
                  Right transitiveResolved -> do
                        -- Type-check this module with its dependencies
@@ -370,21 +384,22 @@ index ff00edeb8..94b21a04b 100644
                            updatedParsed = updateModuleImports transitiveResolved parsed
                            tcResult = doCheckProgramWithDependencies depState depEnv updatedParsed
                    
-@@ -263,6 +269,7 @@ resolveImports shared lookupModule inProgress resolved (modName : rest)
-                           , riParsed = parsed
-                           , riTypeChecked = tcResult
-                           , riZonkedEntityInfo = applyFinalSubstitution tcResult.substitution uri tcResult.entityInfo
-+                          , riClosure = Set.unions (Set.fromList (map (.riModuleName) transitiveResolved) : map (.riClosure) transitiveResolved)
-                           }
-                         transitiveResolved
-   where
-@@ -394,7 +401,39 @@ typecheckWithDependenciesKnowingLocated
+@@ -240,6 +250,8 @@ resolveImports lookupModule inProgress resolved (modName : rest)
+                             , riSource = source
+                             , riParsed = parsed
+                             , riTypeChecked = tcResult
++                            , riZonkedEntityInfo = applyFinalSubstitution tcResult.substitution uri tcResult.entityInfo
++                            , riClosure = Set.unions (Set.fromList (map (.riModuleName) transitiveResolved) : map (.riClosure) transitiveResolved)
+                             }
+                   
+                       -- This module is now fully resolved.
+@@ -375,7 +387,38 @@ typecheckWithDependenciesKnowingLocated
    -> NormalizedUri      -- ^ URI of the main module
    -> Text               -- ^ Source code of the main module
    -> m (Either (Maybe SrcRange, [Text]) TypeCheckWithDepsResult)
--typecheckWithDependenciesKnowingLocated shared knownNames ownName lookupModule uri source = do
-+typecheckWithDependenciesKnowingLocated shared knownNames ownName lookupModule =
-+  typecheckWithDependenciesWorker shared knownNames ownName lookupModule Nothing
+-typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri source = do
++typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule =
++  typecheckWithDependenciesWorker knownNames ownName lookupModule Nothing
 +
 +-- | The names a module's source imports, in order; none if it does not parse.
 +importNamesOf :: NormalizedUri -> Text -> [Text]
@@ -401,36 +416,35 @@ index ff00edeb8..94b21a04b 100644
 +  -> Text                    -- ^ Source code of the main module
 +  -> m (Either [Text] TypeCheckWithDepsResult)
 +typecheckWithDependenciesReusing lookupModule reuse uri source =
-+  either (Left . snd) Right <$> typecheckWithDependenciesWorker noSharedImports [] Nothing lookupModule reuse uri source
++  either (Left . snd) Right <$> typecheckWithDependenciesWorker [] Nothing lookupModule reuse uri source
 +
 +-- | 'typecheckWithDependenciesKnowingLocated', reusing the imports an
 +-- earlier call resolved when it is handed them.
 +typecheckWithDependenciesWorker
 +  :: forall m. Monad m
-+  => SharedImports
-+  -> [Text]
++  => [Text]
 +  -> Maybe Text
 +  -> ModuleLookup m
 +  -> Maybe [ResolvedImport]
 +  -> NormalizedUri
 +  -> Text
 +  -> m (Either (Maybe SrcRange, [Text]) TypeCheckWithDepsResult)
-+typecheckWithDependenciesWorker shared knownNames ownName lookupModule reuse uri source = do
++typecheckWithDependenciesWorker knownNames ownName lookupModule reuse uri source = do
    -- Parse the main module
    case execProgramParser uri source of
      Left parseErrors ->
-@@ -411,7 +450,9 @@ typecheckWithDependenciesKnowingLocated shared knownNames ownName lookupModule u
+@@ -392,7 +435,9 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
              r : _ -> Just r
              [] -> Nothing
        
--      importResult <- resolveImports shared lookupModule Set.empty Map.empty importNames
+-      importResult <- resolveImports lookupModule Set.empty Map.empty importNames
 +      importResult <- case reuse of
 +        Just resolved -> pure (Right resolved)
-+        Nothing -> resolveImports shared lookupModule Set.empty Map.empty importNames
++        Nothing -> resolveImports lookupModule Set.empty Map.empty importNames
        
        case importResult of
          Left (ModuleNotFound modName searched importing) ->
-@@ -434,7 +475,7 @@ typecheckWithDependenciesKnowingLocated shared knownNames ownName lookupModule u
+@@ -415,7 +460,7 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
          
          Right resolvedImports -> do
                -- Combine environments from imports
@@ -439,7 +453,7 @@ index ff00edeb8..94b21a04b 100644
                    updatedParsed = updateModuleImports resolvedImports parsed
                    result = doCheckProgramWithDependencies initState initEnv updatedParsed
            
-@@ -472,6 +513,22 @@ typecheckWithDependenciesKnowingLocated shared knownNames ownName lookupModule u
+@@ -453,6 +498,22 @@ typecheckWithDependenciesKnowingLocated knownNames ownName lookupModule uri sour
  -- Internal Helpers
  -- ----------------------------------------------------------------------------
  
@@ -462,3 +476,13 @@ index ff00edeb8..94b21a04b 100644
  -- | Combine resolved imports into initial CheckState and CheckEnv.
  combineResolvedImports :: NormalizedUri -> [ResolvedImport] -> (TypeCheck.CheckState, TypeCheck.CheckEnv)
  combineResolvedImports uri imports =
+@@ -494,7 +555,8 @@ combineResolvedImports uri imports =
+           -- actual types (e.g., NUMBER). This matches what the native LSP does in
+           -- LSP.L4.Rules when combining TypeCheckResult dependencies (there the
+           -- entityInfo is already zonked when stored into the TypeCheckResult).
+-          resolvedEntityInfo = applyFinalSubstitution r.substitution ri.riUri r.entityInfo
++          -- (made once per module, in 'resolveImports': 'riZonkedEntityInfo')
++          resolvedEntityInfo = ri.riZonkedEntityInfo
+       in ( TypeCheck.MkCheckState
+              { TypeCheck.substitution = r.substitution
+              , TypeCheck.supply = accState.supply
