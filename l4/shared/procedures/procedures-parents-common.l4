@@ -1,0 +1,182 @@
+-- What the staffing procedures say of parents' hours and, in the editions of
+-- תשע"ו to תשפ"א, of the hours off with age in the Ofek Hadash agreement
+-- (MMS-949), in one wording across the editions that have each: who counts
+-- as a mother teacher, how much comes off her week, the hour a day after
+-- the leave, a father's own shorter week, and the principal's and the first
+-- deputy's. Each is set against the instrument that sets it, imported: the
+-- base agreement's §§7, 24, 25, 26, 63 and 90, §16 of the agreement of
+-- 29.2.2012, which amends §24, and the Equal Opportunities Law's §4.
+
+IMPORT prelude
+IMPORT `property_checks`
+IMPORT `base-agreement-common`
+IMPORT `base-agreement-7`
+IMPORT `base-agreement-25`
+IMPORT `base-agreement-26`
+IMPORT `base-agreement-63`
+IMPORT `base-agreement-90`
+IMPORT `2012-02-29_ofek-hadash_amendment_hascam-hashlama`
+IMPORT `equal-opportunities-law`
+
+§ `נוהלי הקליטה והשיבוץ — שעות להורים ושעות גיל ב"אופק חדש"`
+
+§§ `מורה אם`
+
+-- A position of 79% or more in all, and a child under 14. The base
+-- agreement's §7(ג) says "עד גיל 14", which convention thresholds.until-time
+-- (a pick for the lawyer, MMS-689) reads as taking in a child of 14; the
+-- takanon's §1.13.2 reads its own "עד גיל 14" up to the birthday, as the
+-- procedures do. On that one year of age the two differ, and on nothing else:
+-- no contradiction is filed on it while the pick is open.
+GIVEN `position fraction` IS A NUMBER, age IS A NUMBER @desc the age of the youngest child at the start of the school year
+GIVETH A BOOLEAN
+DECIDE `a mother teacher by the staffing procedures` `position fraction` age IF
+        `position fraction` AT LEAST 0.79
+    AND age LESS THAN 14
+
+GIVEN p IS A NUMBER, age IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the mother teacher is §7(ג)'s but for a child of 14, at` p age IF
+    `a mother teacher by the staffing procedures` p age
+        EQUALS (`a mother teacher in base agreement §7` p age `a mother` AND NOT age EQUALS 14)
+
+`the staffing procedures' mother teacher is §7(ג)'s but for a child of 14` MEANS
+    all (GIVEN p YIELD
+            all (GIVEN age YIELD `the mother teacher is §7(ג)'s but for a child of 14, at` p age)
+                (range 0 18))
+        (LIST 0.5, 0.78, 0.79, 0.9, 1)
+
+-- A divorced, a widowed or a single man who raises his children is as a
+-- mother teacher: §7(ג) names the first two. A single one is more than it
+-- names; one in divorce proceedings, whom it names, the procedures do not
+-- mention, and they do not say that their list is closed.
+`the parents of §7(ג) the staffing procedures name` MEANS
+    LIST `a divorced parent with custody by a valid divorce agreement or judgment`,
+         `a widowed parent raising the children alone`
+
+`the parents the staffing procedures name are mother teachers by §7(ג)` MEANS
+    all (GIVEN status YIELD `a mother teacher in base agreement §7` 1 5 status)
+        `the parents of §7(ג) the staffing procedures name`
+
+-- In a full position: one frontal hour and one stay hour a week off, at the
+-- same pay and position.
+GIVEN w IS A `work week`
+GIVETH A `work week`
+DECIDE `a mother teacher's week by the staffing procedures` w IS
+    `a week of` (w's `frontal hours` MINUS 1) (w's `individual hours`) (w's `stay hours` MINUS 1)
+
+`the primary, the junior-high and a third week` MEANS
+    LIST (`a week of` 26 5 5), (`a week of` 23 4 9), (`a week of` 24 4 8)
+
+`the mother teacher's hours off are those of the agreement of 29.2.2012` MEANS
+    all (GIVEN w YIELD
+            `a mother teacher's week by the staffing procedures` w
+                EQUALS `a mother teacher's week on` w TRUE 1 (DATE_FROM_DMY 1 9 2015))
+        `the primary, the junior-high and a third week`
+
+-- From תשפ"ב: where the system needs it and she agrees, she may work the
+-- full position and have a supplement, "הכל בהתאם להסכם השכר": §24(ב)'s one
+-- frontal hour more in her position. The procedures name no sum of their own.
+`a mother who keeps the frontal hour is paid as the agreement of 29.2.2012 says` MEANS
+    `the frontal hours a mother teacher's position is computed on` 26 TRUE FALSE TRUE (DATE_FROM_DMY 1 9 2021) EQUALS 27
+
+§§ `לאחר חופשת הלידה`
+
+-- From תשע"ט: at 90% and more, an hour a day off the stay hours, five a
+-- week, for four months from the end of the statutory leave; never with the
+-- mother teacher's hours, and the higher of the two: §25.
+GIVEN `position fraction` IS A NUMBER, `months since the leave ended` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the staffing procedures give an hour a day after the leave` `position fraction` `months since the leave ended` IF
+        `position fraction` AT LEAST 0.9
+    AND `months since the leave ended` AT LEAST 0
+    AND `months since the leave ended` LESS THAN 4
+
+`stay hours off a week after the leave by the staffing procedures` MEANS 5
+
+GIVEN p IS A NUMBER, m IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the hour after the leave is §25's at` p m IF
+    `the staffing procedures give an hour a day after the leave` p m
+        EQUALS `entitled under section 25 ¶1` p m
+
+-- The higher of the two is always the hour a day: five hours against two.
+`the hour after the leave is as agreed` MEANS
+        all (GIVEN p YIELD
+                all (GIVEN m YIELD `the hour after the leave is §25's at` p m)
+                    (LIST 0, 1, 3.5, 4, 6))
+            (LIST 0.79, 0.89, 0.9, 1)
+    AND `stay hours off a week after the leave by the staffing procedures` EQUALS `stay hours off a week under ¶1`
+    AND `stay hours off a week after the leave by the staffing procedures`
+            GREATER THAN (`hours of the week` (`a week of` 26 5 5)
+                          MINUS `hours of the week` (`a mother teacher's week by the staffing procedures` (`a week of` 26 5 5)))
+
+§§ `עובד הוראה אב`
+
+-- The shorter week in kind only, never the money. The money is the mother's
+-- better right, which §3(ב) of the Equal Opportunities Law keeps (convention
+-- instruments.parenthood-right), as circular תשע"ה/1 has it: no shortfall.
+`a father has the shorter week and not the money by the staffing procedures` MEANS
+    `section 3 keeps it from being discrimination` FALSE TRUE
+
+-- What the procedures ask of the spouse: a position of 80% at least, and not
+-- using the right. תשע"ט asks it of a teacher, a principal; תש"ף of a
+-- principal; תשפ"א of a principal and a deputy; from תשפ"ב, of a principal.
+GIVEN `spouse's position` IS A NUMBER, `the spouse uses the right` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `a father's spouse meets the staffing procedures' condition` `spouse's position` `the spouse uses the right` IF
+        `spouse's position` AT LEAST 80%
+    AND NOT `the spouse uses the right`
+
+-- §4(א)(1) of the Equal Opportunities Law asks that the spouse work and did
+-- not use the right, whatever the position: the card
+-- father-principal-spouse-80-procedure; circular תשע"ה/1 asks the same 80%
+-- (father-position-spouse-80). The law governs (convention instruments.statute-floor).
+`the staffing procedures take from a father the shortened day section 4(א) gives` MEANS
+        NOT `a father's spouse meets the staffing procedures' condition` 0.5 FALSE
+    AND `a father the Equal Opportunities Law makes a mother teacher` 1 5 `a father whose spouse works and does not take the right`
+
+§§ `מנהלות וסגניות ראשונות`
+
+-- The mother teacher's rules hold for a principal and a first deputy, off
+-- the management hours and never the frontal ones: §§63(ג) and 90(ג).
+GIVEN r IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `§§63 and 90 take a reduction off what is not frontal teaching` r IF
+        `a principal's non-frontal hours` 9 0 40 MINUS `a principal's non-frontal hours` 9 r 40 EQUALS r
+    AND `a first deputy's non-frontal hours` 9 0 40 MINUS `a first deputy's non-frontal hours` 9 r 40 EQUALS r
+
+`a manager's hours as a mother come off as agreed` MEANS
+    all `§§63 and 90 take a reduction off what is not frontal teaching` (LIST 0, 2, 2.5, 5)
+
+§§ `שעות גיל עד תשפ"א`
+
+-- An existing teacher in a full position: 2 frontal hours from 50, 3 frontal
+-- and one individual from 55; a new teacher 2 from 50, and no more at 55.
+-- "50-55" and "55 ומעלה" both print 55: read, as §26(א) says in so many
+-- words ("לא כולל"), with 55 in the second. The editions' full position is
+-- §26's for an existing teacher; a part-time teacher's hours are by the
+-- tables of §27(יא).
+GIVEN `an existing teacher` IS A BOOLEAN, age IS A NUMBER
+GIVETH A `age reduction`
+DECIDE `the age hours the staffing procedures give` `an existing teacher` age IS
+    BRANCH IF age LESS THAN 50                         THEN `hours off` 0 0
+           IF `an existing teacher` AND age AT LEAST 55 THEN `hours off` 3 1
+           OTHERWISE                                         `hours off` 2 0
+
+`the staffing procedures give the age hours of §26` MEANS
+    all (GIVEN existing YIELD
+            all (GIVEN age YIELD
+                    `the age hours the staffing procedures give` existing age EQUALS `the age hours` existing TRUE age)
+                (range 45 70))
+        `both booleans`
+
+-- תשע"ו prints the hours in one sum, 2 and 4, without saying which kind.
+`the age hours in one sum are §26's` MEANS
+        `the hours of both kinds` (`the age hours` TRUE TRUE 50) EQUALS 2
+    AND `the hours of both kinds` (`the age hours` TRUE TRUE 55) EQUALS 4
+    AND `the hours of both kinds` (`the age hours` FALSE TRUE 55) EQUALS 2
+
+GIVEN a IS AN `age reduction`
+GIVETH A NUMBER
+DECIDE `the hours of both kinds` a IS a's `frontal hours off` PLUS a's `individual hours off`
