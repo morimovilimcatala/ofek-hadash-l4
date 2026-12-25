@@ -419,7 +419,7 @@ class ExpectedList(unittest.TestCase):
 
     def test_what_seed_7_found_stays_expected(self):
         rows = self.seed7()
-        self.assertEqual(len(rows), 59)
+        self.assertEqual(len(rows), 60)
         used = set()
         for r in rows:
             q, row = self.row(r["question"], r["facts"], **r["answers"])
