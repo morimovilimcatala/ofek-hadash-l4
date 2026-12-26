@@ -344,18 +344,19 @@ DECIDE `3.7.3.26ג news of the institution` `thinks the public should hear of an
 -- 1-3: 11.5% for educators of first grades (from 1.9.94), 10% for grades
 -- 2-6 (from 1.1.01) and for grades 7-8 in elementary schools (from 1.6.95).
 -- The base is section 1.12's: the combined salary (an input). Months are
--- year × 12 + month.
+-- year × 12 + month. Before a rate's month, and for grade 9 and up, the
+-- section states no rate: NOTHING, which is not a rate of nothing.
 @ref akn:chp_3__sec_3_7__ssec_3_7_6_1__para_1
 GIVEN grade IS A NUMBER, `month` IS A NUMBER
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `class-education allowance rate` grade `month` IS
     BRANCH
-        IF grade EQUALS 1 AND `month` AT LEAST 1994 TIMES 12 PLUS 9 THEN 0.115
+        IF grade EQUALS 1 AND `month` AT LEAST 1994 TIMES 12 PLUS 9 THEN JUST 0.115
     @ref akn:chp_3__sec_3_7__ssec_3_7_6_1__para_2
-        IF grade AT LEAST 2 AND grade AT MOST 6 AND `month` AT LEAST 2001 TIMES 12 PLUS 1 THEN 0.10
+        IF grade AT LEAST 2 AND grade AT MOST 6 AND `month` AT LEAST 2001 TIMES 12 PLUS 1 THEN JUST 0.10
     @ref akn:chp_3__sec_3_7__ssec_3_7_6_1__para_3
-        IF grade AT LEAST 7 AND grade AT MOST 8 AND `month` AT LEAST 1995 TIMES 12 PLUS 6 THEN 0.10
-        OTHERWISE 0
+        IF grade AT LEAST 7 AND grade AT MOST 8 AND `month` AT LEAST 1995 TIMES 12 PLUS 6 THEN JUST 0.10
+        OTHERWISE NOTHING
 
 -- akn:chp_3__sec_3_7__ssec_3_7_6_1/p2 The heading of the source list (אסמכתא).
 -- akn:chp_3__sec_3_7__ssec_3_7_6_1/p3 A source: collective agreement of 19.9.94.
@@ -369,10 +370,12 @@ DECIDE `class-education allowance rate` grade `month` IS
 @desc The monthly class-education allowance of an elementary-school class educator under section 3.7.6.1 of the takanon
 GIVEN grade IS A NUMBER @desc the grade of the class educated (1-8)
       `month` IS A NUMBER @desc the month, as year × 12 + month
-      `combined salary` IS A NUMBER @desc the educator's combined salary (השכר המשולב), the base section 1.12 uses; an input
-GIVETH A NUMBER
+      `combined salary` IS A NUMBER @desc the educator's combined salary (השכר המשולב) for one full position, with the 3% (2001), 5% (2008), 4% (2011) and 1994 teaching supplements, the base section 1.12 uses; an input
+GIVETH A MAYBE NUMBER
 DECIDE `class-education allowance` grade `month` `combined salary` IS
-    `combined salary` TIMES `class-education allowance rate` grade `month`
+    CONSIDER `class-education allowance rate` grade `month`
+    WHEN JUST rate THEN JUST (`combined salary` TIMES rate)
+    WHEN NOTHING   THEN NOTHING
 
 §§ `3.7.6.2 Educator's hours`
 
@@ -403,9 +406,10 @@ DECIDE `a manager-educator's minimum teaching hours` `minimum teaching hours of 
 -- akn:chp_3__sec_3_7__ssec_3_7_6_2/p5 A source: director-general's circular מד/5.
 
 -- Worked examples; the salary of 10,000 is a placeholder.
-#ASSERT `class-education allowance` 1 (2002 TIMES 12 PLUS 3) 10000 EQUALS 1150
-#ASSERT `class-education allowance` 4 (2002 TIMES 12 PLUS 3) 10000 EQUALS 1000
-#ASSERT `class-education allowance` 4 (2000 TIMES 12 PLUS 3) 10000 EQUALS 0
+#ASSERT `class-education allowance` 1 (2002 TIMES 12 PLUS 3) 10000 EQUALS JUST 1150
+#ASSERT `class-education allowance` 4 (2002 TIMES 12 PLUS 3) 10000 EQUALS JUST 1000
+-- In 2000 the section states no rate for grade 4.
+#ASSERT `class-education allowance` 4 (2000 TIMES 12 PLUS 3) 10000 EQUALS NOTHING
 #ASSERT `educator's hours` 6 EQUALS 3
 #ASSERT `a teacher may educate a second class` 12 10
 
@@ -475,19 +479,17 @@ DECIDE `a manager-educator's minimum teaching hours` `minimum teaching hours of 
             `both booleans`
 
 -- 3.7.6.1 over grades 0 to 9 and every month checked: the rate is 11.5%
--- (grade 1) or 10% (grades 2 to 8) or nothing, never negative; it never
--- falls from one month to the next; and each grade's rate begins in
--- exactly the month the text names.
+-- (grade 1), 10% (grades 2 to 8) or not stated; once stated it stays; and
+-- each grade's rate begins in exactly the month the text names.
 #ASSERT all (GIVEN g YIELD
                 all (GIVEN m YIELD
-                            (   `class-education allowance rate` g m EQUALS 0
-                             OR `class-education allowance rate` g m EQUALS 0.10
-                             OR `class-education allowance rate` g m EQUALS 0.115)
-                        AND `class-education allowance rate` g (m PLUS 1) AT LEAST `class-education allowance rate` g m
-                        AND (`class-education allowance rate` g m GREATER THAN 0)
-                            EQUALS (   (g EQUALS 1 AND m AT LEAST 1994 TIMES 12 PLUS 9)
-                                    OR (g AT LEAST 2 AND g AT MOST 6 AND m AT LEAST 2001 TIMES 12 PLUS 1)
-                                    OR (g AT LEAST 7 AND g AT MOST 8 AND m AT LEAST 1995 TIMES 12 PLUS 6)))
+                        `class-education allowance rate` g m
+                        EQUALS (IF      g EQUALS 1 AND m AT LEAST 1994 TIMES 12 PLUS 9
+                                THEN JUST 0.115
+                                ELSE IF    (g AT LEAST 2 AND g AT MOST 6 AND m AT LEAST 2001 TIMES 12 PLUS 1)
+                                        OR (g AT LEAST 7 AND g AT MOST 8 AND m AT LEAST 1995 TIMES 12 PLUS 6)
+                                     THEN JUST 0.10
+                                     ELSE NOTHING))
                     `the months checked of takanon §3.7`)
             (range 0 9)
 
@@ -495,9 +497,9 @@ DECIDE `a manager-educator's minimum teaching hours` `minimum teaching hours of 
 -- nothing, and never more than the salary.
 #ASSERT all (GIVEN g YIELD
                 all (GIVEN m YIELD
-                            `class-education allowance` g m 0 EQUALS 0
-                        AND `class-education allowance` g m 10000 AT MOST 10000
-                        AND `class-education allowance` g m 10000 AT LEAST 0)
+                        CONSIDER `class-education allowance` g m 10000
+                        WHEN JUST a THEN `class-education allowance` g m 0 EQUALS JUST 0 AND a GREATER THAN 0 AND a AT MOST 10000
+                        WHEN NOTHING THEN `class-education allowance rate` g m EQUALS NOTHING)
                     (LIST 1994 TIMES 12 PLUS 8, 1994 TIMES 12 PLUS 9, 1995 TIMES 12 PLUS 6, 2001 TIMES 12 PLUS 1))
             (range 1 8)
 
