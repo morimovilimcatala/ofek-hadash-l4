@@ -29,19 +29,6 @@ def views():
             yield site_mod.build_view(doc, sec)
 
 
-# The older staffing procedures are encoded where they overlap the agreements
-# and the circulars (whom they reach, the role allowances of both reforms, the
-# raises, how many roles, the hours and the days off); the rest of each is not
-# encoded yet, and its page says "מקודד בחלקו". This is the exact number of its
-# text rows no segment cites: encoding more lowers it.
-# A document outside this table is encoded whole.
-UNCITED = {
-    "procedures/2015-04-29_moe_staffing-placement_tashav.xml": 248,
-    "procedures/2018-05-06_moe_staffing-placement_tashat.xml": 471,
-    "procedures/2019-05-12_moe_staffing-placement_tashaf.xml": 367,
-}
-
-
 class Alignment(unittest.TestCase):
     def test_no_l4_file_without_a_section(self):
         known = {site_mod.l4_path(doc, s.num) for doc in site_mod.DOCUMENTS
@@ -73,9 +60,6 @@ class Alignment(unittest.TestCase):
                 continue
             with self.subTest(section=v.section.num):
                 missing = [r.key for r in v.text_rows if r.key not in v.covered]
-                if v.doc in UNCITED:
-                    self.assertEqual(len(missing), UNCITED[v.doc], f"{v.doc}: rows no segment cites")
-                    continue
                 self.assertEqual(missing, [], f"§{v.section.num}: paragraphs no segment cites")
 
 

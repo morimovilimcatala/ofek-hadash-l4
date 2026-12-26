@@ -1,0 +1,107 @@
+-- Who may be appointed to the coordinators' roles whose descriptions the
+-- staffing procedures of תשע"ט and תש"ף annex (MMS-949). The agreements that
+-- pay these roles (§§39 and 39ב–39ג of the base agreement, §14 of the
+-- agreement of 14.3.2018) set no terms of who may hold them: what each role
+-- pays is encoded with the editions' tables.
+
+IMPORT prelude
+
+§ `נוהלי הקליטה והשיבוץ — דרישות הסף לרכזים`
+
+DECLARE `coordinator the annexes describe` IS ONE OF
+    `the pedagogical coordinator in a primary school`
+    `the pedagogical coordinator in a junior high`
+    `the social-education coordinator in a primary school`
+    `the integration coordinator`
+    `the individual-care coordinator`
+
+DECLARE `candidate for a coordinator's role` HAS
+    `holds a teaching certificate`             IS A BOOLEAN
+    `holds a teaching licence`                 IS A BOOLEAN
+    `holds a first degree`                     IS A BOOLEAN
+    `years of teaching`                        IS A NUMBER
+    `of them, years in this school`            IS A NUMBER
+    `took the national course for the role`    IS A BOOLEAN
+    `is taking the national course`            IS A BOOLEAN
+    `teaches in the school as the main part of the position` IS A BOOLEAN
+
+-- Annexes of תש"ף: the pedagogical coordinator has a certificate, a licence, a
+-- first degree and three years of teaching, in the primary school three years
+-- in the school itself. The social-education coordinator has a degree, more
+-- than three years, teaches in the school for most of the position and took
+-- the national course, or is a class teacher taking it. Annexes of תשע"ט: the
+-- integration and the individual-care coordinators have a first degree, a
+-- certificate and three years.
+GIVEN r IS A `coordinator the annexes describe`, c IS A `candidate for a coordinator's role`
+GIVETH A BOOLEAN
+DECIDE `meets the annex's terms for the role` r c IF
+    c's `holds a first degree`
+    AND CONSIDER r
+        WHEN `the pedagogical coordinator in a primary school` THEN
+                c's `holds a teaching certificate`
+            AND c's `holds a teaching licence`
+            AND c's `of them, years in this school` AT LEAST 3
+        WHEN `the pedagogical coordinator in a junior high` THEN
+                c's `holds a teaching certificate`
+            AND c's `holds a teaching licence`
+            AND c's `years of teaching` AT LEAST 3
+        WHEN `the social-education coordinator in a primary school` THEN
+                c's `years of teaching` GREATER THAN 3
+            AND c's `teaches in the school as the main part of the position`
+            AND (c's `took the national course for the role` OR c's `is taking the national course`)
+        OTHERWISE
+                c's `holds a teaching certificate`
+            AND c's `years of teaching` AT LEAST 3
+
+-- Where no one meets them, the junior high's annex lets a teacher with
+-- knowledge of the field, or strongly inclined to it, be chosen; the
+-- integration and the individual-care annexes, a teacher with broad
+-- psycho-pedagogical knowledge. The other two say nothing of it.
+GIVEN r IS A `coordinator the annexes describe`
+GIVETH A BOOLEAN
+DECIDE `a teacher who meets no terms may be chosen where none does` r IF
+    NOT (   r EQUALS `the pedagogical coordinator in a primary school`
+         OR r EQUALS `the social-education coordinator in a primary school`)
+
+-- The hours of training the role obliges to, and the years they are spread
+-- over. Half of the junior high's each year.
+GIVEN r IS A `coordinator the annexes describe`
+GIVETH A MAYBE NUMBER
+DECIDE `hours of training the role obliges to` r IS
+    CONSIDER r
+    WHEN `the pedagogical coordinator in a junior high`  THEN JUST 60
+    WHEN `the integration coordinator`                   THEN JUST 180
+    WHEN `the individual-care coordinator`               THEN JUST 180
+    OTHERWISE NOTHING
+
+GIVEN r IS A `coordinator the annexes describe`
+GIVETH A MAYBE NUMBER
+DECIDE `years to finish the role's training` r IS
+    CONSIDER r
+    WHEN `the pedagogical coordinator in a junior high`  THEN JUST 2
+    WHEN `the integration coordinator`                   THEN JUST 3
+    WHEN `the individual-care coordinator`               THEN JUST 3
+    OTHERWISE NOTHING
+
+`a coordinator of three years` MEANS
+    `candidate for a coordinator's role` WITH
+        `holds a teaching certificate`          IS TRUE
+        `holds a teaching licence`              IS TRUE
+        `holds a first degree`                  IS TRUE
+        `years of teaching`                     IS 3
+        `of them, years in this school`         IS 1
+        `took the national course for the role` IS TRUE
+        `is taking the national course`         IS FALSE
+        `teaches in the school as the main part of the position` IS TRUE
+
+-- Three years to the day are enough in the junior high, are not where the
+-- primary school's annex asks for them in the school itself, and are not
+-- "למעלה משלוש" for the social-education coordinator.
+`three years of teaching open some of the roles and not others` MEANS
+        `meets the annex's terms for the role` `the pedagogical coordinator in a junior high` `a coordinator of three years`
+    AND `meets the annex's terms for the role` `the integration coordinator` `a coordinator of three years`
+    AND NOT `meets the annex's terms for the role` `the pedagogical coordinator in a primary school` `a coordinator of three years`
+    AND NOT `meets the annex's terms for the role` `the social-education coordinator in a primary school` `a coordinator of three years`
+
+#ASSERT `three years of teaching open some of the roles and not others`
+#ASSERT `hours of training the role obliges to` `the integration coordinator` EQUALS JUST 180

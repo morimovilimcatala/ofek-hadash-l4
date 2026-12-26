@@ -1,0 +1,98 @@
+-- What the staffing procedures of תשע"ט and תש"ף print of a principal or a
+-- first deputy who teaches in both divisions of one six-year school (MMS-949):
+-- the arrangement the follow-up committees reached on 25.8.2015. The
+-- committees' decisions themselves are outside the corpus. The later editions
+-- keep only that there are two groups (`procedures-employment-common`).
+
+IMPORT prelude
+
+§ `נוהלי הקליטה והשיבוץ — מנהלים וסגנים המלמדים בשתי החטיבות`
+
+DECLARE `manager who teaches in both divisions` IS ONE OF
+    `on the closed list of Ofek Hadash junior-high managers`
+    `another Ofek Hadash junior-high manager`
+    `on the closed list of Oz LaTmura six-year principals`
+    `another Oz LaTmura six-year principal`
+
+DECLARE `post of the manager on the list` IS ONE OF
+    `a principal on the list`
+    `a first deputy or a Pais cluster manager on the list`
+
+DECLARE `reform that pays the manager` IS ONE OF
+    `all of it by Ofek Hadash`
+    `all of it by Oz LaTmura`
+    `Oz LaTmura at the owner, the terms before the reforms at the State`
+
+DECLARE `two-division arrangement` HAS
+    `paid by`                                      IS A `reform that pays the manager`
+    `may be employed by the State and the owner`   IS A BOOLEAN
+    `a personal supplement for the past work`      IS A BOOLEAN
+    `on the entitlements system's list`            IS A BOOLEAN
+
+-- Both lists were closed: managers who taught for the owner, or for the State,
+-- on the eve of the reform and met the criteria. Everyone else teaches in the
+-- other division out of the hours of his one full position.
+GIVEN m IS A `manager who teaches in both divisions`
+GIVETH A `two-division arrangement`
+DECIDE `the arrangement of 25.8.2015 as the procedures print it` m IS
+    CONSIDER m
+    WHEN `on the closed list of Ofek Hadash junior-high managers` THEN `two-division arrangement` OF `all of it by Ofek Hadash`, FALSE, TRUE, TRUE
+    WHEN `another Ofek Hadash junior-high manager`                THEN `two-division arrangement` OF `all of it by Ofek Hadash`, FALSE, FALSE, FALSE
+    WHEN `on the closed list of Oz LaTmura six-year principals`   THEN `two-division arrangement` OF `Oz LaTmura at the owner, the terms before the reforms at the State`, TRUE, FALSE, TRUE
+    WHEN `another Oz LaTmura six-year principal`                  THEN `two-division arrangement` OF `all of it by Oz LaTmura`, FALSE, FALSE, FALSE
+
+-- On the Ofek Hadash list, frontal hours in the upper division out of those he
+-- owes: three for a principal, five for a first deputy or a Pais cluster
+-- manager. "אינו נתון לבחירת המנהל או הסגן".
+GIVEN p IS A `post of the manager on the list`
+GIVETH A NUMBER
+DECIDE `frontal hours owed in the upper division` p IS
+    CONSIDER p
+    WHEN `a principal on the list`                              THEN 3
+    WHEN `a first deputy or a Pais cluster manager on the list` THEN 5
+
+-- Off the lists, at least one frontal hour stays in the manager's own division.
+`the least frontal hours in the manager's own division` MEANS 1
+
+-- The closed Oz list: 40 weekly hours at the owner and beside them a post in
+-- the State as large as on the eve of his passage to Oz LaTmura, no more than
+-- half and no less than 33%. NOTHING where the post was smaller than that.
+GIVEN `the State post on the eve of Oz LaTmura` IS A NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `the State post beside the six-year school` `the State post on the eve of Oz LaTmura` IS
+    IF `the State post on the eve of Oz LaTmura` LESS THAN 0.33 THEN NOTHING
+    ELSE JUST (min `the State post on the eve of Oz LaTmura` 0.5)
+
+`the weekly hours of the listed principal at the owner` MEANS 40
+
+-- The personal supplement and the listing last while he manages, in a school
+-- of the same owner.
+GIVEN `still a principal or a first deputy` IS A BOOLEAN, `the school is of the same owner` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `the listed manager keeps the personal supplement` `still a principal or a first deputy` `the school is of the same owner` IF
+        `still a principal or a first deputy`
+    AND `the school is of the same owner`
+
+-- Only the closed Oz list holds two employments.
+GIVEN m IS A `manager who teaches in both divisions`
+GIVETH A BOOLEAN
+DECIDE `is employed by the State and by the owner` m IF
+    a's `may be employed by the State and the owner`
+  WHERE
+    a MEANS `the arrangement of 25.8.2015 as the procedures print it` m
+
+`only the listed Oz LaTmura principal is employed twice` MEANS
+        `is employed by the State and by the owner` `on the closed list of Oz LaTmura six-year principals`
+    AND NOT `is employed by the State and by the owner` `on the closed list of Ofek Hadash junior-high managers`
+    AND NOT `is employed by the State and by the owner` `another Ofek Hadash junior-high manager`
+    AND NOT `is employed by the State and by the owner` `another Oz LaTmura six-year principal`
+
+`the listed manager's State post stays between a third and a half` MEANS
+        `the State post beside the six-year school` 0.8 EQUALS JUST 0.5
+    AND `the State post beside the six-year school` 0.4 EQUALS JUST 0.4
+    AND `the State post beside the six-year school` 0.2 EQUALS NOTHING
+
+#ASSERT `only the listed Oz LaTmura principal is employed twice`
+#ASSERT `the listed manager's State post stays between a third and a half`
+#ASSERT `frontal hours owed in the upper division` `a principal on the list` EQUALS 3
+#ASSERT NOT `the listed manager keeps the personal supplement` TRUE FALSE

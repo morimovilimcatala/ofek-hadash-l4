@@ -224,10 +224,8 @@ all the files to give one answer", and disagreements raised as errors.
   employees and owners' employees on loan to an official junior high, so it
   and a circular never speak to one case, and a difference between them is
   one of population, not a contradiction; it never out-ranks an agreement
-  (`precedence.staffing-procedure`, a pick for the lawyer, MMS-948). The
-  procedures from תשפ"א on are encoded whole, the older ones where they
-  overlap the other collections, and `tests/test_alignment.py`'s UNCITED
-  holds how much of each of those is not encoded yet. The agreements' root holds one root
+  (`precedence.staffing-procedure`, a pick for the lawyer, MMS-948). The nine
+  editions the corpus holds are encoded whole. The agreements' root holds one root
   per family of agreements, as the corpus groups them (MMS-548):
   `ofek-hadash-root.l4`, `oz-latmura-root.l4`, `teachers-general-root.l4`
   and `framework-agreements-root.l4` (the client, 2026-11-15, MMS-538)
