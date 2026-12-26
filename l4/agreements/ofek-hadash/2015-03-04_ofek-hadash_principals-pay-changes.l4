@@ -370,7 +370,8 @@ DECIDE `the annex a new principal is paid by` `heads an adjacent junior high sch
 -- those terms times a coefficient, equal to it or above it ("השכר
 -- לשיבוץ"): (1) 1.1 if he was a teacher; (2) 1.05 if he held another role
 -- (first or further deputy, counsellor, kindergarten or cluster manager,
--- young-division head). §27: one whose salary for placement is above the
+-- young-division head). One from other terms is multiplied by none: §§21,
+-- 23 and 25 place him on his determining salary itself. §27: one whose salary for placement is above the
 -- highest grade's pay at his level is placed at the highest grade. Both
 -- are §46's placement in a row (the first cell at or above; none, the
 -- last), imported.
@@ -378,7 +379,9 @@ DECIDE `the annex a new principal is paid by` `heads an adjacent junior high sch
 GIVEN `came from` IS A `the terms a new manager came from`
 GIVETH A NUMBER
 DECIDE `the coefficient of §19` `came from` IS
-    IF `came from` EQUALS `Ofek Hadash terms, as a teacher` THEN 1.1 ELSE 1.05
+    BRANCH IF `came from` EQUALS `Ofek Hadash terms, as a teacher` THEN 1.1
+           IF `came from` EQUALS `Ofek Hadash terms, in another role` THEN 1.05
+           OTHERWISE 1
 
 -- §20: notwithstanding the above, one of §19 who on the eve was entitled to
 -- one or more of the supplements of §20.2 has as his salary for placement
@@ -387,17 +390,25 @@ DECIDE `the coefficient of §19` `came from` IS
 -- multiplied — (א) a trailing counselling allowance, (ב) a trailing
 -- management allowance, (ג) §38ב's salary-protection supplement, (ד)
 -- §38ג's, (ה) §92א(ג)'s (all three as the completion agreement added them).
+-- One whose pay §§24 and 26 leave to the follow-up committee has none here
+-- (NOTHING).
 @ref akn:art_20 akn:art_20__para_20-1 akn:art_20__para_20-2 akn:art_20__para_20-2__subpara_a akn:art_20__para_20-2__subpara_b akn:art_20__para_20-2__subpara_c akn:art_20__para_20-2__subpara_d akn:art_20__para_20-2__subpara_e
 GIVEN `determining salary for a full position` IS A NUMBER
       `came from` IS A `the terms a new manager came from`
       `table pay and role allowances on the eve` IS A NUMBER
       `the supplements of §20.2 on the eve` IS A NUMBER @desc a trailing counselling or management allowance, and the salary-protection supplements of §§38ב, 38ג and 92א(ג), in shekels
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `a new principal's salary for placement` `determining salary for a full position` `came from` `table pay and role allowances on the eve` `the supplements of §20.2 on the eve` IS
-    IF `the supplements of §20.2 on the eve` GREATER THAN 0
-    THEN max (`determining salary for a full position` TIMES `the coefficient of §19` `came from`)
-             (`table pay and role allowances on the eve` PLUS `the supplements of §20.2 on the eve`)
-    ELSE `determining salary for a full position` TIMES `the coefficient of §19` `came from`
+    BRANCH
+        IF `came from` EQUALS `Oz LaTmura terms, as a principal or deputy`
+           OR `came from` EQUALS `a guidance role, before its reform agreement`
+            THEN NOTHING
+        IF `one of §19` AND `the supplements of §20.2 on the eve` GREATER THAN 0
+            THEN JUST (max multiplied (`table pay and role allowances on the eve` PLUS `the supplements of §20.2 on the eve`))
+        OTHERWISE JUST multiplied
+    WHERE
+        multiplied MEANS `determining salary for a full position` TIMES `the coefficient of §19` `came from`
+        `one of §19` MEANS `came from` EQUALS `Ofek Hadash terms, as a teacher` OR `came from` EQUALS `Ofek Hadash terms, in another role`
 
 GIVEN `salary for placement` IS A NUMBER, `the row at his level` IS A LIST OF `grade cell`
 GIVETH A MAYBE `grade cell`
@@ -532,18 +543,28 @@ DECIDE `a new manager's placement from off the reform` x y `trailing allowances 
     `a new manager's 2015 placement` (`A, the converted pay` x y PLUS `trailing allowances on the eve`) `the row at his level`
 
 -- §27: above the highest grade's pay, the highest grade (the placement's
--- own fallback, above). §28: such a principal may be entitled to a
--- salary-protection supplement: (א) C = A − B where positive — A his table
+-- own fallback, above). §28: such a principal, and no other, may be
+-- entitled to a salary-protection supplement: (א) C = A − B where positive — A his table
 -- pay, doctorate and role allowances (trailing ones included) and the
 -- salary-protection supplements of §§38ב, 38ג or 92א on the eve, B the
 -- table pay he is placed at (§18); (ב) §38ב(ב)(4)–(7) apply to it (as the
 -- completion agreement added them, imported); (ג) for §38ב(ב)(4) a rise in
 -- the combined salary from a change in the school's level counts too.
 @ref akn:art_27 akn:art_28 akn:art_28__para_a akn:art_28__para_a/p2 akn:art_28__para_a/p3 akn:art_28__para_a/p4 akn:art_28__para_a/p5 akn:art_28__para_b akn:art_28__para_c
-GIVEN a IS A NUMBER, b IS A NUMBER
+GIVEN `salary for placement` IS A NUMBER, `the row at his level` IS A LIST OF `grade cell`
+GIVETH A BOOLEAN
+DECIDE `is above the highest grade's pay at his level` `salary for placement` `the row at his level` IF
+    all (GIVEN c YIELD c's pay LESS THAN `salary for placement`) `the row at his level`
+
+GIVEN a IS A NUMBER
+      b IS A NUMBER
+      `salary for placement` IS A NUMBER
+      `the row at his level` IS A LIST OF `grade cell`
 GIVETH A NUMBER
-DECIDE `a new manager's 2015 salary-protection supplement` a b IS
-    `the salary-protection supplement` a b
+DECIDE `a new manager's 2015 salary-protection supplement` a b `salary for placement` `the row at his level` IS
+    IF `is above the highest grade's pay at his level` `salary for placement` `the row at his level`
+    THEN `the salary-protection supplement` a b
+    ELSE 0
 
 GIVEN c IS A NUMBER, `the rise in the combined salary` IS A NUMBER
 GIVETH A NUMBER
@@ -559,11 +580,16 @@ DECIDE `a rise reduces a new manager's 2015 supplement` `from seniority or grade
 -- level-3 primary school: 13,500 × 1.1 = 14,850, and annex א's level 3 row
 -- gives grade א (15,237), the first at or above. On 18,000, 19,800 is above
 -- grade ד (19,596): he is placed at ד, and C = A − B where A is above B.
-#ASSERT `a new principal's salary for placement` 13500 `Ofek Hadash terms, as a teacher` 0 0 EQUALS 14850
+#ASSERT `a new principal's salary for placement` 13500 `Ofek Hadash terms, as a teacher` 0 0 EQUALS JUST 14850
 #ASSERT `a new manager's 2015 placement` 14850 (`the cells at level` `annex א of 2015` 3) EQUALS JUST (`cell` 1 15237)
 #ASSERT `a new manager's 2015 placement` 19800 (`the cells at level` `annex א of 2015` 3) EQUALS JUST (`cell` 4 19596)
-#ASSERT `a new principal's salary for placement` 13500 `Ofek Hadash terms, in another role` 15000 500 EQUALS 15500
-#ASSERT `a new manager's 2015 salary-protection supplement` 20500 19596 EQUALS 904
+#ASSERT `a new principal's salary for placement` 13500 `Ofek Hadash terms, in another role` 15000 500 EQUALS JUST 15500
+-- One from Oz LaTmura is placed on the 13,500 itself (§21); one who was a
+-- principal there waits for the committee (§24).
+#ASSERT `a new principal's salary for placement` 13500 `Oz LaTmura terms, as a teacher` 0 0 EQUALS JUST 13500
+#ASSERT `a new principal's salary for placement` 13500 `Oz LaTmura terms, as a principal or deputy` 0 0 EQUALS NOTHING
+#ASSERT `a new manager's 2015 salary-protection supplement` 20500 19596 19800 (`the cells at level` `annex א of 2015` 3) EQUALS 904
+#ASSERT `a new manager's 2015 salary-protection supplement` 15500 15237 14850 (`the cells at level` `annex א of 2015` 3) EQUALS 0
 #ASSERT `a new manager's placement from off the reform` 10000 30 0 (`the cells at level` `annex א of 2015` 1) EQUALS JUST (`cell` 1 13953)
 
 -- F-ofek-hadash-principals-2015-d's evidence: at level 1, 14,000 is nearest
@@ -704,19 +730,24 @@ DECIDE `a new deputy's 2015 placement` `determining salary on the eve` level IS
     AND NOT elem "ג" `the chapters that define the salary for placement`
 #ASSERT `a deputy's salary for placement is used where only a principal's is defined`
 
--- §39: a deputy of §38 may be entitled to a salary-protection supplement:
+-- §39: a deputy of §38 — one whose determining salary is above the highest
+-- grade's pay at his level — and no other may be entitled to a salary-protection supplement:
 -- (א) C = A − B where positive — A his table pay, doctorate and role
 -- allowances (trailing ones included) and the salary-protection
 -- supplements of §§38ב or 38ג on the eve, B the table pay he is placed at
 -- (§31); (ב) §38ב(ב)(4)–(7) apply; (ג) a rise from the school's level
 -- counts. The same rules as §28, imported above.
 @ref akn:art_39 akn:art_39__para_a akn:art_39__para_a/p2 akn:art_39__para_a/p3 akn:art_39__para_a/p4 akn:art_39__para_a/p5 akn:art_39__para_b akn:art_39__para_c
-GIVEN a IS A NUMBER, b IS A NUMBER
+GIVEN a IS A NUMBER, b IS A NUMBER, `determining salary on the eve` IS A NUMBER, level IS A NUMBER
 GIVETH A NUMBER
-DECIDE `a new deputy's 2015 salary-protection supplement` a b IS
-    `a new manager's 2015 salary-protection supplement` a b
+DECIDE `a new deputy's 2015 salary-protection supplement` a b `determining salary on the eve` level IS
+    `a new manager's 2015 salary-protection supplement` a b `determining salary on the eve` (`the cells at level` `the annex a new first deputy is paid by` level)
 
-#ASSERT `a new deputy's 2015 salary-protection supplement` 18500 17860 EQUALS 640
+#ASSERT `a new deputy's 2015 salary-protection supplement` 18500 17860 18000 8 EQUALS 640
+-- A deputy of level 4 on 13,000 is placed at 13,395; an education allowance
+-- of 900 on the eve is in A (13,900) and not in his determining salary: he
+-- is not above the highest grade, and has no supplement.
+#ASSERT `a new deputy's 2015 salary-protection supplement` 13900 13395 13000 4 EQUALS 0
 
 §§ `ד. הוראות מעבר — שכר מנהלים קיימים`
 
@@ -776,7 +807,7 @@ DECIDE `an existing manager's new table pay` a `grade on the determining day` `t
 -- February salary before the determining day ("his pay on the eve of this
 -- agreement"); F: the same he would have had but for the follow-up
 -- committee's decision of 12.3.2013 and §14(ו) of the 2013 agreement — an
--- input, those instruments not being encoded.
+-- input here.
 @ref akn:art_45 akn:art_45/p2 akn:art_45/p3 akn:art_45/p4
 @desc A pay §§45 and 55 compare: what it is made of and the level it is computed on.
 DECLARE `an existing manager's pay of 2015` HAS
