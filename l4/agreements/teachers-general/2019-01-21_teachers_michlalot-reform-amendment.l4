@@ -134,7 +134,7 @@ DECLARE `21.1.2019 college action` IS ONE OF
 DECLARE `rank candidacy` HAS
     `tenured`                         IS A BOOLEAN
     `tenured position at the college` IS A NUMBER @desc fixed (tenured) position at that college, 1 = full; set as is customary today (section 5(c)(6))
-    `position in academic tracks`     IS A NUMBER
+    `position in academic tracks`     IS A NUMBER @desc the share OF that position which is in academic tracks, 1 = all of it ("50% מהמשרה")
     `years actually employed at the college` IS A NUMBER
     `approved under the management rules` IS A BOOLEAN @desc by the college's appointments committee, or for professorships the CHE's top committee on the college's recommendation; an input
 
@@ -234,7 +234,7 @@ DECIDE `is entitled to the rank` r c IF
 -- must carry a temporary rule — in 2018-2020 a tenured teacher actually
 -- employed six years at 65% or more, 50% academic, is exempt from the
 -- minimum time as lecturer for senior lecturer. §5(c)(2) second paragraph:
--- in 2018-2022, six years at 100% academic exempts from it for the
+-- in 2018-2022, six years in a full position, all academic, exempts from it for the
 -- professorships' recommendation.
 @ref akn:art_5__para_c__subpara_1/p3 akn:art_5__para_c__subpara_2/p2
 GIVEN r IS AN `academic rank`, c IS A `rank candidacy`, `calendar year` IS A NUMBER
@@ -263,6 +263,7 @@ DECIDE `the temporary professor rule holds` x y IF
         y AT LEAST 2018 AND y AT MOST 2022
     AND x's `tenured`
     AND x's `years actually employed at the college` AT LEAST 6
+    AND x's `tenured position at the college` AT LEAST 1
     AND x's `position in academic tracks` AT LEAST 1
 
 
@@ -892,6 +893,13 @@ DECIDE `a candidacy` t p a y IS
                     AND (NOT `is exempt from the minimum time as lecturer` `lecturer` c y))
             (range 2016 2024)
 
+-- §5(c)(2): the professorships' exemption is for a full position, all of it
+-- in academic tracks; half a position that is all academic is not enough.
+#ASSERT all (GIVEN r YIELD
+                    `is exempt from the minimum time as lecturer` r (`a candidacy` TRUE 1 1 6) 2020
+                AND NOT `is exempt from the minimum time as lecturer` r (`a candidacy` TRUE 0.5 1 6) 2020
+                AND NOT `is exempt from the minimum time as lecturer` r (`a candidacy` TRUE 1 0.9 6) 2020)
+            (LIST `associate professor`, `adjunct associate professor`, `full professor`)
 -- §5(c)(7): the entitlement date is the later of the two dates.
 #ASSERT all (GIVEN a YIELD
                 all (GIVEN b YIELD
