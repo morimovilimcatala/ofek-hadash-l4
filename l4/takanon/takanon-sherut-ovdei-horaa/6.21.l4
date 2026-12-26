@@ -1,50 +1,68 @@
 -- תקנון שירות עובדי הוראה, פרק 6, §6.21 בי"ס ימי/חקלאי
 -- A teacher in a post-primary maritime or agricultural school is under the
--- same rules as one in a primary maritime or agricultural school (§3.19.7).
+-- same rules as one in a primary-education one (§3.19, imported): the split
+-- allowance, and the number of classes the management allowance is reckoned
+-- on (§3.19.7), whose formula divides by 24 for grades 7 and up.
 
 IMPORT prelude
+IMPORT daydate
 IMPORT common
+IMPORT `takanon-3-19`
 
 -- not weighed against `the Equal Pay Law`: the words the search found are
 -- not on its subject: ‘בעל-יסודי’ is post-primary schooling; none gives pay
 -- or other remuneration by sex.
 
 § `6.21 בי"ס ימי/חקלאי`
-    GIVEN `the rule of 3.19.7 is met for a primary maritime or agricultural school teacher` IS A BOOLEAN @desc Whether the rule of section 3.19.7 (a teacher in a primary maritime or agricultural school) that is being asked about is met; an input until 3.19.7 is encoded.
 
 @desc The kinds of school §6.21 speaks of.
 DECLARE `maritime or agricultural school level` IS ONE OF
     `primary maritime or agricultural school`
     `post-primary maritime or agricultural school`
 
--- §3.19.7 is not encoded yet, so whether one of its rules is met is a
--- named input here, not a copy of it.
-
+-- The weekly hours §3.19.7's formula divides by: "24 או 30 ש"ש בהתאם
+-- לרובד החינוכי א'-ו' או ז'+", 30 for grades 1–6 and 24 for grades 7 and up
+-- (§3.19's own reading).
 @ref akn:chp_6__sec_6_21__hc_2/p1 akn:chp_6__sec_6_21__hc_2/p2
 GIVEN `level` IS A `maritime or agricultural school level`
-GIVETH A BOOLEAN
-DECIDE `the rule of 3.19.7 applies to a teacher at` `level` IF
+GIVETH A NUMBER
+DECIDE `the weekly hours 3.19.7 divides by at` `level` IS
     CONSIDER `level`
-    WHEN `primary maritime or agricultural school`      THEN TRUE
-    WHEN `post-primary maritime or agricultural school` THEN TRUE
+    WHEN `primary maritime or agricultural school`      THEN 30
+    WHEN `post-primary maritime or agricultural school` THEN 24
 
+-- "אותם כללים": the count of classes for the management allowance is
+-- §3.19.7's at both levels.
+@ref akn:chp_6__sec_6_21__hc_2/p1 akn:chp_6__sec_6_21__hc_2/p2
 GIVEN `level` IS A `maritime or agricultural school level`
-GIVETH A BOOLEAN
-DECIDE `the teacher meets the rule` `level` IF
-        `the rule of 3.19.7 applies to a teacher at` `level`
-    AND `the rule of 3.19.7 is met for a primary maritime or agricultural school teacher`
+      `standard hours` IS A NUMBER @desc the school's standard (תקן) weekly hours
+      `visiting classes taught 2 hours` IS A NUMBER
+      `visiting classes taught 3 hours` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `classes of the school for the management allowance` `level` `standard hours` `visiting classes taught 2 hours` `visiting classes taught 3 hours` IS
+    `classes for the management allowance` (`visiting-school case` `standard hours` `visiting classes taught 2 hours` `visiting classes taught 3 hours` (`the weekly hours 3.19.7 divides by at` `level`))
 
--- The two levels are decided alike: whatever 3.19.7 gives the primary
--- teacher, it gives the post-primary one.
-`both levels are decided alike` MEANS
-    `the rule of 3.19.7 applies to a teacher at` `post-primary maritime or agricultural school`
-        EQUALS `the rule of 3.19.7 applies to a teacher at` `primary maritime or agricultural school`
-#ASSERT `both levels are decided alike`
+-- And the split allowance is §3.19.6.1's: by section 1.11's measures, from
+-- 1.1.1990 in an agricultural school and 1.9.1993 in a maritime one.
+@ref akn:chp_6__sec_6_21__hc_2/p1
+GIVEN k IS A `kind of school of takanon §3.19`, d IS A DATE
+      `split by section 1.11's measures` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `a post-primary teacher is entitled to the split allowance` k d `split by section 1.11's measures` IF
+    `entitled to the split allowance` k d `split by section 1.11's measures`
+
+-- 480 standard hours and 10 visiting classes at 2 hours and 4 at 3: 496
+-- over 24, 21 classes; in a primary school over 30, 17.
+#ASSERT `classes of the school for the management allowance` `post-primary maritime or agricultural school` 480 10 4 EQUALS 21
+#ASSERT `classes of the school for the management allowance` `primary maritime or agricultural school` 480 10 4 EQUALS 17
+#ASSERT `a post-primary teacher is entitled to the split allowance` `agricultural` (Date 1 9 1990) TRUE
+#ASSERT NOT `a post-primary teacher is entitled to the split allowance` `maritime` (Date 1 9 1990) TRUE
 
 §§ `Property checks`
 
--- §6.21 over both levels of school: 3.19.7 governs the teacher at each,
--- so no level is left without a rule. (Whether the rule is met is 3.19.7's
--- input, the same at both; it is not evaluated here.)
-#ASSERT all (GIVEN l YIELD `the rule of 3.19.7 applies to a teacher at` l)
-            (LIST `primary maritime or agricultural school`, `post-primary maritime or agricultural school`)
+-- §6.21 over both levels of school: the same rule, so at the same hours the
+-- two differ by the divisor alone, and the post-primary school never has
+-- fewer classes.
+#ASSERT all (GIVEN h YIELD `classes of the school for the management allowance` `post-primary maritime or agricultural school` h 3 2
+                  AT LEAST `classes of the school for the management allowance` `primary maritime or agricultural school` h 3 2)
+            (LIST 0, 24, 100, 240, 481, 720, 1000)
