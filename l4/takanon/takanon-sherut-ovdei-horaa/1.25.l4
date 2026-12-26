@@ -3336,8 +3336,9 @@ DECIDE `national insurance in unpaid leave` `months of unpaid leave` `works for 
                   MUST  `pay national-insurance contributions for the time beyond two months`)
 
 -- 12: the district manager may approve (not retroactively) unpaid leave for a
--- certified employee with at least 2 years in an official institution, in
--- the listed cases and on their terms.
+-- permanent, certified employee with at least 2 years in an official
+-- institution, in the listed cases and on their terms, and in no case for a
+-- seventh year.
 DECLARE `case of unpaid leave` IS ONE OF
     `marriage`
     `pregnancy, on a medical certificate`
@@ -3358,6 +3359,7 @@ DECLARE `case of unpaid leave` IS ONE OF
 DECLARE `unpaid-leave request` HAS
     `case of the request`                IS A `case of unpaid leave`
     `certified`                          IS A BOOLEAN
+    `permanent`                          IS A BOOLEAN @desc paragraphs 2 to 14, paragraph 12 among them, apply to permanent teaching employees only
     `years in an official institution`   IS A NUMBER
     `retroactive`                        IS A BOOLEAN
     `ability shown`                      IS A `pedagogical ability`
@@ -3384,10 +3386,12 @@ DECLARE `pedagogical ability` IS ONE OF
 GIVEN r IS AN `unpaid-leave request`
 GIVETH A BOOLEAN
 DECIDE `the district manager may approve under paragraph 12` r IF
-        r's `certified`
+        `paragraphs 2 to 14 apply` (r's `permanent`)
+    AND r's `certified`
     AND r's `years in an official institution` AT LEAST 2
     AND NOT r's `retroactive`
     AND `the case's own terms are met` r
+    AND NOT `the district manager may not approve a seventh year` r
 
 GIVEN r IS AN `unpaid-leave request`
 GIVETH A BOOLEAN
@@ -3496,7 +3500,7 @@ DECIDE `the words of 12j(1) reach` w IF w EQUALS `a woman teacher joining her hu
 -- F-1.25-s's evidence: section 1.25.4 entitles any employee; paragraph 12
 -- leaves it to discretion and to certified employees of 2 years.
 `a newly certified teacher marrying in term` MEANS
-    `unpaid-leave request` `marriage` TRUE 1 FALSE `average` FALSE 0.1 12 0 TRUE
+    `unpaid-leave request` `marriage` TRUE TRUE 1 FALSE `average` FALSE 0.1 12 0 TRUE
 `marriage leave: an entitlement in 1.25.4, a discretion out of reach in 1.25.7` MEANS
     `unpaid marriage-leave days` TRUE EQUALS 4
     AND NOT `the district manager may approve under paragraph 12` `a newly certified teacher marrying in term`
@@ -3507,7 +3511,19 @@ DECIDE `the words of 12j(1) reach` w IF w EQUALS `a woman teacher joining her hu
 GIVEN r IS AN `unpaid-leave request`
 GIVETH A BOOLEAN
 DECIDE `the district manager may not approve a seventh year` r IF
-    r's `years of unpaid leave already` AT LEAST 6
+    r's `years of unpaid leave already` PLUS r's `months asked` DIVIDED BY 12 GREATER THAN 6
+
+-- A year for an educational-administrative role, asked by a permanent,
+-- certified teacher of ten years: approved as the sixth year, never as the
+-- seventh, and not under paragraph 12 for a teacher who is not permanent.
+GIVEN `is permanent` IS A BOOLEAN, `years already` IS A NUMBER
+GIVETH AN `unpaid-leave request`
+`a year for an administrative role` `is permanent` `years already` MEANS
+    `unpaid-leave request` `an educational-administrative role` TRUE `is permanent` 10 FALSE `average` FALSE 12 120 `years already` TRUE
+#ASSERT `the district manager may approve under paragraph 12` (`a year for an administrative role` TRUE 5)
+#ASSERT NOT `the district manager may approve under paragraph 12` (`a year for an administrative role` TRUE 6)
+#ASSERT NOT `the district manager may approve under paragraph 12` (`a year for an administrative role` TRUE 5.5)
+#ASSERT NOT `the district manager may approve under paragraph 12` (`a year for an administrative role` FALSE 0)
 
 -- 13(א): a teacher preparing for higher-education or Ministry examinations
 -- may have unpaid leave of up to 6 days a year (see section 1.25.8).
