@@ -1,0 +1,190 @@
+-- What the staffing procedures say of whom a school may appoint a subject
+-- coordinator, and how many (MMS-949): the column on appointments of the
+-- Ofek Hadash table (primary and junior high) and of the Oz LaTmura one. Set
+-- against the rules on it, imported: the takanon's §§3.14 (primary) and 6.10
+-- (post-primary), which the procedures cite.
+
+IMPORT prelude
+IMPORT `takanon-3-14`
+IMPORT `takanon-6-10`
+IMPORT property_checks
+IMPORT `procedures-common`
+IMPORT `base-agreement-common`
+IMPORT `base-agreement-39`
+IMPORT `2013-09-17_ofek-hadash_september-2013-agreement`
+
+§ `נוהלי הקליטה והשיבוץ — מינוי רכזי מקצוע`
+
+§§ `כמה רכזי מקצוע בבית ספר יסודי`
+
+-- §3.14.1(א)(1) gives the number "לפי מספר הכיתות בבית-הספר, כמפורט להלן"
+-- and links to a table the corpus does not hold. Every edition from תשע"ט on
+-- prints a table by classes beside the takanon's page: 1 to 5 classes one
+-- coordinator, 6 and 7 two, 8 to 12 three, "מעל 13 כיתות" four.
+-- A school of exactly 13 classes is in none of the printed rows.
+GIVEN classes IS A NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `subject coordinators the procedures' table prints for` classes IS
+    BRANCH
+        IF classes LESS THAN 1 THEN NOTHING
+        IF classes AT MOST 5 THEN JUST 1
+        IF classes AT MOST 7 THEN JUST 2
+        IF classes AT MOST 12 THEN JUST 3
+        IF classes GREATER THAN 13 THEN JUST 4
+        OTHERWISE NOTHING
+
+-- The reading taken: "מעל 13" is 13 and more, as the takanon's own bands for
+-- the coordinator's allowance start their top one at "13 כיתות ויותר"
+-- (§3.14.2), so that the rows leave no school out.
+GIVEN classes IS A NUMBER
+GIVETH A NUMBER
+DECIDE `subject coordinators by the procedures' table` classes IS
+    CONSIDER `subject coordinators the procedures' table prints for` classes
+    WHEN JUST n THEN n
+    WHEN NOTHING THEN IF classes EQUALS 13 THEN 4 ELSE 0
+
+`the procedures' table leaves out a school of 13 classes` MEANS
+        `subject coordinators the procedures' table prints for` 13 EQUALS NOTHING
+    AND all (GIVEN n YIELD NOT `subject coordinators the procedures' table prints for` n EQUALS NOTHING)
+            (append (range 1 12) (range 14 40))
+
+GIVEN classes IS A NUMBER
+GIVETH A `coordination case`
+DECIDE `a primary school of so many classes` classes IS
+    `coordination case` WITH
+        `classes in the school` IS classes
+        `the candidate is at least a certified teacher` IS TRUE
+        `combined salary` IS 0
+
+-- The table as §3.14.1's missing one: it never falls as the classes grow and
+-- never passes the four role-holders §3.14.1(ג) counts in a primary school.
+`the procedures' table fits §3.14` MEANS
+    all (GIVEN n YIELD
+                `number of subject coordinators` (`a primary school of so many classes` n) `subject coordinators by the procedures' table`
+                AT MOST `role-holders with a role allowance a primary school may appoint`
+            AND `subject coordinators by the procedures' table` n AT MOST `subject coordinators by the procedures' table` (n PLUS 1)
+            AND `subject coordinators by the procedures' table` n AT LEAST 1)
+        (range 1 40)
+
+§§ `רכז מקצוע בבית ספר קטן (תשע"ט)`
+
+-- Where no coordinator is due by the table, 4% for one the Ministry approves,
+-- if the school has two parallel classes a grade at most, two teachers teach
+-- the subject and their hours come to a position: all three together. The
+-- takanon asks for the hours and for one of the other two (§3.14.3, under
+-- the reading of F-3.14-a, which this row's wording bears out).
+GIVEN d IS A `district coordination case`
+GIVETH A BOOLEAN
+DECIDE `procedure תשע"ט allows a small school's coordinator` d IF
+        d's `average parallel classes per grade` AT MOST 2
+    AND NOT d's `entitled to subject coordination under the existing criteria`
+    AND d's `teachers teaching the subject` AT LEAST 2
+    AND d's `positions all those teachers hold in the subject` AT LEAST 1
+
+`procedure תשע"ט allows a small school's coordinator only where §3.14.3 does` MEANS
+        `holds for every district case`
+            (GIVEN d YIELD (NOT `procedure תשע"ט allows a small school's coordinator` d) OR `the district manager may recommend a coordinator` d)
+    AND NOT `holds for every district case`
+            (GIVEN d YIELD `procedure תשע"ט allows a small school's coordinator` d EQUALS `the district manager may recommend a coordinator` d)
+
+§§ `רכז מקצוע בחטיבה העליונה`
+
+-- Eight classes, 48 weekly hours in the subject, and two more teachers of it
+-- at half a position or three at less; in a six-year school (the editions of
+-- תשפ"ב to תשפ"ה) the hours are counted over the six years, as §6.10.6.3
+-- counts them. One coordinator a school at the least.
+GIVEN s IS A `subject in a school`
+GIVETH A BOOLEAN
+DECIDE `the procedures let a school appoint a subject coordinator` s IF
+        s's `is a post-primary institution`
+    AND s's `classes in the school` AT LEAST 8
+    AND s's `weekly hours taught in the subject` AT LEAST 48
+    AND `the staff condition` s 2 3
+
+`the procedures' conditions for the school are §6.10.2(א)(1)'s` MEANS
+    all (GIVEN c YIELD
+            all (GIVEN h YIELD
+                    all (GIVEN a YIELD
+                            all (GIVEN l YIELD
+                                    LET s MEANS `a checked subject` TRUE c h a l FALSE 3 2
+                                    IN  `the procedures let a school appoint a subject coordinator` s
+                                        EQUALS `the principal may appoint a coordinator for the subject` s)
+                                (range 0 4))
+                        (range 0 3))
+                (LIST 47, 48, 72))
+        (LIST 7, 8, 12)
+
+§§ `רכז שכבה בחטיבת הביניים בחינוך המיוחד`
+
+-- "6% לכל רכז שכבה · רכז שכבה לכל 3 כיתות בין ז' ל-י\"ב": a row of its own,
+-- in every edition with a table. The classes need not be of one grade nor of
+-- one stage (the first pages of תשע"ט say so). From תשפ"ה the row adds "או
+-- 1,100 ₪ (הגבוה מבין שני אלו)", the least sum of §10 of the agreement of
+-- 19.10.2022.
+GIVEN classes IS A NUMBER, least IS A NUMBER
+GIVETH A MAYBE `allowance terms`
+DECIDE `the terms the procedures print for a special-education grade coordinator` classes least IS
+    IF classes AT LEAST 3
+    THEN JUST (`the higher of a share and a least sum` (6%) least)
+    ELSE NOTHING
+
+-- §39(א)(9) names one grade coordinator, of a regular and a special school
+-- alike, and pays 7% up to 4 classes in the grade. A coordinator of 3 or 4
+-- classes has no grade of more than 4, whether they are of one grade or of
+-- several: 7%, as the ordinary junior-high row of the same tables prints.
+GIVEN classes IS A NUMBER, least IS A NUMBER, d IS A DATE
+GIVETH A BOOLEAN
+DECIDE `the special-education row is printed below the agreements' share` classes least d IS
+    `the share printed` (`the terms the procedures print for a special-education grade coordinator` classes least)
+        LESS THAN (`the terms the agreements set for the role` (`a grade coordinator in the staffing procedures` `a junior high school` classes) d)'s `the share`
+
+GIVEN classes IS A NUMBER, least IS A NUMBER, base IS A NUMBER, d IS A DATE
+GIVETH A NUMBER
+DECIDE `what the special-education row takes off a month` classes least base d IS
+    `what the terms pay on` (`the terms the agreements set for the role` (`a grade coordinator in the staffing procedures` `a junior high school` classes) d) base
+    MINUS (CONSIDER `the terms the procedures print for a special-education grade coordinator` classes least
+           WHEN NOTHING THEN 0
+           WHEN JUST t THEN `what the terms pay on` t base)
+
+§§ `היקף המשרה של רכז שכבה`
+
+-- "חייב לעבוד בהיקף של 100% משרה", three years' teaching, a teaching
+-- certificate and a degree: the conditions of a grade coordinator from תש"ף
+-- on, for the primary row and, by its reference to them, the junior high's.
+GIVEN `position fraction` IS A NUMBER, `years of teaching` IS A NUMBER, `is certified and holds a degree` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `the procedures let a teacher be a grade coordinator` `position fraction` `years of teaching` `is certified and holds a degree` IF
+        `position fraction` AT LEAST 1
+    AND `years of teaching` AT LEAST 3
+    AND `is certified and holds a degree`
+
+GIVEN `position fraction` IS A NUMBER
+GIVETH AN `allowance case`
+DECIDE `a teacher on 11,387.80 at so much of a position` `position fraction` IS
+    `allowance case` WITH
+        `full-position combined salary` IS 11387.80
+        `position fraction`             IS `position fraction`
+        `frontal hours`                 IS 23 TIMES `position fraction`
+        `frontal hours in special-education classes` IS 0
+
+-- A junior-high grade coordinator at 80% of a position: 18 frontal hours, 3
+-- individual and 8 stay hours of the 36.
+`a part-time grade coordinator` MEANS
+    `role holder in grades 7 to 9` WITH
+        `role in grades 7 to 9`                   IS `a grade coordinator in grades 7 to 9`
+        `classes in the grade he coordinates`     IS 4
+        `classes the role hours are counted on`   IS 12
+        `hours the principal allots from the pool` IS 0
+        `employed in a full position`             IS FALSE
+        `his week by the tables`                  IS `a week of` 18 3 8
+        `frontal hours he teaches in the upper division` IS 0
+
+-- The agreements pay whoever fills the role: §39(א) from a third of a
+-- position, and §17א(ד) of the agreement of 17.9.2013 sets a grade coordinator
+-- "במשרה שאינה מלאה" a least number of frontal hours of his own.
+`the procedures bar a part-time grade coordinator the agreements pay` MEANS
+        NOT `the procedures let a teacher be a grade coordinator` 0.8 10 TRUE
+    AND `the role allowance` (`grade coordinator in base agreement §39` 4) (`a teacher on 11,387.80 at so much of a position` 0.8) EQUALS 797.146
+    AND `the role allowance` (`grade coordinator in base agreement §39` 4) (`a teacher on 11,387.80 at so much of a position` (1/3)) EQUALS 797.146
+    AND `the least frontal hours he must teach` `a part-time grade coordinator` EQUALS 9
+    AND `the role hours given in place of frontal hours` `a part-time grade coordinator` EQUALS 2
