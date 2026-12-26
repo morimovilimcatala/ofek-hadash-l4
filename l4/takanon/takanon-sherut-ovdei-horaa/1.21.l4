@@ -589,16 +589,22 @@ DECIDE `the routes that grant the licence` hs `the subject` grades IS
 
 -- The routes printed for a subject at a range of grades: those of
 -- `the routes for the subject` (1.21.2.2 ¶1.1) whose grades are the ones
--- applied for. The two questions below and the list above all ask it.
+-- applied for, and after them those of a wider licence that holds every one
+-- of those grades: a licence for grades 7-12 or 7-10 is a licence for the
+-- junior high school's 7-9. The two questions below and the list above all
+-- ask it.
 GIVEN `the subject` IS A STRING
       grades IS A `grade range`
 GIVETH A LIST OF `licence route`
 DECIDE `the routes for the subject and grades` `the subject` grades IS
-    filter (GIVEN q YIELD q's `licence grades` EQUALS grades) (`the routes for the subject` `the subject`)
+    append (filter (GIVEN q YIELD q's `licence grades` EQUALS grades) (`the routes for the subject` `the subject`))
+           (filter (GIVEN q YIELD     (NOT q's `licence grades` EQUALS grades)
+                                  AND all (GIVEN x YIELD elem x (`the grades in` (q's `licence grades`))) (`the grades in` grades))
+                   (`the routes for the subject` `the subject`))
 
 -- The two questions a reader asks of 1.21.2 directly: does the applicant
 -- qualify, and if not, what is still missing on each route.
-@desc Whether a teaching employee qualifies for a permanent licence to teach a subject in a range of post-primary grades under section 1.21.2 of the takanon: yes where at least one route printed for that subject and those grades has every requirement met
+@desc Whether a teaching employee qualifies for a permanent licence to teach a subject in a range of post-primary grades under section 1.21.2 of the takanon: yes where at least one route printed for that subject and those grades, or for a wider range that holds them, has every requirement met
 GIVEN hs IS A LIST OF `holding` @desc what the applicant holds: degrees, certificates, equivalent grades, exams passed, reports, grounds of exemption
       `the subject` IS A STRING @desc the subject applied for, as the takanon names it (e.g. "history", "English", "the Oral Law")
       grades IS A `grade range` @desc the grades applied for
@@ -610,7 +616,7 @@ DECLARE `a licence route and what it still asks` HAS
     `the route asked`      IS A STRING              @desc the route's name, as `the routes that grant the licence` names it
     `requirements not met` IS A LIST OF `requirement` @desc the route's requirements the applicant does not yet meet, in the order the route prints them; empty where the route grants the licence
 
-@desc What a teaching employee still lacks for a permanent licence to teach a subject in a range of post-primary grades under section 1.21.2 of the takanon: for each route printed for that subject and those grades, the requirements not yet met, the route with the fewest missing first (in the takanon's order where two tie); a route with nothing missing is one that grants the licence
+@desc What a teaching employee still lacks for a permanent licence to teach a subject in a range of post-primary grades under section 1.21.2 of the takanon: for each route printed for that subject and those grades, or for a wider range that holds them, the requirements not yet met, the route with the fewest missing first (in the takanon's order where two tie); a route with nothing missing is one that grants the licence
 GIVEN hs IS A LIST OF `holding` @desc what the applicant holds: degrees, certificates, equivalent grades, exams passed, reports, grounds of exemption
       `the subject` IS A STRING @desc the subject applied for, as the takanon names it (e.g. "history", "English", "the Oral Law")
       grades IS A `grade range` @desc the grades applied for
@@ -728,17 +734,35 @@ DECIDE `has the required supervision report` hs `the subject` IF
 -- One who does not: a first degree in history and nothing else, for grades
 -- 7-10. History's own route (יח) asks that a general route for those grades
 -- be open, and the exceptional route 1.21.2.5(א) asks a teaching
--- certificate in the subject; each is one requirement short.
+-- certificate in the subject; each is one requirement short. The routes to
+-- a licence for grades 7-12, which would cover 7-10 too, come after them.
 `an Israeli BA in history with no teaching certificate` MEANS
     LIST `holds a degree` 1 "history" `Israel`
 
 #ASSERT NOT `qualifies for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`
 #ASSERT (    map (GIVEN w YIELD w's `the route asked`)
                  (`what is still missing for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`)
-         EQUALS LIST "(יח) grades 7-10", "1.21.2.5(א) first degree")
-#ASSERT all (GIVEN w YIELD count (w's `requirements not met`) EQUALS 1)
-                (`what is still missing for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`)
+         EQUALS LIST "(יח) grades 7-10", "1.21.2.5(א) first degree", "(יח) grades 7-12", "1.21.2.5(א) second degree")
+#ASSERT (    map (GIVEN w YIELD count (w's `requirements not met`))
+                 (`what is still missing for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`)
+         EQUALS LIST 1, 1, 1, 2)
 #EVAL `what is still missing for a permanent teaching licence` `an Israeli BA in history with no teaching certificate` "history" `grades 7 to 10`
+
+-- A wider licence covers the narrower range: general philosophy is licensed
+-- for grades 7-12 alone, so one who gets that licence may teach it in the
+-- junior high school and in grades 11-12; and a first degree in mathematics
+-- with its certificate, licensed for grades 7-10, reaches the junior high
+-- school and not grades 11-12.
+GIVEN field IS A STRING
+GIVETH A LIST OF `holding`
+DECIDE `an Israeli first degree and post-primary certificate in` field IS
+    LIST `holds a degree` 1 field `Israel`,
+         `holds a teaching certificate` field `Israel` `post-primary in takanon §1.21`
+
+#ASSERT all (GIVEN g YIELD `qualifies for a permanent teaching licence` (`an Israeli first degree and post-primary certificate in` "general philosophy") "general philosophy" g)
+            `every grade range`
+#ASSERT `qualifies for a permanent teaching licence` (`an Israeli first degree and post-primary certificate in` "mathematics") "mathematics" `the junior high school`
+#ASSERT NOT `qualifies for a permanent teaching licence` (`an Israeli first degree and post-primary certificate in` "mathematics") "mathematics" `grades 11 to 12`
 
 -- One who qualifies by a second route: the foreign MA in history above
 -- fails history's own route (יח), since no general route for grades 7-12 is
