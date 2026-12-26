@@ -766,7 +766,7 @@ def _termination_case(c: dict, asked: str, **facts: str) -> str:
         "day of the dismissal notice": "151", "months of work completed": "120", "paid monthly": "TRUE",
         "last monthly salary": "10000", "last weekly wage": "0", "years of service": "10",
         "protected": facts.pop("protected", None) or _protected({}),
-        "section 9's case": facts.pop("section_9", "`none of section 9's cases`"),
+        "section 9's cases": facts.pop("section_9", "EMPTY"),
         "section 9(ה) covers the treatment": facts.pop("covers", "FALSE"),
         "the instruments asked": f"`{asked}`"}
     names = {k.replace(" ", "_").replace("'", ""): k for k in base}
@@ -880,7 +880,7 @@ def _section_9(c: dict) -> tuple[str, str]:
     §9(ה) covers the treatment (no earlier birth came of treatment)."""
     g, d = GROUNDS.index(c["what protects her"]), L(c, "days since it ended")
     days = " ".join(d if g == k else "9999" for k in (1, 2, 3))
-    return (f"(`the case under section 9` {'TRUE' if g == 0 else 'FALSE'} {days} FALSE)",
+    return (f"(`the cases under section 9` {'TRUE' if g == 0 else 'FALSE'} {days} FALSE)",
             "(`section 9(ה) covers the treatment towards a birth` 0 FALSE 0 0)")
 
 

@@ -431,7 +431,6 @@ DECLARE `case under section 9` IS ONE OF
     `in fertility treatment's absences, or the days after them`
     `in an absence after a miscarriage`
     `in a shelter absence under section 7(ג)(5), or the days after it`
-    `none of section 9's cases`
 
 @ref law:9
 `days after the period in which section 9 limits a dismissal` MEANS 60
@@ -444,73 +443,92 @@ DECLARE `case under section 9` IS ONE OF
 
 `days after a shelter absence in which section 9(ד) limits a dismissal` MEANS 150
 
--- Which case a dismissal falls in, by the days since the period, the
+-- Which cases a dismissal falls in, by the days since the period, the
 -- absence under §7(ד) or the fertility absences ended (a negative number
--- while it lasts).
+-- while it lasts). More than one can hold at once, and each subsection
+-- protects on its own terms: one pregnant after treatment is protected by
+-- (א) after six months with the employer, and by (ה) from the start; one
+-- pregnant again within sixty days of the period, by (א) and by (ג)(1א).
 @ref law:9
 GIVEN `she is pregnant and not yet in the period` IS A BOOLEAN
       `days since the period ended` IS A NUMBER @desc negative while the period, or an absence under section 7(ג)(2), lasts; a large number if long past or none
       `days since the absence under section 7(ד) ended` IS A NUMBER @desc negative while it lasts; a large number if none
       `days since the fertility absences ended` IS A NUMBER @desc negative while they last; a large number if none
       `she is absent after a miscarriage` IS A BOOLEAN
-GIVETH A `case under section 9`
-DECIDE `the case under section 9` `she is pregnant and not yet in the period` `days since the period ended` `days since the absence under section 7(ד) ended` `days since the fertility absences ended` `she is absent after a miscarriage` IS
-    BRANCH IF `she is absent after a miscarriage` THEN `in an absence after a miscarriage`
-           IF `days since the period ended` LESS THAN 0 THEN `in the period or an absence under section 7(ג)(2) or (ג2)`
-           IF `she is pregnant and not yet in the period` THEN `pregnant, not yet in the period`
-           IF `days since the period ended` AT MOST `days after the period in which section 9 limits a dismissal`
-           THEN `in the days after the period or that absence`
-           IF `days since the absence under section 7(ד) ended` AT MOST `days after an absence under section 7(ד) in which section 9 limits a dismissal`
-           THEN `in an absence under section 7(ג)(1ג), (ד)(1) or (ד1), or the days after it`
-           IF `days since the fertility absences ended` AT MOST `days after fertility treatment's absences in which section 9 limits a dismissal`
-           THEN `in fertility treatment's absences, or the days after them`
-           OTHERWISE `none of section 9's cases`
+GIVETH A LIST OF `case under section 9`
+DECIDE `the cases under section 9` `she is pregnant and not yet in the period` `days since the period ended` `days since the absence under section 7(ד) ended` `days since the fertility absences ended` `she is absent after a miscarriage` IS
+    concat (LIST
+        (`the case, if it holds` `she is absent after a miscarriage` `in an absence after a miscarriage`),
+        (`the case, if it holds` (`days since the period ended` LESS THAN 0) `in the period or an absence under section 7(ג)(2) or (ג2)`),
+        (`the case, if it holds` `she is pregnant and not yet in the period` `pregnant, not yet in the period`),
+        (`the case, if it holds` (`days since the period ended` AT LEAST 0 AND `days since the period ended` AT MOST `days after the period in which section 9 limits a dismissal`) `in the days after the period or that absence`),
+        (`the case, if it holds` (`days since the absence under section 7(ד) ended` AT MOST `days after an absence under section 7(ד) in which section 9 limits a dismissal`) `in an absence under section 7(ג)(1ג), (ד)(1) or (ד1), or the days after it`),
+        (`the case, if it holds` (`days since the fertility absences ended` AT MOST `days after fertility treatment's absences in which section 9 limits a dismissal`) `in fertility treatment's absences, or the days after them`))
+
+GIVEN `it holds` IS A BOOLEAN
+      `the case it is` IS A `case under section 9`
+GIVETH A LIST OF `case under section 9`
+DECIDE `the case, if it holds` `it holds` `the case it is` IS
+    IF `it holds` THEN LIST `the case it is` ELSE EMPTY
 
 -- (ד): a woman staying in a shelter for battered women, in her absences
 -- under §7(ג)(5) or the 150 days after them; the Minister permits only a
--- dismissal not, in his view, connected with the stay. Where no other
--- case of section 9 holds, this one is weighed.
+-- dismissal not, in his view, connected with the stay. It is weighed
+-- beside section 9's other cases.
 @ref law:9
 GIVEN `days since the shelter absences ended` IS A NUMBER @desc negative while the absences under section 7(ג)(5) last; a large number if none
-      `the case under section 9's other subsections` IS A `case under section 9`
-GIVETH A `case under section 9`
-DECIDE `the case under section 9, a shelter stay weighed` `days since the shelter absences ended` `the case under section 9's other subsections` IS
-    IF     `the case under section 9's other subsections` EQUALS `none of section 9's cases`
-       AND `days since the shelter absences ended` AT MOST `days after a shelter absence in which section 9(ד) limits a dismissal`
-    THEN `in a shelter absence under section 7(ג)(5), or the days after it`
-    ELSE `the case under section 9's other subsections`
+      `the cases under section 9's other subsections` IS A LIST OF `case under section 9`
+GIVETH A LIST OF `case under section 9`
+DECIDE `the cases under section 9, a shelter stay weighed` `days since the shelter absences ended` `the cases under section 9's other subsections` IS
+    append `the cases under section 9's other subsections`
+        (`the case, if it holds` (`days since the shelter absences ended` AT MOST `days after a shelter absence in which section 9(ד) limits a dismissal`) `in a shelter absence under section 7(ג)(5), or the days after it`)
 
-#ASSERT `the case under section 9, a shelter stay weighed` 100 (`the case under section 9` FALSE 9999 9999 9999 FALSE) EQUALS `in a shelter absence under section 7(ג)(5), or the days after it`
-#ASSERT `section 9 limits the dismissal` (`the case under section 9, a shelter stay weighed` 100 (`the case under section 9` FALSE 9999 9999 9999 FALSE)) 2 FALSE FALSE
+#ASSERT `the cases under section 9, a shelter stay weighed` 100 (`the cases under section 9` FALSE 9999 9999 9999 FALSE) EQUALS (LIST `in a shelter absence under section 7(ג)(5), or the days after it`)
+#ASSERT `section 9 limits the dismissal` (`the cases under section 9, a shelter stay weighed` 100 (`the cases under section 9` FALSE 9999 9999 9999 FALSE)) 2 FALSE FALSE
 
--- Whether the Minister may permit the dismissal in a case: never in the
+-- Whether the Minister may permit the dismissal: he may only where every
+-- case it falls in lets him. In one case: never in the
 -- period or after a miscarriage; in the 60 days after the period only where
 -- it is not connected and the business stopped (or bankruptcy or winding
 -- up); in the other cases where he thinks it not connected.
+GIVEN `the cases it falls in` IS A LIST OF `case under section 9`
+      `connected to the protected cause, in the Minister's view` IS A BOOLEAN
+      `the business stopped, or the employer is bankrupt or wound up` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `section 9 lets the Minister permit the dismissal` `the cases it falls in` `connected to the protected cause, in the Minister's view` `the business stopped, or the employer is bankrupt or wound up` IF
+    all (GIVEN k YIELD `section 9 lets the Minister permit it in the case` k `connected to the protected cause, in the Minister's view` `the business stopped, or the employer is bankrupt or wound up`) `the cases it falls in`
+
 GIVEN k IS A `case under section 9`
       `connected to the protected cause, in the Minister's view` IS A BOOLEAN
       `the business stopped, or the employer is bankrupt or wound up` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `section 9 lets the Minister permit the dismissal` k `connected to the protected cause, in the Minister's view` `the business stopped, or the employer is bankrupt or wound up` IF
+DECIDE `section 9 lets the Minister permit it in the case` k `connected to the protected cause, in the Minister's view` `the business stopped, or the employer is bankrupt or wound up` IF
     CONSIDER k
     WHEN `in the period or an absence under section 7(ג)(2) or (ג2)` THEN FALSE
     WHEN `in an absence after a miscarriage` THEN FALSE
     WHEN `in the days after the period or that absence` THEN
         (NOT `connected to the protected cause, in the Minister's view`) AND `the business stopped, or the employer is bankrupt or wound up`
-    WHEN `none of section 9's cases` THEN TRUE
     OTHERWISE NOT `connected to the protected cause, in the Minister's view`
 
 -- A dismissal section 9 limits is barred unless the Minister permitted it,
 -- and a permit is only what the Minister may give. Section 9(א) protects
--- after six months; 9(ה) towards the births it counts.
+-- after six months; 9(ה) towards the births it counts. One case that
+-- limits it is enough.
+GIVEN `the cases it falls in` IS A LIST OF `case under section 9`
+      `months with the employer` IS A NUMBER
+      `section 9(ה) covers the treatment` IS A BOOLEAN
+      `the Minister permitted it` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `section 9 limits the dismissal` `the cases it falls in` `months with the employer` `section 9(ה) covers the treatment` `the Minister permitted it` IF
+    any (GIVEN k YIELD `section 9 limits the dismissal in the case` k `months with the employer` `section 9(ה) covers the treatment` `the Minister permitted it`) `the cases it falls in`
+
 GIVEN k IS A `case under section 9`
       `months with the employer` IS A NUMBER
       `section 9(ה) covers the treatment` IS A BOOLEAN
       `the Minister permitted it` IS A BOOLEAN
 GIVETH A BOOLEAN
-DECIDE `section 9 limits the dismissal` k `months with the employer` `section 9(ה) covers the treatment` `the Minister permitted it` IF
+DECIDE `section 9 limits the dismissal in the case` k `months with the employer` `section 9(ה) covers the treatment` `the Minister permitted it` IF
     CONSIDER k
-    WHEN `none of section 9's cases` THEN FALSE
     WHEN `pregnant, not yet in the period` THEN
         `months with the employer` AT LEAST `months with the employer before section 9(א) protects a pregnant employee` AND (NOT `the Minister permitted it`)
     WHEN `in fertility treatment's absences, or the days after them` THEN
@@ -545,13 +563,21 @@ DECIDE `no dismissal section 9 limits` `section 9 limits it` IS
          LEST  BREACH BY `the employer` BECAUSE "Women's Work Law, section 9: the dismissal is limited"
     ELSE FULFILLED
 
-#ASSERT `the case under section 9` FALSE 30 9999 9999 FALSE EQUALS `in the days after the period or that absence`
-#ASSERT `the case under section 9` FALSE 61 9999 9999 FALSE EQUALS `none of section 9's cases`
-#ASSERT `the case under section 9` FALSE (-10) 9999 9999 FALSE EQUALS `in the period or an absence under section 7(ג)(2) or (ג2)`
-#ASSERT `the case under section 9` FALSE 9999 9999 120 FALSE EQUALS `in fertility treatment's absences, or the days after them`
-#ASSERT `section 9 limits the dismissal` `in the period or an absence under section 7(ג)(2) or (ג2)` 24 FALSE TRUE
-#ASSERT NOT `section 9 lets the Minister permit the dismissal` `in the days after the period or that absence` FALSE FALSE
-#ASSERT `section 9 lets the Minister permit the dismissal` `in the days after the period or that absence` FALSE TRUE
+#ASSERT `the cases under section 9` FALSE 30 9999 9999 FALSE EQUALS (LIST `in the days after the period or that absence`)
+#ASSERT null (`the cases under section 9` FALSE 61 9999 9999 FALSE)
+#ASSERT `the cases under section 9` FALSE (-10) 9999 9999 FALSE EQUALS (LIST `in the period or an absence under section 7(ג)(2) or (ג2)`)
+#ASSERT `the cases under section 9` FALSE 9999 9999 120 FALSE EQUALS (LIST `in fertility treatment's absences, or the days after them`)
+#ASSERT `section 9 limits the dismissal` (LIST `in the period or an absence under section 7(ג)(2) or (ג2)`) 24 FALSE TRUE
+#ASSERT NOT `section 9 lets the Minister permit the dismissal` (LIST `in the days after the period or that absence`) FALSE FALSE
+#ASSERT `section 9 lets the Minister permit the dismissal` (LIST `in the days after the period or that absence`) FALSE TRUE
+-- Pregnant after treatment whose absences ended fifty days ago, four
+-- months with the employer: (א) does not reach her yet, (ה) does. Pregnant
+-- again thirty days after the period: (ג)(1א) holds from the first day,
+-- and keeps its own terms for the permit.
+#ASSERT `section 9 limits the dismissal` (`the cases under section 9` TRUE 9999 9999 50 FALSE) 4 TRUE FALSE
+#ASSERT NOT `section 9 limits the dismissal` (`the cases under section 9` TRUE 9999 9999 9999 FALSE) 4 TRUE FALSE
+#ASSERT `section 9 limits the dismissal` (`the cases under section 9` TRUE 30 9999 9999 FALSE) 5 TRUE FALSE
+#ASSERT NOT `section 9 lets the Minister permit the dismissal` (`the cases under section 9` TRUE 30 9999 9999 FALSE) FALSE FALSE
 #ASSERT `section 9(ה) covers the treatment towards a birth` 0 FALSE 0 0
 #ASSERT NOT `section 9(ה) covers the treatment towards a birth` 2 FALSE 2 1
 #ASSERT `section 9(ה) covers the treatment towards a birth` 2 TRUE 0 1
