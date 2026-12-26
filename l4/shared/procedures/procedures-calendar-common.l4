@@ -1,0 +1,112 @@
+-- The yearly calendar the staffing procedures print (לוח גאנט, MMS-949): the
+-- dates that touch a teacher's rights, from תשע"ט to תשפ"ז, set against the
+-- takanon's own, imported: §1.25.7 (unpaid leave), §1.27 (transfers), §1.28
+-- (dismissal) and §3.4 (the end of the trial period). The takanon opens by
+-- letting a newer procedure of the Ministry prevail over it. The rest of the
+-- table is the Ministry's own schedule (applications, tenders for principals,
+-- the date the staffing system opens) and gives a teacher no right.
+
+IMPORT prelude
+IMPORT `takanon-1-25`
+IMPORT `takanon-1-27`
+IMPORT `takanon-1-28`
+IMPORT `takanon-3-4`
+
+§ `נוהלי הקליטה והשיבוץ — לוח הזמנים`
+
+-- NOTHING where the edition prints no such date.
+DECLARE `calendar of a staffing procedure` HAS
+    `the calendar year`                         IS A NUMBER
+    `unpaid leave is asked for by`              IS A DATE
+    `the letters ending work go out by`         IS A MAYBE DATE
+    `the end-of-trial evaluation is done by`    IS A DATE
+    `an extended trial is notified by`          IS A MAYBE DATE
+    `a transfer for a reduced standard is notified by` IS A DATE
+    `a transfer for the school's climate is notified by` IS A MAYBE DATE
+    `a conditional transfer is approved by`     IS A DATE
+    `conditional transfers are settled by`      IS A DATE
+
+GIVEN d IS A DATE
+GIVETH A NUMBER
+DECIDE `the calendar date as a day of its year` d IS
+    `day of the year` (DATE_DAY d) (DATE_MONTH d) (DATE_YEAR d)
+
+GIVEN printed IS A MAYBE DATE, latest IS A DATE
+GIVETH A BOOLEAN
+DECIDE `printed no later than` printed latest IF
+    CONSIDER printed
+    WHEN NOTHING THEN TRUE
+    WHEN JUST d THEN DATE_SERIAL d AT MOST DATE_SERIAL latest
+
+§§ `המועדים שכמו בתקנון`
+
+-- 31 March for a request for unpaid leave (§1.25.7), 31 May for the letters
+-- that end a teacher's work (§1.28.2.1ג), 30 June for the notice of an
+-- extended trial (§3.4(19)) and of a transfer for a closed class or a
+-- reduced standard (§1.27.2.1ב).
+GIVEN c IS A `calendar of a staffing procedure`
+GIVETH A BOOLEAN
+DECIDE `unpaid leave is asked for by the takanon's date` c IF
+    c's `unpaid leave is asked for by`
+        EQUALS DATE_FROM_DMY (`official-education deadline (MMDD)` MODULO 100) 3 (c's `the calendar year`)
+
+GIVEN c IS A `calendar of a staffing procedure`
+GIVETH A BOOLEAN
+DECIDE `the notices are due by the takanon's dates` c IF
+        `printed no later than` (c's `the letters ending work go out by`) (DATE_FROM_DMY 31 5 (c's `the calendar year`))
+    AND `printed no later than` (c's `an extended trial is notified by`) (DATE_FROM_DMY 30 6 (c's `the calendar year`))
+    AND `the calendar date as a day of its year` (c's `a transfer for a reduced standard is notified by`)
+            EQUALS `30 June of takanon §1.27` (c's `the calendar year`)
+
+-- §3.4(10) has the supervisor's recommendation in by 15 April, and §1.28.2.1ג
+-- lets no teacher on trial be dismissed after 31 May. An evaluation finished
+-- later can end in tenure or in an extended trial, and not in a dismissal
+-- that year.
+GIVEN c IS A `calendar of a staffing procedure`
+GIVETH A BOOLEAN
+DECIDE `the evaluation ends before the last day for a dismissal` c IF
+        `31 May is the last day for dismissal of` `primary in takanon §1.28` TRUE
+    AND DATE_SERIAL (c's `the end-of-trial evaluation is done by`) AT MOST DATE_SERIAL (DATE_FROM_DMY 31 5 (c's `the calendar year`))
+
+§§ `העברה מסויגת — מועד ההחלטה`
+
+-- "5/8 - מועד סופי לאישור או דחית בקשות להעברות מסויגות", from תשפ"א on. The
+-- takanon has the district manager's decision with the teacher by 30 April
+-- (§1.27.1(4), (5)); it knows a late approval (§1.27.1(7)) and no late
+-- rejection. 5 August is also the teacher's own last day to say that the old
+-- post is kept, and an appeal takes two weeks from the decision (§1.27.1(6)).
+GIVEN c IS A `calendar of a staffing procedure`
+GIVETH A BOOLEAN
+DECIDE `a conditional transfer may be decided after the takanon's date` c IF
+    `the calendar date as a day of its year` (c's `a conditional transfer is approved by`) GREATER THAN `30 April` (c's `the calendar year`)
+
+GIVEN c IS A `calendar of a staffing procedure`
+GIVETH A BOOLEAN
+DECIDE `the last decision leaves no day to keep the old post` c IF
+        `the calendar date as a day of its year` (c's `a conditional transfer is approved by`) AT LEAST `5 August` (c's `the calendar year`)
+    AND (`the calendar date as a day of its year` (c's `a conditional transfer is approved by`) PLUS `two weeks`) GREATER THAN `5 August` (c's `the calendar year`)
+
+§§ `העברה יזומה "מטעמי אקלים"`
+
+-- A transfer the district initiates for a new school year rests, by
+-- §1.27.2.1ב, on a closed class or a reduced standard, on a saving in travel
+-- or on an appointment. "מטעמי אקלים" is none of these; the procedures from
+-- תשפ"א on give it a date and say no more of it.
+`a transfer for the school's climate alone` MEANS
+    `initiated transfer` WITH
+        `during the school year`                 IS FALSE
+        `a class or stream was closed or the standard reduced` IS FALSE
+        `the transfer saves travel and travel expenses` IS FALSE
+        `the employee was appointed principal, deputy principal or coordinator` IS FALSE
+        `the employee is surplus`                IS FALSE
+        `the transfer completes the employee's position` IS FALSE
+        `km from the new post to the residence`  IS 12
+        `to an official institution of the same stream` IS TRUE
+        `new position fraction`                  IS 1
+        `permanent position fraction`            IS 1
+
+GIVEN c IS A `calendar of a staffing procedure`
+GIVETH A BOOLEAN
+DECIDE `the calendar knows a transfer §1.27 does not` c IF
+        NOT c's `a transfer for the school's climate is notified by` EQUALS NOTHING
+    AND NOT `the new-year initiated transfer is allowed` `a transfer for the school's climate alone`
