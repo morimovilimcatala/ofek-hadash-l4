@@ -107,6 +107,7 @@ DECLARE `overtime approval` HAS
     `weekly hours of the approval`         IS A NUMBER
     `school years the approval runs`       IS A NUMBER
     `in remedial lessons or substitution`  IS A BOOLEAN
+    `the teacher already has another approval for overtime or additional work` IS A BOOLEAN @desc asked only of a principal's approval under paragraph (b)
 
 DECLARE `approver of overtime` IS ONE OF
     `the school principal under paragraph (b)`
@@ -140,7 +141,9 @@ GIVETH A BOOLEAN
 DECIDE `the approver had authority` a IF
     CONSIDER a's `approved by`
     WHEN `the school principal under paragraph (b)` THEN
-            a's `in remedial lessons or substitution` AND a's `weekly hours of the approval` AT MOST 6
+            a's `in remedial lessons or substitution`
+        AND a's `weekly hours of the approval` AT MOST 6
+        AND NOT a's `the teacher already has another approval for overtime or additional work`
     WHEN `the district manager or a designee` THEN TRUE
     OTHERWISE FALSE
 
@@ -563,11 +566,15 @@ DECIDE `the arrangement changes` a m IF FALSE
 #ASSERT `pay for an hour of overtime` `a teacher at 36 of 30 hours` FALSE 20000101 0 EQUALS 100
 
 `a valid principal's approval` MEANS
-    `overtime approval` `the school principal under paragraph (b)` TRUE 6 1 TRUE
+    `overtime approval` `the school principal under paragraph (b)` TRUE 6 1 TRUE FALSE
 `a principal's approval of 8 hours` MEANS
-    `overtime approval` `the school principal under paragraph (b)` TRUE 8 1 TRUE
+    `overtime approval` `the school principal under paragraph (b)` TRUE 8 1 TRUE FALSE
 #ASSERT `the overtime approval is valid` `a valid principal's approval`
 #ASSERT NOT `the overtime approval is valid` `a principal's approval of 8 hours`
+-- 2ב: the principal may not approve hours for a teacher who already has an
+-- approval; the district manager may.
+#ASSERT NOT `the overtime approval is valid` (`overtime approval` `the school principal under paragraph (b)` TRUE 4 1 TRUE TRUE)
+#ASSERT `the overtime approval is valid` (`overtime approval` `the district manager or a designee` TRUE 4 1 TRUE TRUE)
 
 -- 45 hours on a 30-hour base is 150%: employing the teacher so breaches the cap.
 #TRACE `no employment above 140%` AT 0 WITH
@@ -621,20 +628,24 @@ DECIDE `the definitions agree on` full worked IF
             `the full positions checked`
 
 -- 2ג–ה over every approver, both opinions, 0 to 10 weekly hours, 0 to 2
--- school years, remedial or not: an approval is valid exactly when the
+-- school years, remedial or not, with another approval or without: an
+-- approval is valid exactly when the
 -- opinion came first, it runs at most a year, and either the district
--- approved it or the principal did, for at most six remedial hours.
+-- approved it or the principal did, for at most six remedial hours and a
+-- teacher with no other approval.
 `every approver of overtime` MEANS
     LIST `the school principal under paragraph (b)`, `the district manager or a designee`, `someone else in takanon §1.24`
 
 GIVEN who IS AN `approver of overtime`, opinion IS A BOOLEAN, hours IS A NUMBER, years IS A NUMBER, remedial IS A BOOLEAN
 GIVETH A BOOLEAN
 DECIDE `validity is as the three paragraphs say for` who opinion hours years remedial IF
-    `the overtime approval is valid` (`overtime approval` who opinion hours years remedial)
-    EQUALS (    opinion
-            AND years AT MOST 1
-            AND (   who EQUALS `the district manager or a designee`
-                 OR (who EQUALS `the school principal under paragraph (b)` AND remedial AND hours AT MOST 6)))
+    all (GIVEN other YIELD
+            `the overtime approval is valid` (`overtime approval` who opinion hours years remedial other)
+            EQUALS (    opinion
+                    AND years AT MOST 1
+                    AND (   who EQUALS `the district manager or a designee`
+                         OR (who EQUALS `the school principal under paragraph (b)` AND remedial AND hours AT MOST 6 AND NOT other))))
+        (LIST TRUE, FALSE)
 
 GIVEN who IS AN `approver of overtime`, opinion IS A BOOLEAN
 GIVETH A BOOLEAN
