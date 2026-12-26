@@ -224,29 +224,30 @@ DECIDE `how the substitute is paid` e IS
          ELSE `the fixed hourly rate of clause 5`
 
 -- Clause 5's divisor by kind of institution. Adult education is not among
--- clause 5's institutions; it has no divisor here.
+-- clause 5's institutions: the clause gives it no divisor, and so states no
+-- hourly rate, which is not a rate of nothing.
 @ref akn:chp_1ב__sec_1_30__hc_3__para_5__subpara_a akn:chp_1ב__sec_1_30__hc_3__para_5__subpara_b akn:chp_1ב__sec_1_30__hc_3__para_5__subpara_c akn:chp_1ב__sec_1_30__hc_3__para_5__subpara_d
 GIVEN k IS A `kind of institution of takanon §1.30`
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `hourly divisor` k IS
     CONSIDER k
-    WHEN `a kindergarten in takanon §1.30`                              THEN 120
-    WHEN `an elementary school in takanon §1.30`                        THEN 120
-    WHEN `a secondary school, middle school included`  THEN 96
-    WHEN `a teacher-training institution in takanon §1.30`              THEN 84
-    WHEN `classes 13 and 14`                           THEN 84
-    OTHERWISE 0
+    WHEN `a kindergarten in takanon §1.30`                              THEN JUST 120
+    WHEN `an elementary school in takanon §1.30`                        THEN JUST 120
+    WHEN `a secondary school, middle school included`  THEN JUST 96
+    WHEN `a teacher-training institution in takanon §1.30`              THEN JUST 84
+    WHEN `classes 13 and 14`                           THEN JUST 84
+    OTHERWISE NOTHING
 
 -- The monthly combined salary of a senior kindergarten teacher (in a
 -- kindergarten) or a senior teacher (elsewhere) in the third year of
 -- seniority, with teaching reinforcement, comes from the salary tables.
 GIVEN e IS A `substitute engagement of takanon §1.30`
       `third-year senior monthly salary with reinforcement` IS A NUMBER @desc the monthly combined salary of a senior kindergarten teacher (for a kindergarten) or a senior teacher (otherwise) in the third year of seniority, teaching reinforcement included; from the salary tables, not the takanon
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `the clause 5 hourly rate` e `third-year senior monthly salary with reinforcement` IS
-    IF `hourly divisor` (e's `institution`) GREATER THAN 0
-    THEN `third-year senior monthly salary with reinforcement` DIVIDED BY `hourly divisor` (e's `institution`)
-    ELSE 0
+    CONSIDER `hourly divisor` (e's `institution`)
+    WHEN JUST hours THEN JUST (`third-year senior monthly salary with reinforcement` DIVIDED BY hours)
+    WHEN NOTHING    THEN NOTHING
 
 @ref akn:chp_1ב__sec_1_30__hc_3__para_5__subpara_d/p2
 GIVEN e IS A `substitute engagement of takanon §1.30`
@@ -256,24 +257,27 @@ DECIDE `entitled to the training increment` e IF
 
 §§ `1.30 שכרם של עובדי הוראה ממלאי מקום — 7 to 9`
 
+-- Adult education is not among clause 7's institutions either.
 @ref akn:chp_1ב__sec_1_30__hc_3__para_7 akn:chp_1ב__sec_1_30__hc_3__para_7/p2 akn:chp_1ב__sec_1_30__hc_3__para_7/p3
 GIVEN k IS A `kind of institution of takanon §1.30`
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `vacation money rate` k IS
     CONSIDER k
-    WHEN `a kindergarten in takanon §1.30`                              THEN 0.20
-    WHEN `an elementary school in takanon §1.30`                        THEN 0.20
-    WHEN `a secondary school, middle school included`  THEN 0.24
-    WHEN `a teacher-training institution in takanon §1.30`              THEN 0.24
+    WHEN `a kindergarten in takanon §1.30`                              THEN JUST 0.20
+    WHEN `an elementary school in takanon §1.30`                        THEN JUST 0.20
+    WHEN `a secondary school, middle school included`  THEN JUST 0.24
+    WHEN `a teacher-training institution in takanon §1.30`              THEN JUST 0.24
     -- classes 13-14 are paid as a teacher-training institution (clause 5(d)),
     -- and both readings of them give 24%
-    WHEN `classes 13 and 14`                           THEN 0.24
-    OTHERWISE 0
+    WHEN `classes 13 and 14`                           THEN JUST 0.24
+    OTHERWISE NOTHING
 
 GIVEN e IS A `substitute engagement of takanon §1.30`, `pay for the engagement` IS A NUMBER
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `vacation money at the end of the engagement` e `pay for the engagement` IS
-    `pay for the engagement` TIMES `vacation money rate` (e's `institution`)
+    CONSIDER `vacation money rate` (e's `institution`)
+    WHEN JUST share THEN JUST (`pay for the engagement` TIMES share)
+    WHEN NOTHING    THEN NOTHING
 
 -- The Annual Leave Law (imported), §§4 and 15: a wage-earner who worked
 -- fewer than 75 consecutive days is not given §3's days but a leave payment
@@ -283,7 +287,7 @@ DECIDE `vacation money at the end of the engagement` e `pay for the engagement` 
 -- names: above the floor. (Adult education it does not name; there the
 -- law's 4% applies directly.)
 `clause 7's vacation money meets section 15 of the Annual Leave Law` MEANS
-    all (GIVEN k YIELD `vacation money rate` k AT LEAST `the least share of the wage section 15 pays for the leave`)
+    all (GIVEN k YIELD fromMaybe 0 (`vacation money rate` k) AT LEAST `the least share of the wage section 15 pays for the leave`)
         (LIST `a kindergarten in takanon §1.30`, `an elementary school in takanon §1.30`, `a secondary school, middle school included`,
               `a teacher-training institution in takanon §1.30`, `classes 13 and 14`)
 #ASSERT `clause 7's vacation money meets section 15 of the Annual Leave Law`
@@ -351,7 +355,7 @@ DECIDE `pay of takanon §1.30's outside substitute for` `own hourly rate` d IS
     PLUS ((max 0 (d MINUS 51)) TIMES 2 TIMES `own hourly rate`)
     WHERE
         `first days` MEANS min d 51
-        `paid at the fixed rate` MEANS `first days` TIMES 2 TIMES (`the clause 5 hourly rate` (`an outside elementary substitute of takanon §1.30 for` d) 12000)
+        `paid at the fixed rate` MEANS `first days` TIMES 2 TIMES fromMaybe 0 (`the clause 5 hourly rate` (`an outside elementary substitute of takanon §1.30 for` d) 12000)
 
 #ASSERT `pay of takanon §1.30's outside substitute for` 80 51 EQUALS 10200
 #ASSERT `pay of takanon §1.30's outside substitute for` 80 52 EQUALS 8320
@@ -516,10 +520,14 @@ DECIDE `how the substitute is paid, a sabbatical teacher included` e `called to 
 
 -- Worked examples. The 12,000 monthly salary is a placeholder for the
 -- salary table's third-year senior figure.
-#ASSERT `the clause 5 hourly rate` `a 30-day outside substitute paid at the fixed rate` 12000 EQUALS 100
+#ASSERT `the clause 5 hourly rate` `a 30-day outside substitute paid at the fixed rate` 12000 EQUALS JUST 100
 #ASSERT `how the substitute is paid` `a 30-day outside substitute paid at the fixed rate` EQUALS `the fixed hourly rate of clause 5`
 #ASSERT NOT `entitled to the training increment` `a 30-day outside substitute paid at the fixed rate`
-#ASSERT `vacation money at the end of the engagement` `a 30-day outside substitute paid at the fixed rate` 10000 EQUALS 2000
+#ASSERT `vacation money at the end of the engagement` `a 30-day outside substitute paid at the fixed rate` 10000 EQUALS JUST 2000
+-- A substitute in adult education: clauses 5 and 7 name neither a rate nor
+-- vacation money.
+#ASSERT `hourly divisor` `adult education` EQUALS NOTHING
+#ASSERT `vacation money rate` `adult education` EQUALS NOTHING
 #ASSERT `holiday pay` FALSE TRUE 3 5 EQUALS `employed by the hour until the holiday ends`
 #ASSERT `entitled to full seniority` (`substitute year` 4 0.2 0 0 380 `an elementary school in takanon §1.30`)
 #ASSERT `calendar days spanned` 51 5 EQUALS 71
