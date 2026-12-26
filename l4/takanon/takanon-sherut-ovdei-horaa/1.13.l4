@@ -47,8 +47,8 @@ DECLARE `mother-teacher year` HAS
     `is married now` IS A BOOLEAN
     `is a foster parent approved by the Welfare Minister's delegate` IS A BOOLEAN
     `children`                     IS A LIST OF `child`
-    `the other parent is also a teaching employee` IS A BOOLEAN
-    `the couple chose this parent` IS A BOOLEAN
+    `the other parent is also a teaching employee` IS A BOOLEAN @desc asked only for a foster child (section 1.13.1, a foster parent's fourth condition)
+    `the couple chose this parent` IS A BOOLEAN @desc only for a foster child whose parents both teach
     `hours with each owner`        IS A LIST OF `hours with an owner`
     `works at the employer's demand` IS A BOOLEAN @desc section 1.13.1, the clause of 1.9.93
     `asked by the Ministry to work beyond a position` IS A BOOLEAN @desc section 1.13.1, last paragraph
@@ -62,7 +62,12 @@ DECLARE `mother-teacher year` HAS
 -- Equal Opportunities Law (convention instruments.equal-pay-teaching).
 --
 -- §1.13.1 ¶3 and §1.13.8: a child up to 14 includes an adopted child and a
--- stepchild; a foster child counts on §1.13.1 ¶5–8's three conditions.
+-- stepchild; a foster child counts on the four conditions ¶5 sets a foster
+-- parent, all together (¶6–9). The last, that where both parents teach only
+-- the one they choose has the right, is one of the four: a mother of a child
+-- of her own whose spouse also teaches has nothing to choose, since the
+-- father has no right of his own.
+@ref akn:chp_1א___sec_1_13__ssec_1_13/p9
 @ref akn:chp_1א___sec_1_13__ssec_1_13/p3 akn:chp_1א___sec_1_13__ssec_1_13/p19 akn:chp_1א___sec_1_13__ssec_1_13/p5 akn:chp_1א___sec_1_13__ssec_1_13/p6 akn:chp_1א___sec_1_13__ssec_1_13/p7 akn:chp_1א___sec_1_13__ssec_1_13/p8
 GIVEN y IS A `mother-teacher year`, c IS A `child`
 GIVETH A BOOLEAN
@@ -72,6 +77,7 @@ DECIDE `is a child of the employee for section 1.13` y c IF
             y's `is a foster parent approved by the Welfare Minister's delegate`
         AND c's `age when taken into foster care` LESS THAN 10
         AND c's `months in foster care` AT LEAST 6
+        AND ((NOT y's `the other parent is also a teaching employee`) OR y's `the couple chose this parent`)
     OTHERWISE TRUE
 
 -- §1.13.2: a child who turns 14 after 1 September still counts for the rest
@@ -88,8 +94,7 @@ DECIDE `is a child up to 14 this year` c IF
 -- ended, so custody, not remarriage, is the condition.
 -- A foster parent is included as to the foster child (¶5–8), not through
 -- children of his own.
--- §1.13.1 ¶9: where both parents teach, only the one they choose.
-@ref akn:chp_1א___sec_1_13__ssec_1_13/p1 akn:chp_1א___sec_1_13__ssec_1_13/p4 akn:chp_1א___sec_1_13__ssec_1_13/p9
+@ref akn:chp_1א___sec_1_13__ssec_1_13/p1 akn:chp_1א___sec_1_13__ssec_1_13/p4
 GIVEN y IS A `mother-teacher year`
 GIVETH A BOOLEAN
 DECIDE `is a mother-teacher` y IF
@@ -101,7 +106,6 @@ DECIDE `is a mother-teacher` y IF
                           AND NOT c's `relation to the employee` EQUALS `foster child`)
                      OR  c's `relation to the employee` EQUALS `foster child`))
             (y's `children`)
-    AND ((NOT y's `the other parent is also a teaching employee`) OR y's `the couple chose this parent`)
 
 §§ `1.13.6–1.13.9 The hours that count toward 79%`
 
@@ -570,20 +574,22 @@ DECIDE `a checked child` r sept now IS
                     (LIST sept, sept PLUS 1))
             (range 0 16)
 
--- §1.13.1 ¶5–8 over every age at fostering and every length of it, by an
--- approved foster parent and by one who is not: a foster child counts
--- exactly on all three conditions; any other child always counts.
-GIVEN approved IS A BOOLEAN
+-- §1.13.1 ¶5–9 over every age at fostering and every length of it, by an
+-- approved foster parent and by one who is not, with the other parent
+-- teaching or not and chosen or not: a foster child counts exactly on all
+-- four conditions; any other child always counts, whatever the other parent
+-- does.
+GIVEN approved IS A BOOLEAN, both IS A BOOLEAN, chosen IS A BOOLEAN
 GIVETH A `mother-teacher year`
-DECIDE `a parent's year` approved IS
+DECIDE `a parent's year` approved both chosen IS
     `mother-teacher year` WITH
         `is a woman teaching employee or instructor`                                 IS TRUE
         `has custody of his children under a divorce agreement or judgment`          IS FALSE
         `is married now`                                                             IS FALSE
         `is a foster parent approved by the Welfare Minister's delegate`             IS approved
         `children`                                                                   IS EMPTY
-        `the other parent is also a teaching employee`                               IS FALSE
-        `the couple chose this parent`                                               IS FALSE
+        `the other parent is also a teaching employee`                               IS both
+        `the couple chose this parent`                                               IS chosen
         `hours with each owner`                                                      IS EMPTY
         `works at the employer's demand`                                             IS TRUE
         `asked by the Ministry to work beyond a position`                            IS FALSE
@@ -603,13 +609,18 @@ DECIDE `a foster child taken at` age `for` months IS
 #ASSERT all (GIVEN approved YIELD
                 all (GIVEN age YIELD
                         all (GIVEN months YIELD
-                                `is a child of the employee for section 1.13` (`a parent's year` approved) (`a foster child taken at` age `for` months)
-                                EQUALS (approved AND age LESS THAN 10 AND months AT LEAST 6))
+                                all (GIVEN both YIELD
+                                        all (GIVEN chosen YIELD
+                                                `is a child of the employee for section 1.13` (`a parent's year` approved both chosen) (`a foster child taken at` age `for` months)
+                                                EQUALS (approved AND age LESS THAN 10 AND months AT LEAST 6 AND ((NOT both) OR chosen)))
+                                            (LIST TRUE, FALSE))
+                                    (LIST TRUE, FALSE))
                             (range 0 12))
                     (range 0 12))
             (LIST TRUE, FALSE)
 #ASSERT all (GIVEN r YIELD
-                `is a child of the employee for section 1.13` (`a parent's year` FALSE) (`a checked child` r 5 5))
+                    `is a child of the employee for section 1.13` (`a parent's year` FALSE FALSE FALSE) (`a checked child` r 5 5)
+                AND `is a child of the employee for section 1.13` (`a parent's year` FALSE TRUE FALSE) (`a checked child` r 5 5))
             (LIST `own child`, `adopted child`, `stepchild`)
 
 -- Two owners over the grid of shares, without guidance.
