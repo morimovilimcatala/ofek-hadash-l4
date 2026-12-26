@@ -628,6 +628,7 @@ DECLARE `year of work` HAS
     `teaching position fraction`           IS A NUMBER  @desc the share of a position taught, hours in all institutions added together (1.29.3.1(5))
     `months in instruction or other work`  IS A NUMBER  @desc full months of paid instruction or other qualifying work, after 18
     `other work position fraction`         IS A NUMBER
+    `the other work asks only a third of a position` IS A BOOLEAN @desc the other work is instructing teachers or supervising by the Ministry's appointment (item 20), or work abroad for Amia or Eitan on unpaid leave (item 48(א)): those items ask a third of a position, not half
     `months of paid sick leave`            IS A NUMBER  @desc the sick-day fund's grants included
     `months of maternity or accident leave paid by National Insurance` IS A NUMBER
     `months of reserve duty`               IS A NUMBER
@@ -666,6 +667,7 @@ DECIDE `seniority for the increment in month` `seniority on 1 September` m IS
             `teaching position fraction`          IS 1
             `months in instruction or other work` IS 0
             `other work position fraction`        IS 0
+            `the other work asks only a third of a position` IS FALSE
             `months of paid sick leave`           IS 0
             `months of maternity or accident leave paid by National Insurance` IS 2
             `months of reserve duty`              IS 0
@@ -695,15 +697,18 @@ DECIDE `the year is left out under (3)` y IF
 -- 1.29.3.2's opening: paid work in one school year, 6 months at least, at
 -- a third of a position in teaching, or at half in instruction or other
 -- work; and each criterion stands alone, never combined in one year. The
--- absences (3) counts as work are counted with teaching.
+-- absences (3) counts as work are counted with either: (3) speaks of every
+-- teaching employee, an instructor included. Items 20 and 48(א) ask only a
+-- third of a position of the work they name.
 @ref akn:chp_1ב__sec_1_29__ssec_1_29_3_2/p1 akn:chp_1ב__sec_1_29__ssec_1_29_3_2/p2
 GIVEN y IS A `year of work`
 GIVETH A BOOLEAN
 DECIDE `the year meets the work conditions` y IF
         (`months counted as work` y MINUS y's `months in instruction or other work` AT LEAST 6
          AND y's `teaching position fraction` AT LEAST 1/3)
-    OR  (y's `months in instruction or other work` AT LEAST 6
-         AND y's `other work position fraction` AT LEAST 1/2)
+    OR  (`months counted as work` y MINUS y's `months teaching` AT LEAST 6
+         AND y's `other work position fraction` AT LEAST
+                (IF y's `the other work asks only a third of a position` THEN 1/3 ELSE 1/2))
 
 -- (9). F-1.29-c: (3) counts paid sick leave as work, and (9) denies
 -- seniority to one who "receives salary without working at all"; a year
@@ -722,6 +727,7 @@ DECIDE `barred by (9)` y IF
         `teaching position fraction`          IS 1
         `months in instruction or other work` IS 0
         `other work position fraction`       IS 0
+        `the other work asks only a third of a position` IS FALSE
         `months of paid sick leave`           IS 10
         `months of maternity or accident leave paid by National Insurance` IS 0
         `months of reserve duty`              IS 0
@@ -2806,6 +2812,7 @@ DECIDE `a checked year of work` teaching tf other of sick IS
         `teaching position fraction`          IS tf
         `months in instruction or other work` IS other
         `other work position fraction`        IS of
+        `the other work asks only a third of a position` IS FALSE
         `months of paid sick leave`           IS sick
         `months of maternity or accident leave paid by National Insurance` IS 0
         `months of reserve duty`              IS 0
@@ -2823,7 +2830,7 @@ DECIDE `a year qualifies only by one criterion alone at` teaching other sick IF
             all (GIVEN of YIELD
                     (NOT `the year qualifies` (`a checked year of work` teaching tf other of sick))
                     OR (teaching PLUS sick AT LEAST 6 AND tf AT LEAST 1/3)
-                    OR (other AT LEAST 6 AND of AT LEAST 1/2))
+                    OR (other PLUS sick AT LEAST 6 AND of AT LEAST 1/2))
                 `the fractions checked of takanon §1.29`)
         `the fractions checked of takanon §1.29`
 
@@ -2833,6 +2840,26 @@ DECIDE `a year qualifies only by one criterion alone at` teaching other sick IF
                     `the months checked of takanon §1.29`)
             `the months checked of takanon §1.29`
 #ASSERT NOT `the year qualifies` (`a checked year of work` 3 1 3 1 0)
+-- An instructor at half a position, four months of work and three of paid
+-- sick leave: (3) counts the leave for them as for a teacher.
+#ASSERT `the year qualifies` (`a checked year of work` 0 0 4 0.5 3)
+-- Item 20: a teachers' instructor or a supervisor at a third of a position
+-- earns the year; other instruction at a third does not.
+`a teachers' instructor at a third of a position` MEANS
+    `year of work` WITH
+        `months teaching`                     IS 0
+        `teaching position fraction`          IS 0
+        `months in instruction or other work` IS 10
+        `other work position fraction`        IS 1/3
+        `the other work asks only a third of a position` IS TRUE
+        `months of paid sick leave`           IS 0
+        `months of maternity or accident leave paid by National Insurance` IS 0
+        `months of reserve duty`              IS 0
+        `suspended for legal proceedings`     IS FALSE
+        `paid without working at all`         IS FALSE
+        `the Ofek Hadash internship year`     IS FALSE
+#ASSERT `the year qualifies` `a teachers' instructor at a third of a position`
+#ASSERT NOT `the year qualifies` (`a checked year of work` 0 0 10 (1/3) 0)
 
 -- Seniority on 1 September: never above 36, and one more qualifying year
 -- never lowers it.
