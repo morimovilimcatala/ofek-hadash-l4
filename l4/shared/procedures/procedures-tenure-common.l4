@@ -18,6 +18,7 @@ IMPORT `takanon-1-28`
 IMPORT `takanon-3-4`
 IMPORT `takanon-5-4`
 IMPORT `terms`
+IMPORT `procedures-years-common`
 
 § `נוהלי הקליטה והשיבוץ — היקף משרה מינימלי, תקופת ניסיון וקביעות`
 
@@ -27,19 +28,22 @@ IMPORT `terms`
 -- an intern, an existing teacher and a teacher in special education. The
 -- edition of תשפ"ד, the year of the 70% floor, is not in the corpus.
 GIVEN `the school year begins in` IS A NUMBER
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `least position of a new teacher by the staffing procedures` `the school year begins in` IS
-    IF `the school year begins in` AT LEAST 2024 THEN 80% ELSE 50%
+    BRANCH
+        IF NOT `the corpus holds the staffing procedure of` `the school year begins in` THEN NOTHING
+        IF `the school year begins in` AT LEAST 2024 THEN JUST (80%)
+        OTHERWISE JUST (50%)
 
 `least position of any other teacher by the staffing procedures` MEANS 1/3
 
 GIVEN y IS A NUMBER
 GIVETH A BOOLEAN
 DECIDE `the new teacher's floor is the agreement's in the year` y IF
-    `least position of a new teacher by the staffing procedures` y EQUALS `the position §27(ג) is below` (DATE_FROM_DMY 1 9 y)
+    `least position of a new teacher by the staffing procedures` y EQUALS JUST (`the position §27(ג) is below` (DATE_FROM_DMY 1 9 y))
 
 `the new teacher's floor to תשפ"ג is the agreement's` MEANS
-    all (GIVEN y YIELD `the new teacher's floor is the agreement's in the year` y) (range 2015 2022)
+    all (GIVEN y YIELD `the new teacher's floor is the agreement's in the year` y) (LIST 2015, 2018, 2019, 2020, 2021, 2022)
 
 `the new teacher's floor from תשפ"ה is the agreement's` MEANS
     all (GIVEN y YIELD `the new teacher's floor is the agreement's in the year` y) (range 2024 2026)
@@ -72,9 +76,12 @@ DECIDE `a teacher placed in a part position` k p IS
 -- MMS-985). The letter gives the third year to teachers who start work from
 -- 1.9.2023; the editions print it with no such limit.
 GIVEN `the school year begins in` IS A NUMBER
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `trial years before tenure by the staffing procedures` `the school year begins in` IS
-    IF `the school year begins in` AT LEAST 2024 THEN 3 ELSE 2
+    BRANCH
+        IF NOT `the corpus holds the staffing procedure of` `the school year begins in` THEN NOTHING
+        IF `the school year begins in` AT LEAST 2024 THEN JUST 3
+        OTHERWISE JUST 2
 
 `the source of the third trial year` MEANS
     `outside the corpus` "מכתב שרת החינוך ומנכ\"לית המשרד מיום 21.10.2022, עיקרי הסכם השכר החדש, פרק ג, סעיף 3"
@@ -87,13 +94,14 @@ DECIDE `trial years before tenure by the staffing procedures` `the school year b
 -- for any other new teacher.
 GIVEN `the school year begins in` IS A NUMBER, `the trial year` IS A NUMBER
       `an intern or a new special-education teacher` IS A BOOLEAN
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `least position in a trial year by the staffing procedures` `the school year begins in` `the trial year` `an intern or a new special-education teacher` IS
     BRANCH
+        IF NOT `the corpus holds the staffing procedure of` `the school year begins in` THEN NOTHING
         IF     `the trial year` EQUALS 1
-           AND `the school year begins in` AT LEAST 2019 THEN 1/3
+           AND `the school year begins in` AT LEAST 2019 THEN JUST (1/3)
         IF     `an intern or a new special-education teacher`
-           AND (`the trial year` EQUALS 1 OR `the school year begins in` AT MOST 2015) THEN `least position of any other teacher by the staffing procedures`
+           AND (`the trial year` EQUALS 1 OR `the school year begins in` AT MOST 2015) THEN JUST `least position of any other teacher by the staffing procedures`
         OTHERWISE `least position of a new teacher by the staffing procedures` `the school year begins in`
 
 -- A year counts with six full months of work, without the summer; in a
@@ -105,18 +113,21 @@ GIVEN `the school year begins in` IS A NUMBER
       `full months of work` IS A NUMBER
       `days beyond them` IS A NUMBER
       p IS A NUMBER @desc the position fraction
-GIVETH A BOOLEAN
-DECIDE `counts as a trial year by the staffing procedures` `the school year begins in` `the trial year` `an intern or a new special-education teacher` `in a junior high` `full months of work` `days beyond them` p IF
-        p AT LEAST `least position in a trial year by the staffing procedures` `the school year begins in` `the trial year` `an intern or a new special-education teacher`
-    AND (   `full months of work` AT LEAST 6
-         OR (    `in a junior high`
-             AND `full months of work` EQUALS 5
-             AND `days beyond them` AT LEAST 20))
+GIVETH A MAYBE BOOLEAN
+DECIDE `counts as a trial year by the staffing procedures` `the school year begins in` `the trial year` `an intern or a new special-education teacher` `in a junior high` `full months of work` `days beyond them` p IS
+    CONSIDER `least position in a trial year by the staffing procedures` `the school year begins in` `the trial year` `an intern or a new special-education teacher`
+    WHEN NOTHING THEN NOTHING
+    WHEN JUST least THEN
+        JUST (    p AT LEAST least
+              AND (   `full months of work` AT LEAST 6
+                   OR (    `in a junior high`
+                       AND `full months of work` EQUALS 5
+                       AND `days beyond them` AT LEAST 20)))
 
 `the staffing procedures to תשפ"ג ask the takanon's two trial years` MEANS
     all (GIVEN y YIELD
-                `trial years before tenure by the staffing procedures` y EQUALS `years of probation of a certified teacher` 0
-            AND `trial years before tenure by the staffing procedures` y EQUALS `work years of the trial before any extension` `a certified junior-high trial`)
+                `trial years before tenure by the staffing procedures` y EQUALS JUST (`years of probation of a certified teacher` 0)
+            AND `trial years before tenure by the staffing procedures` y EQUALS JUST (`work years of the trial before any extension` `a certified junior-high trial`))
         (range 2018 2022)
 
 `a certified junior-high trial` MEANS
@@ -129,8 +140,10 @@ DECIDE `counts as a trial year by the staffing procedures` `the school year begi
 -- 40% in the second year has a trial year by it and none by the procedures.
 `the staffing procedures ask more of a second trial year than the takanon` MEANS
     all (GIVEN y YIELD
-            `least position in a trial year by the staffing procedures` y 2 FALSE GREATER THAN `least position fraction for a year of probation`)
-        (range 2018 2026)
+            CONSIDER `least position in a trial year by the staffing procedures` y 2 FALSE
+            WHEN NOTHING THEN FALSE
+            WHEN JUST least THEN least GREATER THAN `least position fraction for a year of probation`)
+        `the school years with a staffing procedure in the corpus`
 
 -- The same step in a junior high, by the takanon's own rule of what counts as
 -- a work year: six months at 40%.
@@ -141,12 +154,12 @@ DECIDE `counts as a trial year by the staffing procedures` `the school year begi
                 `position fraction during them`     IS 0.4
                 `days worked in the school year`    IS 0
                 `position fraction during the days` IS 0)
-    AND all (GIVEN y YIELD NOT `counts as a trial year by the staffing procedures` y 2 FALSE TRUE 6 0 0.4) (range 2018 2026)
-    AND all (GIVEN y YIELD `counts as a trial year by the staffing procedures` y 1 TRUE TRUE 5 20 0.4) (range 2018 2026)
+    AND all (GIVEN y YIELD `counts as a trial year by the staffing procedures` y 2 FALSE TRUE 6 0 0.4 EQUALS JUST FALSE) `the school years with a staffing procedure in the corpus`
+    AND all (GIVEN y YIELD `counts as a trial year by the staffing procedures` y 1 TRUE TRUE 5 20 0.4 EQUALS JUST TRUE) `the school years with a staffing procedure in the corpus`
 
 `the staffing procedures from תשפ"ה ask a third trial year` MEANS
-        `trial years before tenure by the staffing procedures` 2024 GREATER THAN `years of probation of a certified teacher` 0
-    AND `trial years before tenure by the staffing procedures` 2024 GREATER THAN `work years of the trial before any extension` `a certified junior-high trial`
+        `trial years before tenure by the staffing procedures` 2024 EQUALS JUST (`years of probation of a certified teacher` 0 PLUS 1)
+    AND `trial years before tenure by the staffing procedures` 2024 EQUALS JUST (`work years of the trial before any extension` `a certified junior-high trial` PLUS 1)
 
 -- Which governs: "נהלי משרד החינוך" are among the sources the takanon's
 -- introduction puts above it (F-terms-a reads them so whatever their date).
@@ -160,11 +173,24 @@ DECIDE `counts as a trial year by the staffing procedures` `the school year begi
 -- The position tenure is given for is the one of its first day, and from
 -- תשפ"א "לא יותר ממשרה מלאה אחת"; the editions before print no cap.
 GIVEN `the school year begins in` IS A NUMBER, `position on the first day` IS A NUMBER
-GIVETH A NUMBER
+GIVETH A MAYBE NUMBER
 DECIDE `the position of tenure by the staffing procedures` `the school year begins in` `position on the first day` IS
-    IF `the school year begins in` AT LEAST 2020
-    THEN min 1 `position on the first day`
-    ELSE `position on the first day`
+    BRANCH
+        IF NOT `the corpus holds the staffing procedure of` `the school year begins in` THEN NOTHING
+        IF `the school year begins in` AT LEAST 2020 THEN JUST (min 1 `position on the first day`)
+        OTHERWISE JUST `position on the first day`
+
+-- תשע"ז, תשע"ח and תשפ"ד: no edition, no answer. In תשפ"ד the agreement's own
+-- floor for a new teacher is 70%, neither neighbour's figure.
+`the rules on tenure say nothing of a year with no edition` MEANS
+        all (GIVEN y YIELD
+                    `least position of a new teacher by the staffing procedures` y EQUALS NOTHING
+                AND `trial years before tenure by the staffing procedures` y EQUALS NOTHING
+                AND `counts as a trial year by the staffing procedures` y 2 FALSE FALSE 6 0 1 EQUALS NOTHING
+                AND `the position of tenure by the staffing procedures` y 1 EQUALS NOTHING)
+            (LIST 2016, 2017, 2023)
+    AND `the position §27(ג) is below` (DATE_FROM_DMY 1 9 2023) EQUALS 70%
+#ASSERT `the rules on tenure say nothing of a year with no edition`
 
 §§ `בלי תואר ותעודת הוראה`
 
@@ -200,7 +226,7 @@ DECIDE `days from 1 September to the last notice of an extended trial` `in a jun
 `the last day for the notice is the takanon's` MEANS
     all (GIVEN y YIELD
             `days from 1 September to the last notice of an extended trial` FALSE y EQUALS `the last day for notices and warnings` y)
-        (range 2018 2026)
+        (LIST 2018, 2019, 2020, 2021, 2022, 2024, 2025, 2026)
 
 §§ `הקטנת משרתו של עובד הוראה קבוע`
 
