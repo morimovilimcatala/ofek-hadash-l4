@@ -1,6 +1,9 @@
 -- What the staffing procedures say of the least position a teacher may be
 -- placed in, of the trial years before tenure, and of the letter that
 -- extends them (MMS-949), in one wording across the editions that have each.
+-- And of a cut in a tenured teacher's position, set beside the takanon's
+-- §1.28, and the evaluation for a promotion, which is §4 of the agreement of
+-- 30.9.2016.
 -- Set against what sets them, imported: the base agreement's §27, §26 of the
 -- agreement of 19.10.2022, which raises its floor, and the takanon's §§3.4
 -- (primary) and 5.4 (junior high), which the Ministry's own newer procedures
@@ -9,7 +12,9 @@
 IMPORT prelude
 IMPORT `vocabulary`
 IMPORT `base-agreement-27`
+IMPORT `2016-09-30_ofek-hadash_september-2016-agreement`
 IMPORT `2022-10-19_ofek-hadash_wage-agreement`
+IMPORT `takanon-1-28`
 IMPORT `takanon-3-4`
 IMPORT `takanon-5-4`
 IMPORT `terms`
@@ -188,3 +193,75 @@ DECIDE `days from 1 September to the last notice of an extended trial` `in a jun
     all (GIVEN y YIELD
             `days from 1 September to the last notice of an extended trial` FALSE y EQUALS `the last day for notices and warnings` y)
         (range 2018 2026)
+
+§§ `הקטנת משרתו של עובד הוראה קבוע`
+
+-- The position of tenure is owed to a tenured teacher each year, and as a
+-- rule is not cut. To תשפ"א a cut is made "בדרך המותרת לכך", the teacher's
+-- request being the example; from תשפ"ב only on the teacher's own written
+-- request. In every edition only the HR officer for teaching approves it.
+DECLARE `cut in a tenured teacher's position` HAS
+    `the teacher asked for it in writing`         IS A BOOLEAN
+    `it is made in another permitted way`         IS A BOOLEAN
+    `the HR officer for teaching approved it`     IS A BOOLEAN
+
+GIVEN c IS A `cut in a tenured teacher's position`, `the school year begins in` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the staffing procedures allow the cut` c `the school year begins in` IF
+        c's `the HR officer for teaching approved it`
+    AND (   c's `the teacher asked for it in writing`
+         OR (    `the school year begins in` AT MOST 2020
+             AND c's `it is made in another permitted way`))
+
+`a cut the teacher did not ask for` MEANS
+    `cut in a tenured teacher's position` WITH
+        `the teacher asked for it in writing`     IS FALSE
+        `it is made in another permitted way`     IS FALSE
+        `the HR officer for teaching approved it` IS TRUE
+
+`a cut the teacher asked for in writing` MEANS
+    `cut in a tenured teacher's position` WITH
+        `the teacher asked for it in writing`     IS TRUE
+        `it is made in another permitted way`     IS FALSE
+        `the HR officer for teaching approved it` IS TRUE
+
+-- The takanon (§1.28.2.1ו) has a teacher placed on too few hours appeal
+-- within two weeks of the first reduced salary, and completes the hours of a
+-- later appeal only from its day. It does not say when a cut is allowed, so
+-- the two stand together: a cut the procedure does not allow is one to
+-- appeal, and the takanon's day decides from when the hours are completed.
+`a late appeal against a cut the procedures bar is completed from its own day` MEANS
+        NOT `the staffing procedures allow the cut` `a cut the teacher did not ask for` 2026
+    AND `hours are completed from day` 14 0 44 EQUALS 0
+    AND `hours are completed from day` 15 0 45 EQUALS 45
+
+-- The short route: a tenured teacher, the same school, the position owed.
+GIVEN `is tenured` IS A BOOLEAN, `the school is unchanged` IS A BOOLEAN, `the position placed` IS A NUMBER, `the position owed` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the staffing procedures approve the placement without the supervisor and the HR officer` `is tenured` `the school is unchanged` `the position placed` `the position owed` IF
+        `is tenured`
+    AND `the school is unchanged`
+    AND `the position placed` EQUALS `the position owed`
+#ASSERT `a late appeal against a cut the procedures bar is completed from its own day`
+
+§§ `הערכה לצורך קידום בדרגה`
+
+-- A formative evaluation is needed for a promotion to every grade, and no
+-- score or quota comes into it. The principals are asked to finish by June
+-- to תשפ"ב and by 30 May from תשפ"ג: an instruction to them, on which no
+-- right of the teacher turns.
+GIVEN `a formative evaluation was made` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `the evaluation the staffing procedures ask for a promotion is there` `a formative evaluation was made` IF
+    `a formative evaluation was made`
+
+-- §4(ו) of the agreement of 30.9.2016 asks the same of grades 2 to 9 from
+-- 1.9.2017, the year before the first edition that says so.
+`the evaluation for a promotion is the agreement's` MEANS
+    all (GIVEN g YIELD
+            all (GIVEN `a formative evaluation was made` YIELD
+                    `the evaluation the staffing procedures ask for a promotion is there` `a formative evaluation was made`
+                        EQUALS `meets the conditions for the next grade under §4 of the September 2016 agreement` (`a teacher from 1.9.2016 in grade` g 60 TRUE `a formative evaluation was made`) (DATE_FROM_DMY 1 9 2018))
+                `both booleans`)
+        (range 1 8)
+#ASSERT `the evaluation for a promotion is the agreement's`
