@@ -59,6 +59,11 @@ class Roots(unittest.TestCase):
         for line in lines:
             self.assertEqual(len(line.split(" | ")), 5, line)
             self.assertGreater(int(line.split(" | ")[4]), 0, f"a resolution that settles no case: {line}")
+        # an instrument is named by its title, never by its module: the
+        # staffing procedures' were not in the list the names come from
+        names = modules.wanted()[0]
+        shown = {x for line in lines for f in line.split(" | ")[1:3] for x in f.split(" · ")}
+        self.assertEqual(sorted(x for x in shown if x in names), [])
 
     @unittest.skipUnless((SITE / "root.html").exists(), "run `make site` first")
     def test_every_root_has_its_page_and_the_root_shows_every_resolution(self):
