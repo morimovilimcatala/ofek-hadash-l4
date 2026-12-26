@@ -1,0 +1,108 @@
+-- What the staffing procedures of תשע"ט, תש"ף and תשפ"א say of a new
+-- teacher's mentor and of instructors (מדריכים), beside the instruments that
+-- set them (MMS-949): the takanon's §3.21 and the agreement of 9.11.2016.
+
+IMPORT prelude
+IMPORT parties
+IMPORT `takanon-3-21`
+IMPORT `2016-11-09_ofek-hadash_madrichim-reform`
+
+§ `נוהלי הקליטה והשיבוץ — מורה חונך ומדריכים`
+
+§§ `מי יכול לשמש מורה חונך`
+
+DECLARE `where the mentor works` IS ONE OF
+    `on the staff of the intern's school`
+    `in a kindergarten in the intern's locality`
+    `anywhere else`
+
+DECLARE `post the mentor holds` IS ONE OF
+    `a teacher's or a kindergarten teacher's post`
+    `a principal's, a first deputy's, an instructor's or a kindergarten supervisor's post`
+
+-- A mentor of an intern in a school is a teacher on that school's staff; of
+-- an intern in a kindergarten, a kindergarten teacher in the same locality.
+-- A principal, a first deputy, an instructor and a kindergarten supervisor do
+-- not mentor.
+GIVEN s IS A `setting of the internship`, w IS A `where the mentor works`, p IS A `post the mentor holds`
+GIVETH A BOOLEAN
+DECIDE `may mentor an intern by the staffing procedures` s w p IF
+        p EQUALS `a teacher's or a kindergarten teacher's post`
+    AND w EQUALS (IF s EQUALS `a kindergarten in takanon §3.21`
+                  THEN `in a kindergarten in the intern's locality`
+                  ELSE `on the staff of the intern's school`)
+
+-- The placement system takes for an intern who needs a mentor one placed for
+-- three months at least, in a third of a position at least.
+GIVEN `months placed` IS A NUMBER, `position placed` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the system asks a mentor for the intern` `months placed` `position placed` IF
+        `months placed` AT LEAST 3
+    AND `position placed` AT LEAST 1/3
+
+DECLARE `mentor-procedure duty` IS ONE OF
+    `appoint a mentor as soon as the intern is placed`
+    `report the mentoring role by the month after it began`
+
+-- "באופן מיידי": sooner than the takanon's 3.5, a month from the placement at
+-- the latest. The report goes in "לכל המאוחר, בחודש העוקב".
+`the principal's duties on a mentor by the staffing procedures` MEANS
+    (PARTY `the school principal`
+     MUST  `appoint a mentor as soon as the intern is placed`)
+    RAND
+    (PARTY `the school principal`
+     MUST  `report the mentoring role by the month after it began`)
+
+-- Where the intern is the only teacher of the subject in the school (music,
+-- say), the takanon's 3.4 has the subject supervisor appoint an expert of the
+-- field from outside the school's staff. The procedures leave that mentor out.
+-- The card mentor-outside-staff-procedure.
+`the staffing procedures bar the mentor the takanon brings from outside` MEANS
+        `who appoints the mentor` `a school in takanon §3.21` TRUE EQUALS `the subject supervisor, from outside the school's staff`
+    AND NOT `may mentor an intern by the staffing procedures` `a school in takanon §3.21` `anywhere else` `a teacher's or a kindergarten teacher's post`
+
+`the mentor on the staff is the takanon's in every other school` MEANS
+        `who appoints the mentor` `a school in takanon §3.21` FALSE EQUALS `the principal of the intern's school`
+    AND `may mentor an intern by the staffing procedures` `a school in takanon §3.21` `on the staff of the intern's school` `a teacher's or a kindergarten teacher's post`
+
+#ASSERT `the staffing procedures bar the mentor the takanon brings from outside`
+#ASSERT `the mentor on the staff is the takanon's in every other school`
+
+§§ `שיוך מדריכים לרפורמה`
+
+-- An instructor in his first year, or after a break, goes on the reform of
+-- the place he taught in in May before the appointment: official education,
+-- Ofek Hadash; the upper division, Oz LaTmura; a college, the colleges'
+-- reform; none of them, the terms before the reforms. §§11–13 of the
+-- agreement of 9.11.2016. For one who taught in two of them the procedures
+-- print no rule; the agreement's own (Ofek Hadash first, then Oz) governs.
+GIVEN w IS A `guide's teaching in the determining month`
+GIVETH A MAYBE `terms a guide's base salary follows`
+DECIDE `the instructor's reform by the staffing procedures` w IS
+    BRANCH
+        IF     w's `in an institution in the State's service`
+           AND NOT w's `in an upper division`
+           AND NOT w's `in a college that trains teaching employees` THEN JUST `Ofek Hadash terms for the guide`
+        IF     w's `in an upper division`
+           AND NOT w's `in an institution in the State's service`
+           AND NOT w's `in a college that trains teaching employees` THEN JUST `Oz LaTmura terms for the guide`
+        IF     w's `in a college that trains teaching employees`
+           AND NOT w's `in an institution in the State's service`
+           AND NOT w's `in an upper division` THEN JUST `the colleges' terms for the guide`
+        IF NOT `a regular guide` w THEN JUST `the guides' terms before the agreement`
+        OTHERWISE NOTHING
+
+`the instructors' reform is the agreement's of 9.11.2016` MEANS
+    all (GIVEN w YIELD
+            `the instructor's reform by the staffing procedures` w EQUALS JUST (`the terms of a regular guide's base salary` w))
+        (LIST `a guide who taught in` TRUE FALSE FALSE FALSE FALSE,
+              `a guide who taught in` FALSE TRUE FALSE FALSE FALSE,
+              `a guide who taught in` FALSE FALSE TRUE FALSE FALSE,
+              `a guide who taught in` FALSE FALSE FALSE FALSE TRUE)
+
+`the procedures leave an instructor of two places to the agreement` MEANS
+        `the instructor's reform by the staffing procedures` (`a guide who taught in` TRUE TRUE FALSE FALSE FALSE) EQUALS NOTHING
+    AND `the terms of a regular guide's base salary` (`a guide who taught in` TRUE TRUE FALSE FALSE FALSE) EQUALS `Ofek Hadash terms for the guide`
+
+#ASSERT `the instructors' reform is the agreement's of 9.11.2016`
+#ASSERT `the procedures leave an instructor of two places to the agreement`

@@ -225,7 +225,7 @@ all the files to give one answer", and disagreements raised as errors.
   and a circular never speak to one case, and a difference between them is
   one of population, not a contradiction; it never out-ranks an agreement
   (`precedence.staffing-procedure`, a pick for the lawyer, MMS-948). The
-  procedures from תשפ"ב on are encoded whole, the older ones where they
+  procedures from תשפ"א on are encoded whole, the older ones where they
   overlap the other collections, and `tests/test_alignment.py`'s UNCITED
   holds how much of each of those is not encoded yet. The agreements' root holds one root
   per family of agreements, as the corpus groups them (MMS-548):

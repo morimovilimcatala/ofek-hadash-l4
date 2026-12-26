@@ -39,7 +39,6 @@ UNCITED = {
     "procedures/2015-04-29_moe_staffing-placement_tashav.xml": 248,
     "procedures/2018-05-06_moe_staffing-placement_tashat.xml": 471,
     "procedures/2019-05-12_moe_staffing-placement_tashaf.xml": 367,
-    "procedures/2020-05-26_moe_staffing-placement_tashpa.xml": 226,
 }
 
 
