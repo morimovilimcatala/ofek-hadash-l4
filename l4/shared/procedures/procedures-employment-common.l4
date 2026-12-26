@@ -1,0 +1,302 @@
+-- What the staffing procedures say of who may be employed and in what
+-- position (MMS-949), in the words the editions share: a vacant position and
+-- one that is not, the kinds of placement, the education asked of a teacher,
+-- the approvals a placement waits for, the hours that complete a position
+-- split between schools, a teacher of a six-year school, and which roles go
+-- with which. The agreements' own rules are imported: base agreement §7 (a
+-- certified and an academic teacher), §146 (an intern's two years), §149
+-- (the salary-consolidation agreement), §33א of 29.2.2012 (completion hours)
+-- and §19 of 19.10.2022 (a new teacher without a degree).
+
+IMPORT prelude
+IMPORT parties
+IMPORT `base-agreement-7`
+IMPORT `base-agreement-146`
+IMPORT `base-agreement-149`
+IMPORT vocabulary
+IMPORT `2012-02-29_ofek-hadash_amendment_hascam-hashlama`
+IMPORT `2022-10-19_ofek-hadash_wage-agreement`
+
+§ `נוהלי הקליטה והשיבוץ — מי מועסק ובאיזו משרה`
+
+§§ `משרה פנויה ומשרה שאינה פנויה`
+
+-- Vacant: hours of the institution's base standard are allotted to it, no
+-- other teacher holds it, and it is of the least extent at least.
+DECLARE `position to be filled` HAS
+    `its hours are in the institution's base standard`    IS A BOOLEAN
+    `another teaching employee holds it`                  IS A BOOLEAN @desc one on a sabbatical or on unpaid leave holds it still
+    `the share of a full position to be filled`           IS A NUMBER
+    `the least share asked of the teacher`                IS A NUMBER
+
+GIVEN p IS A `position to be filled`
+GIVETH A BOOLEAN
+DECIDE `a vacant position in the staffing procedures` p IF
+        p's `its hours are in the institution's base standard`
+    AND NOT p's `another teaching employee holds it`
+    AND p's `the share of a full position to be filled` AT LEAST p's `the least share asked of the teacher`
+
+-- Not vacant is all the rest: in place of a teacher on a sabbatical or on
+-- unpaid leave, and project hours outside the base standard.
+`a sabbatical's place and project hours are not vacant` MEANS
+        `a vacant position in the staffing procedures` (`position to be filled` WITH `its hours are in the institution's base standard` IS TRUE, `another teaching employee holds it` IS FALSE, `the share of a full position to be filled` IS 1/3, `the least share asked of the teacher` IS 1/3)
+    AND NOT `a vacant position in the staffing procedures` (`position to be filled` WITH `its hours are in the institution's base standard` IS TRUE, `another teaching employee holds it` IS TRUE, `the share of a full position to be filled` IS 1, `the least share asked of the teacher` IS 1/3)
+    AND NOT `a vacant position in the staffing procedures` (`position to be filled` WITH `its hours are in the institution's base standard` IS FALSE, `another teaching employee holds it` IS FALSE, `the share of a full position to be filled` IS 1, `the least share asked of the teacher` IS 1/3)
+
+DECLARE `kind of hours in the staffing procedures` IS ONE OF
+    `vacant hours`
+    `temporary additional hours`          @desc not vacant, a tenured teacher's, above the position the school owes him
+    `temporary hours`                     @desc not vacant, held by a teacher without tenure
+
+GIVEN `the hours are vacant` IS A BOOLEAN, `the teacher is tenured` IS A BOOLEAN
+GIVETH A `kind of hours in the staffing procedures`
+DECIDE `the kind of the hours placed` `the hours are vacant` `the teacher is tenured` IS
+    IF `the hours are vacant`
+    THEN `vacant hours`
+    ELSE IF `the teacher is tenured`
+         THEN `temporary additional hours`
+         ELSE `temporary hours`
+
+§§ `דרישות ההשכלה`
+
+-- Certified and academic as §7(ו) and §7(ד) of the base agreement define
+-- them, which the procedures quote; and an intern of its §§145–148.
+GIVEN qs IS A LIST OF `teaching qualification`
+      degree IS A MAYBE `degree institution`
+      `on an approved grade equivalent to an academic one` IS A BOOLEAN
+      `an intern of the agreement` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `meets the education the staffing procedures ask` qs degree `on an approved grade equivalent to an academic one` `an intern of the agreement` IF
+        `an intern of the agreement`
+    OR  (    `a certified teacher in base agreement §7` qs
+         AND `an academic teacher` degree `on an approved grade equivalent to an academic one`)
+
+-- An intern still in his studies counts as meeting it for two school years
+-- at most, and the system does not hold his placement back meanwhile.
+`school years the temporary education holds` MEANS 2
+
+GIVEN `school years since the first placement` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the temporary education still holds` `school years since the first placement` IF
+    `school years since the first placement` LESS THAN `school years the temporary education holds`
+
+`the temporary education is the agreement's two intern years` MEANS
+        `school years the temporary education holds` EQUALS `years an intern's pay may last at most`
+    AND all (GIVEN y YIELD `the temporary education still holds` y EQUALS `may still be paid as an intern` y)
+            (LIST 0, 1, 2, 3)
+
+-- The education rules quote the agreement's own: a university certificate
+-- and a recognised degree meet them, a certificate alone does not.
+`the education asked is the agreement's` MEANS
+        `meets the education the staffing procedures ask` (LIST `a university teaching certificate from Israel`) (JUST `a recognised institution of higher education in Israel`) FALSE FALSE
+    AND NOT `meets the education the staffing procedures ask` (LIST `a university teaching certificate from Israel`) NOTHING FALSE FALSE
+    AND NOT `meets the education the staffing procedures ask` (LIST `a qualification the clause does not list`) (JUST `a recognised institution of higher education in Israel`) FALSE FALSE
+    AND `meets the education the staffing procedures ask` (LIST `a qualification the clause does not list`) NOTHING FALSE TRUE
+
+§§ `אישור ההעסקה`
+
+-- No one is employed, or promised employment, before the file is opened and
+-- the teaching personnel division has approved the candidate. The police's
+-- approval is the law's of 2001, asked of adult men; the check of the
+-- criminal record is the Ministry's, of every candidate. A record does not
+-- bar a candidate by itself: a committee advises the director-general, who
+-- may approve, approve on terms, refuse, cancel or suspend.
+DECLARE `the director-general's decision on a record` IS ONE OF
+    `employment approved`
+    `employment approved on terms`
+    `employment not approved`
+    `the approval cancelled or suspended`
+
+DECLARE `candidate for a teaching post` HAS
+    `the file is opened and approved`              IS A BOOLEAN
+    `an adult man`                                 IS A BOOLEAN
+    `holds the police's approval under the law of 2001` IS A BOOLEAN
+    `the decision on the record`                   IS A MAYBE `the director-general's decision on a record` @desc NOTHING where the check found no record
+
+GIVEN d IS A MAYBE `the director-general's decision on a record`
+GIVETH A BOOLEAN
+DECIDE `the record lets the candidate be placed` d IF
+    CONSIDER d
+    WHEN NOTHING THEN TRUE
+    WHEN JUST x THEN x EQUALS `employment approved` OR x EQUALS `employment approved on terms`
+
+GIVEN c IS A `candidate for a teaching post`
+GIVETH A BOOLEAN
+DECIDE `the staffing procedures let the candidate be employed` c IF
+        c's `the file is opened and approved`
+    AND ((NOT c's `an adult man`) OR c's `holds the police's approval under the law of 2001`)
+    AND `the record lets the candidate be placed` (c's `the decision on the record`)
+
+-- "לרבות העסקה בשעות בודדות", and a replacement for a birth leave too: the
+-- length of the work changes nothing.
+`no one is employed before the approvals` MEANS
+        `the staffing procedures let the candidate be employed` (`candidate for a teaching post` WITH `the file is opened and approved` IS TRUE, `an adult man` IS TRUE, `holds the police's approval under the law of 2001` IS TRUE, `the decision on the record` IS NOTHING)
+    AND NOT `the staffing procedures let the candidate be employed` (`candidate for a teaching post` WITH `the file is opened and approved` IS TRUE, `an adult man` IS TRUE, `holds the police's approval under the law of 2001` IS FALSE, `the decision on the record` IS NOTHING)
+    AND `the staffing procedures let the candidate be employed` (`candidate for a teaching post` WITH `the file is opened and approved` IS TRUE, `an adult man` IS FALSE, `holds the police's approval under the law of 2001` IS FALSE, `the decision on the record` IS NOTHING)
+    AND NOT `the staffing procedures let the candidate be employed` (`candidate for a teaching post` WITH `the file is opened and approved` IS FALSE, `an adult man` IS FALSE, `holds the police's approval under the law of 2001` IS FALSE, `the decision on the record` IS NOTHING)
+    AND NOT `the staffing procedures let the candidate be employed` (`candidate for a teaching post` WITH `the file is opened and approved` IS TRUE, `an adult man` IS FALSE, `holds the police's approval under the law of 2001` IS FALSE, `the decision on the record` IS JUST `the approval cancelled or suspended`)
+
+DECLARE `placement that needs an approval` IS ONE OF
+    `a candidate without the education asked`
+    `a position larger than a full one`
+    `a position smaller than the least one`
+    `a teacher new to the State-religious education`
+    `a pensioner`
+    `an extension of service past the retirement age`
+
+-- Who has the last word on each, where the procedure says: the district's
+-- teaching personnel manager on the education asked, the religious
+-- education administration on its own new teachers, and the personnel
+-- division's headquarters on a pensioner, whom the principal and the
+-- supervisor have both recommended.
+GIVEN k IS A `placement that needs an approval`
+GIVETH A MAYBE STRING
+DECIDE `who approves the placement last` k IS
+    CONSIDER k
+    WHEN `a candidate without the education asked` THEN JUST "מנהל תחום כוח אדם בהוראה במחוז"
+    WHEN `a teacher new to the State-religious education` THEN JUST "מינהל החינוך הדתי"
+    WHEN `a pensioner` THEN JUST "מטה אגף כוח אדם בהוראה"
+    OTHERWISE NOTHING
+
+DECLARE `staffing-procedures duty` IS ONE OF
+    `tell a teacher without tenure that the work ends by 31 August`
+
+-- The principal tells every teacher without tenure, one in his first year
+-- above all, that the work is for a set period and ends at the latest with
+-- the school year, on 31 August, though there is a wish to go on the year
+-- after. By when he tells them the procedure does not say.
+`the principal's notice of a set period` MEANS
+    PARTY `the school principal`
+    MUST  `tell a teacher without tenure that the work ends by 31 August`
+
+§§ `שעות השלמה`
+
+-- One teacher in several schools. Where the schools are on one week table,
+-- the position is completed by individual and stay hours: §33א of the
+-- agreement of 29.2.2012, for a teacher who wants it. Where the tables
+-- differ, by frontal hours.
+DECLARE `hours that complete a position` IS ONE OF
+    `completed by individual and stay hours`
+    `completed by frontal hours`
+
+GIVEN `on one week table in all the schools` IS A BOOLEAN
+GIVETH A `hours that complete a position`
+DECIDE `the hours the staffing procedures complete a position with` `on one week table in all the schools` IS
+    IF `on one week table in all the schools`
+    THEN `completed by individual and stay hours`
+    ELSE `completed by frontal hours`
+
+`individual and stay hours complete a position only where the agreement lets them` MEANS
+    all (GIVEN one YIELD
+            `meets §33א(א)` 0.9 1 one (`the school year opening in` 2024)
+                EQUALS (`the hours the staffing procedures complete a position with` one EQUALS `completed by individual and stay hours`))
+        (LIST TRUE, FALSE)
+
+§§ `מורה בבית ספר שש-שנתי`
+
+DECLARE `how a six-year school's teacher is employed` IS ONE OF
+    `by the State alone`
+    `on loan, one salary for both divisions`
+    `by the State and by the owner, apart`
+
+-- All of the work in the junior high: the State alone. A tenured teacher
+-- with work in both divisions: on loan (the agreement of 15.8.82, which the
+-- base agreement's §149 keeps) or two employments apart, as he chooses.
+GIVEN `the position in the junior high` IS A NUMBER, `the position in the upper division` IS A NUMBER, `the teacher chose the loan` IS A BOOLEAN
+GIVETH A `how a six-year school's teacher is employed`
+DECIDE `the employment of a tenured six-year school's teacher` `the position in the junior high` `the position in the upper division` `the teacher chose the loan` IS
+    IF `the position in the upper division` AT MOST 0
+    THEN `by the State alone`
+    ELSE IF `the teacher chose the loan` AND `the salary-consolidation agreement of 15.8.82 applies`
+         THEN `on loan, one salary for both divisions`
+         ELSE `by the State and by the owner, apart`
+
+`the loan is the agreement's of 15.8.82` MEANS
+        `the employment of a tenured six-year school's teacher` 0.6 0.4 TRUE EQUALS `on loan, one salary for both divisions`
+    AND `the employment of a tenured six-year school's teacher` 0.6 0.4 FALSE EQUALS `by the State and by the owner, apart`
+    AND `the employment of a tenured six-year school's teacher` 1 0 TRUE EQUALS `by the State alone`
+
+§§ `מנהלים, סגנים ויועצים`
+
+-- A principal and a first deputy are placed in a full position and no less.
+GIVEN `the position placed` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `a principal or first deputy may be placed in` `the position placed` IF
+    `the position placed` EQUALS 1
+
+-- An owner's employee who is a principal or a first deputy does not teach in
+-- an official school, but in the two cases the follow-up and the steering
+-- committees allowed on 25.8.2015: a junior high's principal or first deputy
+-- under Ofek Hadash who also teaches in the upper division of the same
+-- six-year school, and a six-year school's principal under Oz LaTmura who
+-- also teaches in its junior high.
+DECLARE `owner's manager who also teaches` IS ONE OF
+    `an Ofek Hadash junior high's manager teaching in the same school's upper division`
+    `an Oz LaTmura six-year principal teaching in the same school's junior high`
+    `any other owner's principal or first deputy`
+
+GIVEN m IS A `owner's manager who also teaches`
+GIVETH A BOOLEAN
+DECIDE `the committees of 25.8.2015 allow the teaching` m IF
+    NOT m EQUALS `any other owner's principal or first deputy`
+
+-- A counsellor may hold a role beside the counselling, but not that of the
+-- adaptations coordinator.
+GIVEN `the role is the adaptations coordinator's` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `a counsellor may also hold the role` `the role is the adaptations coordinator's` IF
+    NOT `the role is the adaptations coordinator's`
+
+§§ `מורה חדש שאינו אקדמאי`
+
+-- A new teacher with no degree and no right to an intern's pay goes on the
+-- salary table of his education (senior, certified or uncertified): §19.1 of
+-- the agreement of 19.10.2022, from 1.9.2023. The grade and the seniority it
+-- gives there, 1 and 1, the procedures do not print.
+`the table of a new teacher without a degree is the agreement's` MEANS
+    all (GIVEN e YIELD
+            `the placement under §36(ז)` (`new teacher` WITH
+                `an academic`                                    IS FALSE,
+                `entitled to intern pay under §§145–148`         IS FALSE,
+                `placed by the Ministry's approval in an exceptional case, for a set time` IS TRUE,
+                `the seniority step recognised IDF or national service in teaching gives` IS 0,
+                `education`                                      IS e) (`the school year opening in` 2024)
+                EQUALS JUST (`placement of the agreement of 19.10.2022` WITH `grade` IS 1, `seniority` IS 1, `table` IS e))
+        (LIST `the senior table`, `the certified table`, `the uncertified table`)
+
+§§ `מקצועות הבריאות ומתי"א`
+
+DECLARE `therapist's certificate` IS ONE OF
+    `the arts therapist's scale certificate`      @desc "מחוון", for art therapists
+    `the Ministry of Health's professional certificate`
+    `neither certificate`
+
+-- A new employee in a health profession is not placed without one of the
+-- two. One who waits for the Ministry of Health's licence has rules of his
+-- own from תשפ"ו (`procedures-special-education-common`).
+GIVEN c IS A `therapist's certificate`
+GIVETH A BOOLEAN
+DECIDE `a new therapist may be placed with` c IF
+    NOT c EQUALS `neither certificate`
+
+-- A new teacher whose position is integration, adapted teaching in regular
+-- schools, is placed in the schools and not in the support centre (מתי"א).
+GIVEN `new in the system` IS A BOOLEAN, `in an integration position in regular schools` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `may be placed in the support centre` `new in the system` `in an integration position in regular schools` IF
+    NOT (`new in the system` AND `in an integration position in regular schools`)
+
+§§ `המגזר הערבי והדרוזי`
+
+-- "לעניין היקף העסקה": where the staffing procedures of the Arab and Druze
+-- sectors differ, they prevail. The corpus holds none of them.
+`the Arab and Druze sectors' staffing procedures` MEANS
+    `outside the corpus` "נוהלי השיבוץ במגזרים הערבי והדרוזי"
+
+#ASSERT `a sabbatical's place and project hours are not vacant`
+#ASSERT `the education asked is the agreement's`
+#ASSERT `the temporary education is the agreement's two intern years`
+#ASSERT `no one is employed before the approvals`
+#ASSERT `individual and stay hours complete a position only where the agreement lets them`
+#ASSERT `the loan is the agreement's of 15.8.82`
+#ASSERT `the table of a new teacher without a degree is the agreement's`
