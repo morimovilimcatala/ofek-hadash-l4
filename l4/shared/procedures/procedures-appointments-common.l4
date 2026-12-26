@@ -5,6 +5,7 @@
 -- (post-primary), which the procedures cite.
 
 IMPORT prelude
+IMPORT `takanon-1-12`
 IMPORT `takanon-3-14`
 IMPORT `takanon-6-10`
 IMPORT property_checks
@@ -188,3 +189,65 @@ DECIDE `a teacher on 11,387.80 at so much of a position` `position fraction` IS
     AND `the role allowance` (`grade coordinator in base agreement §39` 4) (`a teacher on 11,387.80 at so much of a position` (1/3)) EQUALS 797.146
     AND `the least frontal hours he must teach` `a part-time grade coordinator` EQUALS 9
     AND `the role hours given in place of frontal hours` `a part-time grade coordinator` EQUALS 2
+
+§§ `תנאי הסף לכל תפקיד`
+
+-- The annex's notes: a role goes only to a teacher certified to teach, on
+-- the school's own staff, who holds at least a third of a position in
+-- frontal teaching ("1/3 משרה בהוראה פרונטלית"), from תשפ"ג on "באותה בעלות בה
+-- הוא מכהן בתפקיד"; for one school year, with no tenure in it but for
+-- principals and deputies.
+DECLARE `candidate for a role in the staffing procedures` HAS
+    `is certified to teach`                      IS A BOOLEAN
+    `is on the school's staff`                   IS A BOOLEAN
+    `the share of a position in frontal teaching` IS A NUMBER
+    `of it, with the owner the role is held under` IS A NUMBER
+
+GIVEN c IS A `candidate for a role in the staffing procedures`, `the share must be with the same owner` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `the staffing procedures let the candidate hold a role` c `the share must be with the same owner` IF
+        c's `is certified to teach`
+    AND c's `is on the school's staff`
+    AND c's `the share of a position in frontal teaching` AT LEAST 1/3
+    AND (IF `the share must be with the same owner` THEN c's `of it, with the owner the role is held under` AT LEAST 1/3 ELSE TRUE)
+
+GIVEN share IS A NUMBER
+GIVETH A `candidate for a role in the staffing procedures`
+DECIDE `a certified teacher of the school on` share IS
+    `candidate for a role in the staffing procedures` WITH
+        `is certified to teach`                      IS TRUE
+        `is on the school's staff`                   IS TRUE
+        `the share of a position in frontal teaching` IS share
+        `of it, with the owner the role is held under` IS share
+
+GIVEN share IS A NUMBER
+GIVETH AN `appointment`
+DECIDE `an appointment by takanon §1.12 of a teacher on` share IS
+    `appointment` WITH
+        `role`                                      IS `subject and qualifications in takanon §1.12`
+        `made by the principal`                     IS TRUE
+        `approved by the general supervisor`        IS TRUE
+        `the subject supervisor was consulted`      IS TRUE
+        `position fraction of the appointee`        IS share
+        `roles the appointee already holds`         IS EMPTY
+        `the district manager found an essential need` IS FALSE
+        `the appointee is a principal`              IS FALSE
+        `classes the principal would educate`       IS 0
+        `the appointee is a vice-principal`         IS FALSE
+
+-- The takanon's threshold is the same third (§1.12, ¶13); it does not say
+-- "frontal", nor that the third is with one owner.
+`the staffing procedures' third is the takanon's` MEANS
+    all (GIVEN share YIELD
+            all (GIVEN `the share must be with the same owner` YIELD
+                    `the staffing procedures let the candidate hold a role` (`a certified teacher of the school on` share) `the share must be with the same owner`
+                        EQUALS `holds a third of a position` (`an appointment by takanon §1.12 of a teacher on` share))
+                `both booleans`)
+        (LIST 0.2, 0.3, (1/3), 0.5, 1)
+
+-- ¶12 of §1.12 gives a role for one school year too, with no claim to it.
+GIVEN `is a principal or a deputy` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `a role lasts one school year by the staffing procedures` `is a principal or a deputy` IF
+    NOT `is a principal or a deputy`
+#ASSERT `the staffing procedures' third is the takanon's`

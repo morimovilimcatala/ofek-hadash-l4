@@ -36,14 +36,14 @@ def views():
 # A document outside this table is encoded whole.
 UNCITED = {
     "procedures/2015-04-29_moe_staffing-placement_tashav.xml": 261,
-    "procedures/2018-05-06_moe_staffing-placement_tashat.xml": 492,
-    "procedures/2019-05-12_moe_staffing-placement_tashaf.xml": 389,
-    "procedures/2020-05-26_moe_staffing-placement_tashpa.xml": 248,
-    "procedures/2021-05-24_moe_staffing-placement_tashpab.xml": 181,
-    "procedures/2022-05-23_moe_staffing-placement_tashpag.xml": 193,
-    "procedures/2024-05-28_moe_staffing-placement_tashpah.xml": 199,
-    "procedures/2025-05-27_moe_staffing-placement_tashpo.xml": 195,
-    "procedures/2026-05-24_moe_staffing-placement_tashpaz.xml": 196,
+    "procedures/2018-05-06_moe_staffing-placement_tashat.xml": 488,
+    "procedures/2019-05-12_moe_staffing-placement_tashaf.xml": 385,
+    "procedures/2020-05-26_moe_staffing-placement_tashpa.xml": 244,
+    "procedures/2021-05-24_moe_staffing-placement_tashpab.xml": 177,
+    "procedures/2022-05-23_moe_staffing-placement_tashpag.xml": 189,
+    "procedures/2024-05-28_moe_staffing-placement_tashpah.xml": 195,
+    "procedures/2025-05-27_moe_staffing-placement_tashpo.xml": 191,
+    "procedures/2026-05-24_moe_staffing-placement_tashpaz.xml": 192,
 }
 
 
