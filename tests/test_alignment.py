@@ -41,9 +41,9 @@ UNCITED = {
     "procedures/2020-05-26_moe_staffing-placement_tashpa.xml": 248,
     "procedures/2021-05-24_moe_staffing-placement_tashpab.xml": 181,
     "procedures/2022-05-23_moe_staffing-placement_tashpag.xml": 193,
-    "procedures/2024-05-28_moe_staffing-placement_tashpah.xml": 205,
-    "procedures/2025-05-27_moe_staffing-placement_tashpo.xml": 225,
-    "procedures/2026-05-24_moe_staffing-placement_tashpaz.xml": 226,
+    "procedures/2024-05-28_moe_staffing-placement_tashpah.xml": 199,
+    "procedures/2025-05-27_moe_staffing-placement_tashpo.xml": 195,
+    "procedures/2026-05-24_moe_staffing-placement_tashpaz.xml": 196,
 }
 
 

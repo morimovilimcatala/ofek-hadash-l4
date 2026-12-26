@@ -1,0 +1,124 @@
+-- What the staffing procedures of תשפ"ה, תשפ"ו and תשפ"ז say of a teacher
+-- not certified for special education, of the classes for autism and severe
+-- mental disorders, of physiotherapists' clothing, and (from תשפ"ו) of a
+-- therapist who waits for the Ministry of Health's licence (MMS-949). Each
+-- is set against the instrument that sets it, imported: the takanon's §4.6,
+-- the base agreement's §§18 and 20, and the agreement of 19.10.2022 (§§17,
+-- 18).
+
+IMPORT prelude
+IMPORT `takanon-4-6`
+IMPORT `base-agreement-18`
+IMPORT `base-agreement-20`
+IMPORT `2022-10-19_ofek-hadash_wage-agreement`
+
+§ `נוהלי הקליטה והשיבוץ — חינוך מיוחד ומקצועות הבריאות`
+
+§§ `מורה שאינו מוסמך לחינוך מיוחד`
+
+-- "שיעור הגמולים למורים שאינם מוסמכים לחינוך מיוחד לא השתנה": 8.5% in a
+-- special-education setting and 5.5% in integration, before 1.9.2023 and
+-- after. The agreement of 19.10.2022 raises only what stood at 9% and 14%.
+GIVEN f IS A `special-education framework`
+GIVETH A NUMBER
+DECIDE `the uncertified teacher's rate in the staffing procedures` f IS
+    `the uncertified rate` f
+
+`the uncertified teacher's rates stay as the agreements leave them` MEANS
+    all (GIVEN f YIELD
+            all (GIVEN d YIELD
+                    `the special-education allowance rate` (`a special-education teacher with` (`the uncertified teacher's rate in the staffing procedures` f) FALSE FALSE FALSE) d
+                        EQUALS `the uncertified teacher's rate in the staffing procedures` f)
+                (LIST DATE_FROM_DMY 31 8 2023, DATE_FROM_DMY 1 9 2023))
+        (LIST `a special-education setting`, `integration in regular education`)
+
+-- In a class for autism or severe mental disorders too: 17% is for what
+-- stood at 14%, the certified teacher's rate.
+`an uncertified teacher in an autism class stays at 8.5%` MEANS
+        `the special-education allowance rate` (`a special-education teacher with` (`the uncertified teacher's rate in the staffing procedures` `a special-education setting`) FALSE FALSE TRUE) `1 September 2023`
+            EQUALS 8.5%
+
+§§ `כיתות אוטיזם והפרעות נפשיות קשות — דיווח השעות`
+
+-- The table reports the hours of these classes on codes of their own. Each
+-- code stands on a base of 36 hours, in primary and junior high schools, in
+-- special-education schools and in support centres; the counsellor's too.
+`the base of the staffing procedures' autism-class codes` MEANS 36
+
+`the autism-class codes stand on the agreement's week` MEANS
+    all (GIVEN stage YIELD
+                `hours of the week` (`a special-education teacher's full week` stage) EQUALS `the base of the staffing procedures' autism-class codes`
+            AND `hours of the week` (`a paramedical teaching employee's full week` stage) EQUALS `the base of the staffing procedures' autism-class codes`)
+        (LIST `a primary school`, `a junior high school`)
+
+§§ `קצובת ביגוד לפיזיותרפיסטים ולהידרותרפיסטים`
+
+-- "פיזיותרפיה/הידרותרפיסטים": the procedures pay the added clothing
+-- allowance to one who treats by hydrotherapy as well. §18 of the agreement
+-- names physiotherapy alone, so the procedures give more than it asks.
+DECLARE `therapist in the staffing procedures` HAS
+    `the therapist`                       IS A `health-professions teacher`
+    `a hydrotherapist who treats by it`   IS A BOOLEAN
+
+GIVEN t IS A `therapist in the staffing procedures`
+GIVETH A BOOLEAN
+DECIDE `the staffing procedures pay the added clothing allowance` t IF
+        `a physiotherapist` (t's `the therapist`)
+    OR  t's `a hydrotherapist who treats by it`
+
+`a therapist without a physiotherapy certificate` MEANS
+    `health-professions teacher` WITH
+        `a teaching employee of the health professions of §20 of the base agreement` IS TRUE
+        `holds a professional certificate in physiotherapy` IS FALSE
+        `treats by physiotherapy in the role` IS FALSE
+
+`the staffing procedures' clothing allowance reaches all the agreement pays, and hydrotherapists too` MEANS
+        `the staffing procedures pay the added clothing allowance` (`therapist in the staffing procedures` WITH `the therapist` IS `a physiotherapist on the scale`, `a hydrotherapist who treats by it` IS FALSE)
+    AND `the staffing procedures pay the added clothing allowance` (`therapist in the staffing procedures` WITH `the therapist` IS `a therapist without a physiotherapy certificate`, `a hydrotherapist who treats by it` IS TRUE)
+    AND NOT `a physiotherapist` `a therapist without a physiotherapy certificate`
+
+§§ `מטפל שטרם קיבל תעודת מקצוע`
+
+@desc A graduate in speech therapy, occupational therapy or physiotherapy whom a school takes on before the Ministry of Health's licensing examination.
+DECLARE `therapist awaiting the licence` HAS
+    `entitled to a first degree in the profession from a recognised institution in Israel` IS A BOOLEAN
+    `certified therapists were sought and not found`  IS A BOOLEAN
+    `sat the first examination after starting work`   IS A BOOLEAN
+    `passed that examination`                         IS A BOOLEAN
+    `showed the certificate by the end of the first school year` IS A BOOLEAN
+
+GIVEN t IS A `therapist awaiting the licence`
+GIVETH A BOOLEAN
+DECIDE `may be taken on as an uncertified teacher` t IF
+        t's `entitled to a first degree in the profession from a recognised institution in Israel`
+    AND t's `certified therapists were sought and not found`
+
+-- One who failed the first examination, or did not sit it, stops by the end
+-- of that school year at the latest; so does one who shows no certificate
+-- by then.
+GIVEN t IS A `therapist awaiting the licence`
+GIVETH A BOOLEAN
+DECIDE `may go on after the first school year` t IF
+        `may be taken on as an uncertified teacher` t
+    AND t's `sat the first examination after starting work`
+    AND t's `passed that examination`
+    AND t's `showed the certificate by the end of the first school year`
+
+-- "גמול חינוך מיוחד נמוך כבלתי מוסמך ובהתאם למסגרת": the uncertified
+-- teacher's rate. "גמול חינוך מיוחד גבוה" once the certificate is in: the
+-- certified teacher's, although the takanon's eight routes to a
+-- certification (§4.2) name no therapist's certificate.
+GIVEN f IS A `special-education framework`, `holds the Ministry of Health's certificate` IS A BOOLEAN, d IS A DATE
+GIVETH A NUMBER
+DECIDE `the therapist's special-education rate` f `holds the Ministry of Health's certificate` d IS
+    `the special-education allowance rate`
+        (`a special-education teacher with`
+            (IF `holds the Ministry of Health's certificate` THEN `the certified rate` f ELSE `the uncertified rate` f)
+            FALSE FALSE FALSE)
+        d
+#ASSERT `the uncertified teacher's rates stay as the agreements leave them`
+#ASSERT `an uncertified teacher in an autism class stays at 8.5%`
+#ASSERT `the autism-class codes stand on the agreement's week`
+#ASSERT `the staffing procedures' clothing allowance reaches all the agreement pays, and hydrotherapists too`
+#ASSERT `the therapist's special-education rate` `a special-education setting` FALSE `1 September 2023` EQUALS 8.5%
+#ASSERT `the therapist's special-education rate` `a special-education setting` TRUE `1 September 2023` EQUALS 15%
