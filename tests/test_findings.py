@@ -71,6 +71,26 @@ class Findings(unittest.TestCase):
                     self.assertTrue(site_mod.is_hebrew(f[field]), "written in English")
                     self.assertNotIn("→", site_mod.IDENT.sub("", f[field]))
 
+    def test_a_title_and_a_reading_state_the_findings_own_amounts(self):
+        """A finding copied from another year's circular kept that year's
+        amounts in its title and its reading (MMS-998). An amount there is one
+        its body, its quote or its L4 file gives, whole shekels included."""
+        amount = re.compile(r'(?<![\w./])(\d[\d,]*(?:\.\d+)?)(?=\s*(?:₪|ש"ח))')
+        figure = re.compile(r"(?<![\w./])\d[\d,]*(?:\.\d+)?")
+
+        def value(printed: str) -> float:
+            return float(printed.replace(",", ""))
+
+        for f in self.findings:
+            said = [value(x) for x in amount.findall(f["title"] + " " + f["reading"])]
+            if not said:
+                continue
+            text = f"{f['body']} {f.get('quote', '')} {(ROOT / f['l4']).read_text(encoding='utf-8')}"
+            given = {value(x) for x in figure.findall(text)}
+            given |= {float(int(x + 0.5)) for x in given} | {float(int(x / 100 + 0.5) * 100) for x in given}
+            with self.subTest(finding=f["id"]):
+                self.assertEqual([x for x in said if x not in given], [])
+
     def test_findings_never_cite_a_paragraph_by_our_count(self):
         """A "¶41" is the builder's running count of the unnumbered
         paragraphs in a clause (the /pN of a row key); nothing on the page
