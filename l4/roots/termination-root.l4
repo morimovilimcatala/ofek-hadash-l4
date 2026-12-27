@@ -54,7 +54,7 @@ DECLARE `termination case` HAS
     `proposed by the principal or owner with the supervisor's consent` IS A BOOLEAN @desc §6.5.12(א)
     `a deputy principal`                   IS A BOOLEAN @desc for the management posts: a deputy (§7.3.4), else a principal (§7.6.4)
     `within the school year`               IS A BOOLEAN @desc for a deputy in trial: the removal falls within a school year, not at its end (§7.3.4(3)-(4))
-    `day of the dismissal notice`          IS A NUMBER @desc day of the calendar year (1 January = 1), as §1.28 counts it
+    `day of the dismissal notice`          IS A DATE
     `months of work completed`             IS A NUMBER
     `paid monthly`                         IS A BOOLEAN @desc on a salary, not a wage
     `last monthly salary`                  IS A NUMBER @desc for one paid monthly
@@ -95,24 +95,28 @@ DECLARE `removal from a management post` IS ONE OF
 §§ `הכללים`
 
 -- 1 September, the day a dismissal by 31 May takes effect (§6.5.27(ב)(ב),
--- convention instruments.notice-law-teaching), as §1.28 counts days.
-`1 September of the termination root` MEANS 244
+-- convention instruments.notice-law-teaching). The notice is a date and not
+-- §1.28's day of the year, because 31 May is the 152nd day of a leap year.
+GIVEN `the notice day` IS A DATE
+GIVETH A DATE
+DECIDE `1 September after the notice` `the notice day` IS
+    IF DATE_MONTH `the notice day` AT LEAST 9
+    THEN DATE_FROM_DMY 1 9 (DATE_YEAR `the notice day` PLUS 1)
+    ELSE DATE_FROM_DMY 1 9 (DATE_YEAR `the notice day`)
 
 -- A letter given from 1 September on is given in the new school year: the
 -- 31 May it is measured against is the next one, and it takes effect on the
 -- 1 September after that. One of June to August missed the year's 31 May.
-GIVEN `the notice day` IS A NUMBER @desc day of the calendar year (1 January = 1)
+GIVEN `the notice day` IS A DATE
 GIVETH A BOOLEAN
 DECIDE `a notice on this day is by its school year's 31 May` `the notice day` IF
-       `the notice day` AT MOST `31 May`
-    OR `the notice day` AT LEAST `1 September of the termination root`
+       DATE_MONTH `the notice day` AT MOST 5
+    OR DATE_MONTH `the notice day` AT LEAST 9
 
-GIVEN `the notice day` IS A NUMBER @desc day of the calendar year (1 January = 1)
+GIVEN `the notice day` IS A DATE
 GIVETH A NUMBER
 DECIDE `days from the notice to the next 1 September` `the notice day` IS
-    IF `the notice day` AT LEAST `1 September of the termination root`
-    THEN `1 September of the termination root` PLUS 365 MINUS `the notice day`
-    ELSE `1 September of the termination root` MINUS `the notice day`
+    DATE_SERIAL (`1 September after the notice` `the notice day`) MINUS DATE_SERIAL `the notice day`
 
 `the signers §1.28 names` MEANS
     LIST `the minister of education`, `the director-general of takanon §1.28`,

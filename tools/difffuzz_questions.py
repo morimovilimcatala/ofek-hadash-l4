@@ -766,7 +766,7 @@ def _termination_case(c: dict, asked: str, **facts: str) -> str:
         "proposed by the supervision": "TRUE",
         "proposed by the principal or owner with the supervisor's consent": "FALSE",
         "a deputy principal": "FALSE", "within the school year": "FALSE",
-        "day of the dismissal notice": "151", "months of work completed": "120", "paid monthly": "TRUE",
+        "day of the dismissal notice": "(DATE_FROM_DMY 31 5 2027)", "months of work completed": "120", "paid monthly": "TRUE",
         "last monthly salary": "10000", "last weekly wage": "0", "years of service": "10",
         "protected": facts.pop("protected", None) or _protected({}),
         "section 9's cases": facts.pop("section_9", "EMPTY"),
@@ -848,7 +848,8 @@ dismissal_notice = Question(
                       + L(c, "months of work"), "every employee"),
         src("tak128", "takanon §1.28.2.1ג, to 1 September", T, "termination-root",
             lambda c: "(`the dismissal under the law` " + _termination_case(
-                c, "the takanon alone", day_of_the_dismissal_notice=L(c, "day of the notice"),
+                c, "the takanon alone", day_of_the_dismissal_notice="(DATE_FROM_SERIAL (DATE_SERIAL (DATE_FROM_DMY 31 12 2026) PLUS "
+                + L(c, "day of the notice") + "))",
                 months_of_work_completed=L(c, "months of work"), paid_monthly=L(c, "paid monthly", "bool"))
                 + ")'s `days of notice the takanon gives`", "primary and post-primary teachers on probation or tenured"),
     ])
