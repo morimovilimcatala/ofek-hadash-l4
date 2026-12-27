@@ -36,7 +36,7 @@ question is asked. This page is the convention every entry point follows.
    with its `@ref`.
 5. **Asked of every kind, or of one.** The facts record carries `the
    instruments asked` (`l4/lib/vocabulary.l4`'s `which instruments`, the
-   same option the collection roots take), defaulting to every kind. Asked
+   same option the collection roots take), stated in every case. Asked
    of every kind, the root gives the law's answer. Asked of one kind (the
    takanon, the agreements, the circulars, the statutes), every field gives
    only what that kind says, `NOTHING` (or `EMPTY`) where it says nothing,

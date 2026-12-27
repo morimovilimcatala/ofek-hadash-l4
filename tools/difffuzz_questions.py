@@ -378,6 +378,9 @@ def case_facts(c: dict, view: str) -> list[tuple[str, Any, str]]:
         "the seniority the tables count": (c["the seniority the tables count"], "int"),
         "the grade in the tables": (c["the grade in the tables"], "num"),
         "the school's complexity level": (c["the school's complexity level"], "int"),
+        "the grade on 31.8.2016": (0, "num"),
+        "the seniority the tables counted on 1.9.2016": (0, "int"),
+        "in a supervision or headquarters role": (False, "bool"),
         "the instruments asked": (view, "enum"),
     }
     return [(k, x, kind) for k, (x, kind) in v.items()]

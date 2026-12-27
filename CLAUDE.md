@@ -263,8 +263,8 @@ all the files to give one answer", and disagreements raised as errors.
 - **The root**, `l4/roots/root.l4`: the one public answer, `pay item
   amount` item case, for any case, and whether a case's claims disagree
   (`the contradictions on` item case). A case may ask one collection alone
-  (`the instruments asked`, a field of `teaching case` defaulting to every
-  collection weighed): that collection's ruling by its own rule, with no
+  (`the instruments asked`, a field every `teaching case` states, `every
+  collection, with precedence` for the law's answer): that collection's ruling by its own rule, with no
   precedence between collections and no statutes' floor, to set the
   collections side by side. The law's published rules are `pay item
   amount`, `salary component amount`, `monthly salary` and `the dismissal
