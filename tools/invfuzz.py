@@ -122,6 +122,7 @@ UNREDUCED = Q.Question(
 MONEY_ITEMS = ["the combined salary of a full position", "the 3% supplement of 2001",
                "the 2008 public-sector supplement", "the 2011 public-sector supplement",
                "the 1994 supplement of a full position", "the Ofek 2022 supplement of a full position",
+               "the 2022 shekel supplement of a full position",
                "the 2016 shekel supplement of a full position"]
 
 
