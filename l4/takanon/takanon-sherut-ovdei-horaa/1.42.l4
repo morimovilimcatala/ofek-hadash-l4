@@ -139,15 +139,28 @@ DECIDE `the caps of 1.6 reached if years and hours are one cap` `full study year
     AND `the caps of 1.6 reached if years and hours are one cap` 2 11
 #ASSERT `1.6's caps read separately and as one cap differ`
 
+-- 1.6's "3 פעמים 100% שכ"ל" bounds the refund as well as the right to ask:
+-- after two and a half years refunded, half a year's tuition is left. The
+-- exceptions committee may go beyond it (7.1). Hours already received are
+-- the other cap's, read separately (F-1.42-c).
+@ref akn:chp_1ב__sec_1_42/p10
+GIVEN a IS A `tuition application`
+GIVETH A NUMBER
+DECIDE `the most 1.6 allows` a IS
+    IF a's `approved by the exceptions committee`
+    THEN a's `tuition charged`
+    ELSE a's `tuition charged` TIMES (max 0 (min 1 (3 MINUS a's `full study years already refunded`)))
+
 -- 1.6 ¶2: the amount of the grant in 5764 is set by the Ministry's budget
--- limits, so it is an input; 1.1's ceiling and 2.1ג's cap still bound it.
+-- limits, so it is an input; 1.1's ceiling, 1.6's three years and 2.1ג's
+-- cap still bound it.
 @ref akn:chp_1ב__sec_1_42/p11
 GIVEN a IS A `tuition application`
       `amount set within the Ministry's budget limits` IS A NUMBER @desc set by the Ministry of Education, Culture and Sport according to its budget limits
 GIVETH A NUMBER
 DECIDE `grant amount` a `amount set within the Ministry's budget limits` IS
     min (min `amount set within the Ministry's budget limits` (`refund ceiling` a))
-        (`the most 2.1ג allows` a)
+        (min (`the most 2.1ג allows` a) (`the most 1.6 allows` a))
 
 §§ `1.7-1.8`
 
@@ -652,7 +665,9 @@ DECIDE `requests to the exceptions committee` IS
 #ASSERT `grant amount` `a second-year MA student, permanent` 12000 EQUALS 7000
 #ASSERT NOT `entitled to a tuition refund` `a first-year union member`
 -- 3.1ג: studies for an additional teaching certificate are refunded.
-`a permanent teacher studying for an additional teaching certificate` MEANS
+GIVEN years IS A NUMBER, approved IS A BOOLEAN
+GIVETH A `tuition application`
+DECIDE `a permanent teacher whose refunds so far, in years, are` years approved IS
     `tuition application` WITH
         `member of a teachers' union`                IS TRUE
         `works in a covered institution`             IS TRUE
@@ -668,12 +683,23 @@ DECIDE `requests to the exceptions committee` IS
         `at an Israeli branch of a foreign university` IS FALSE
         `began those studies before April 2002 and received a grant for them` IS FALSE
         `for a parallel academic degree`             IS FALSE
-        `full study years already refunded`          IS 0
+        `full study years already refunded`          IS years
         `grant hours already received`               IS 0
         `tuition charged`                            IS 10000
         `university tuition`                         IS 10000
-        `approved by the exceptions committee`       IS FALSE
+        `approved by the exceptions committee`       IS approved
+`a permanent teacher studying for an additional teaching certificate` MEANS
+    `a permanent teacher whose refunds so far, in years, are` 0 FALSE
 #ASSERT `entitled to a tuition refund` `a permanent teacher studying for an additional teaching certificate`
+-- 1.6: two and a half years refunded leave half a year of a full tuition,
+-- three leave nothing and no right to ask; the exceptions committee may go
+-- beyond them (7.1).
+#ASSERT `grant amount` (`a permanent teacher whose refunds so far, in years, are` 0 FALSE) 10000 EQUALS 10000
+#ASSERT `grant amount` (`a permanent teacher whose refunds so far, in years, are` 2 FALSE) 10000 EQUALS 10000
+#ASSERT `grant amount` (`a permanent teacher whose refunds so far, in years, are` 2.5 FALSE) 10000 EQUALS 5000
+#ASSERT `entitled to a tuition refund` (`a permanent teacher whose refunds so far, in years, are` 2.5 FALSE)
+#ASSERT NOT `entitled to a tuition refund` (`a permanent teacher whose refunds so far, in years, are` 3 FALSE)
+#ASSERT `grant amount` (`a permanent teacher whose refunds so far, in years, are` 3 TRUE) 10000 EQUALS 10000
 #EVAL   `who signs the form` `an institution of another owner`
 
 #TRACE `applying on the form by the deadline` AT 0 WITH
