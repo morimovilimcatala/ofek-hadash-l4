@@ -12,8 +12,8 @@
 -- permanent Oz teacher dismissed for pedagogical reasons, and the three
 -- statutes whose floors apply: the Women's Work Law (§9: what bars a
 -- dismissal, where §1.28 restates less of it), the Advance Notice Law (days
--- of notice) and the Severance Pay Law (§12's amount, §31: the larger
--- governs).
+-- of notice) and the Severance Pay Law (§§1, 3 and 15, the right; §12's amount;
+-- §31: the larger governs).
 --
 -- Asked of every kind of instrument it gives the law's answer; asked of one
 -- kind (`the instruments asked`: the takanon, the agreements, the
@@ -60,6 +60,9 @@ DECLARE `termination case` HAS
     `last monthly salary`                  IS A NUMBER @desc for one paid monthly
     `last weekly wage`                     IS A NUMBER @desc for a wage-earner
     `years of service`                     IS A NUMBER @desc counted service, a part of a year as a fraction, all after 1.1.1964
+    `dismissed near the end of the first year of work` IS A BOOLEAN @desc "פיטורים סמוך לפני סוף שנת עבודה ראשונה" (§1.28.2.2, the Severance Pay Law §3)
+    `the dismissal was proved not to dodge severance` IS A BOOLEAN @desc "אם לא הוכח היפוכו של דבר": asked only of a dismissal near the end of the first year
+    `entitled by law to a pension from the employer` IS A BOOLEAN @desc "זכאי על פי חיקוק לגימלה מן המעסיק": it takes the place of the severance (§1.28.2.3; the Severance Pay Law §15)
     `protected`                            IS A `protected situation` @desc §1.28.2.1ט's facts (pregnancy, birth, fertility treatment)
     `section 9's cases`                    IS A LIST OF `case under section 9` @desc which of the Women's Work Law's cases the dismissal falls in, none where the list is empty (`the cases under section 9` tells them from the days since each absence)
     `section 9(ה) covers the treatment`    IS A BOOLEAN @desc for one in fertility treatment (`section 9(ה) covers the treatment towards a birth`)
@@ -81,7 +84,7 @@ DECLARE `termination answer` HAS
     `days of notice the law asks`         IS A MAYBE NUMBER @desc the Advance Notice Law, §§3-5
     `days of notice the takanon gives`    IS A MAYBE NUMBER @desc from the notice to the next 1 September, where the 31 May deadline applies
     `the notice meets the law`            IS A MAYBE BOOLEAN @desc asked of every kind only
-    `entitled to severance`               IS A MAYBE BOOLEAN @desc §1.28.2.2 (the takanon), the Severance Pay Law §1 (the statutes)
+    `entitled to severance`               IS A MAYBE BOOLEAN @desc §1.28.2.2 (the takanon), the Severance Pay Law §§1, 3 and 15 (the statutes)
     `severance by the takanon`            IS A MAYBE NUMBER @desc §1.28.2.3
     `severance by the Severance Pay Law`  IS A MAYBE NUMBER @desc §12
     `severance owed`                      IS A MAYBE NUMBER @desc every kind: the larger, §31; one kind: that kind's; nothing owed without the right
@@ -210,8 +213,12 @@ GIVETH A LIST OF STRING
 DECIDE `what is not composed for` c IS
     IF `Oz §49 sets the procedure for` c
     THEN LIST "the stages of Oz annex ה' (they are encoded in its own file, not composed here)",
-              "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
-    ELSE LIST "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
+              `misconduct`,
+              `what a fund pays`
+    ELSE LIST `misconduct`, `what a fund pays`
+    WHERE
+        `misconduct` MEANS "a dismissal for misconduct: the Civil Service (Discipline) Law is outside the corpus"
+        `what a fund pays` MEANS "how much of the severance a fund's payments take the place of: takanon §1.28.2.3 and the Severance Pay Law, section 14, in their own files"
 
 GIVEN c IS A `termination case`
 GIVETH A BOOLEAN
@@ -348,15 +355,27 @@ DECIDE `the dismissal under the law` c IS
         `the law's days` MEANS
             `days of notice the Advance Notice Law asks for a dismissal` (`the Advance Notice Law's employee` c) (c's `months of work completed`)
         `the takanon's days` MEANS `days from the notice to the next 1 September` (c's `day of the dismissal notice`)
+        -- One dismissed just before a full year keeps the right, unless the
+        -- contrary is proved (§1.28.2.2; the law's §3). A pension due by law
+        -- from the employer takes the severance's place (§1.28.2.3; §15, which
+        -- speaks of the sum: any sum, 1 here, comes to nothing).
         `the takanon's right` MEANS
-            `a dismissed employee is entitled to severance`
-                (`service record` WITH
-                    `years of continuous work with the employer` IS c's `years of service`
-                    `is a seasonal worker`                    IS FALSE
-                    `seasons worked in two consecutive years` IS 0
-                    `was dismissed`                           IS TRUE)
+                NOT `the pension replaces severance` (c's `entitled by law to a pension from the employer`)
+            AND (    `a dismissed employee is entitled to severance`
+                         (`service record` WITH
+                             `years of continuous work with the employer` IS c's `years of service`
+                             `is a seasonal worker`                    IS FALSE
+                             `seasons worked in two consecutive years` IS 0
+                             `was dismissed`                           IS TRUE)
+                 OR  `the dismissal is presumed to dodge severance`
+                         (c's `dismissed near the end of the first year of work`)
+                         (c's `the dismissal was proved not to dodge severance`))
         `the law's right` MEANS
-            `section 1 of the Severance Pay Law entitles him` (c's `years of service`) FALSE 0 TRUE
+                `the severance owed beside a pension under section 15` (c's `entitled by law to a pension from the employer`) 1 GREATER THAN 0
+            AND (    `section 1 of the Severance Pay Law entitles him` (c's `years of service`) FALSE 0 TRUE
+                 OR  `section 3 keeps the right of one dismissed near the end of his first year`
+                         (c's `dismissed near the end of the first year of work`)
+                         (c's `the dismissal was proved not to dodge severance`))
         `by the takanon` MEANS
             `severance pay of takanon §1.28`
                 (`severance basis` WITH

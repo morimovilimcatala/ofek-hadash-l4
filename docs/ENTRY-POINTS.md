@@ -92,7 +92,9 @@ it, whether takanon §1.28 or the
 Women's Work Law §9 bars it, the next step for a tenured
 primary teacher (§3.5), the days of notice the Advance Notice Law asks
 against the days the takanon gives, and the severance owed (takanon §1.28
-against the Severance Pay Law §12, the larger governing); asked of one
+against the Severance Pay Law §12, the larger governing; one dismissed near
+the end of the first year keeps the right, §3, and a pension from the
+employer takes its place, §15); asked of one
 kind, only that kind's answer, to compare the agreements with the takanon. It composes every stage's
 procedure §1.28 names: §3.5 for primary and, by §2.1.5, kindergarten
 teachers; §5.5 for middle schools; §6.5 for post-primary, or Oz §49 and
