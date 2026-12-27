@@ -110,8 +110,12 @@ MMS-810: l4-ide 2dfaca0 warns that such a LEST can never be reached,
   directory, which is why the links all live in one directory.
   A TYPE NAME IS DECLARED ONCE, too: two modules declaring one name cannot
   be imported into the same file ("multiple definitions for the
-  identifier"). `Party` lives in `l4/lib/parties.l4` (MMS-532) and a new
-  party is added there; a dotted takanon section is imported as
+  identifier"). `Party` lives in `l4/lib/parties.l4` (MMS-532), and it is
+  the one type of person or body every rule's actor has: no module declares
+  a party type of its own, a new party is added there, and one person has
+  one name (`tests.test_namespace.OneNamespace`). Two names stay apart only
+  where the text tells the two apart, or where only a legal reading would
+  settle it. A dotted takanon section is imported as
   `takanon-<dashed>` (`takanon-1-29`). A type name another module declares
   too carries its document (below); the count of those, none since MMS-775,
   is an exact ratchet in `tests.test_namespace.OneNamespace`.
@@ -158,9 +162,7 @@ MMS-810: l4-ide 2dfaca0 warns that such a LEST can never be reached,
   `l4/lib/` and `l4/laws/`; where several are imported, the one most
   imported keeps it (§1.1's, which salary-root reads, for `salary
   month`, `combined salary` and the allowance cases), and a module that
-  reaches two declarations names in each use the one its type takes — a
-  takanon section's own party is `the employer of takanon §1.28`, while a
-  `Party` in the same section is parties.l4's `the employer`. A rule a circular or a section repeats from
+  reaches two declarations names in each use the one its type takes. A rule a circular or a section repeats from
   the instrument it applies is imported from there (circular תש"ף/1 takes
   base §§14, 70 and 97's figures; takanon §7.3.10(2) is §7.6.10(7)'s
   rule), and a self-contained rule two takanon sections print alike is in

@@ -207,6 +207,21 @@ class OneNamespace(unittest.TestCase):
         self.assertEqual([f.relative_to(ROOT).as_posix() for f in declared["Party"]], ["l4/lib/parties.l4"])
         self.assertEqual(sum(1 for files in declared.values() if len(files) > 1), DECLARED_MORE_THAN_ONCE)
 
+    def test_every_actor_is_a_shared_party(self):
+        """Every rule's actor is a case of the one `Party`. A section that
+        declares its own list of parties gives one official a second name,
+        so `l4 ontology` counts him as another actor and no query over the
+        rules finds all his duties."""
+        own = []
+        for f in (ROOT / "l4").rglob("*.l4"):
+            if f.is_symlink() or "modules" in f.parts:
+                continue
+            code = re.sub(r"--.*", "", f.read_text(encoding="utf-8"))
+            own += [(f.relative_to(ROOT).as_posix(), t)
+                    for t in re.findall(r"\bDEONTIC\s+(\(?`[^`]+`|\(?[A-Za-z_][\w']*)", code)
+                    if t.lstrip("(") != "Party"]
+        self.assertEqual(own, [])
+
     def test_a_constructor_name_is_declared_once(self):
         """The same, for the names a type is ONE OF. `the State` was a
         `Party` (l4/lib/parties.l4) and a Budget Foundations Law `employing

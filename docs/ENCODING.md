@@ -171,7 +171,9 @@ reader can see past, a dated amount.
   with the rule below it.
 - `Party` lives in `l4/lib/parties.l4` (MMS-532), which the takanon's
   `common` (`l4/shared/takanon/common.l4`) imports. A section that needs an actor it lacks adds it there,
-  under a name no other module declares (see the constructor rule above).
+  under a name no other module declares (see the constructor rule above),
+  after looking for the name the person already has; every `DEONTIC` is a
+  `DEONTIC Party`, never a party type of the section's own.
 - **A convention's arithmetic is called, never copied.** `l4/conventions.l4`
   holds one definition for each convention in `conventions.toml` that is a
   computation — rounding half up (`to the agora`, `to the nearest whole`),
