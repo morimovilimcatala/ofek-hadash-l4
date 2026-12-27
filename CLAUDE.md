@@ -70,7 +70,10 @@ reason when work stops, and nothing open written in a markdown file.
 Every section of a document is encoded — eligibility, definitions,
 procedures, obligations and prohibitions, cross-references — not just the
 arithmetic. Obligations are regulative rules (`PARTY … MUST/MAY/SHANT …`
-with `HENCE`/`LEST`), not booleans standing in for them. A `LEST` comes
+with `HENCE`/`LEST`), not booleans standing in for them: where the text says
+who acts, the condition a boolean holds has a rule beside it with that
+actor, and every act a file declares is used by a rule
+(`tests.test_namespace.OneNamespace`). A `LEST` comes
 with the `WITHIN` or `BEFORE` the text states: where the text gives no
 time, or ties it to an event with no length, the rule has no `LEST` and
 the breach the text names is a comment beside it (the client, 2026-12-06,

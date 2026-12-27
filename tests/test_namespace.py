@@ -4,6 +4,7 @@ agreement stands on its own rules.
 """
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
 import re
@@ -221,6 +222,28 @@ class OneNamespace(unittest.TestCase):
                     for t in re.findall(r"\bDEONTIC\s+(\(?`[^`]+`|\(?[A-Za-z_][\w']*)", code)
                     if t.lstrip("(") != "Party"]
         self.assertEqual(own, [])
+
+    def test_every_act_a_file_names_has_a_rule(self):
+        """An act a file declares for its rules (a case of the action type
+        of a `DEONTIC Party …`) and no rule then uses is a duty or a right
+        that was planned and never written, or a name left over from one
+        that is a condition now (118 of them on 2026-12-27). Either way the
+        ontology lists an act nobody does: write the rule the text states,
+        or drop the name."""
+        code = {}
+        for f in (ROOT / "l4").rglob("*.l4"):
+            if not f.is_symlink() and "modules" not in f.parts:
+                code[f] = f.read_text(encoding="utf-8")
+        bare = "\n".join(re.sub(r"@desc.*|--.*", "", t) for t in code.values())
+        used = collections.Counter(re.findall(r"`[^`\n]+`|[A-Za-z_][\w']*", bare))
+        acts = set(re.findall(r"\bDEONTIC\s+Party\s+\(?(`[^`]+`|\w+)", bare))
+        unused = []
+        for f, t in code.items():
+            for m in re.finditer(r"^DECLARE\s+(`[^`]+`|\w+).*\n(?:(?:[ \t].*)?\n)*", t, re.M):
+                if m.group(1) in acts:
+                    unused += [(f.relative_to(ROOT).as_posix(), c)
+                               for c in constructors(m.group(0)) if used[c] < 2]
+        self.assertEqual(unused, [])
 
     def test_a_constructor_name_is_declared_once(self):
         """The same, for the names a type is ONE OF. `the State` was a
