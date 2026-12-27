@@ -419,7 +419,7 @@ class ExpectedList(unittest.TestCase):
 
     def test_what_seed_7_found_stays_expected(self):
         rows = self.seed7()
-        self.assertEqual(len(rows), 63)
+        self.assertEqual(len(rows), 64)
         used = set()
         for r in rows:
             q, row = self.row(r["question"], r["facts"], **r["answers"])
@@ -489,6 +489,19 @@ class ExpectedList(unittest.TestCase):
             row.case.update(facts)
             with self.subTest(facts=facts):
                 self.assertEqual(row.verdict(q), "disagree")
+
+    def test_a_state_teachers_2008_supplement_is_held_to_its_values(self):
+        """The entry for a State employee off the reform pins both sides:
+        today's values in place of December 2007's, a wrong takanon amount or
+        another employer is still a disagreement."""
+        key, cid = "pay:2008-public-sector-supplemen", "seed 972490"
+        for changed in ({"agr": "694.0405", "all": "694.0405"}, {"tak": "1"}, {"all": "694.0405"}):
+            q, row = self.seed7_row(key, cid, **changed)
+            with self.subTest(changed=changed):
+                self.assertNotEqual(row.verdict(q), "expected")
+        q, row = self.seed7_row(key, cid)
+        row.case["employer"] = "employed by a local authority"
+        self.assertEqual(row.verdict(q), "disagree")
 
     def test_an_override_needs_the_governing_side_to_win(self):
         key = "pay:junior-division-head's-allow"
