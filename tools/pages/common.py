@@ -172,7 +172,7 @@ COLLECTIONS = [
     ("letters", "מכתבים"),
     ("takam", "הוראות תכ\"ם (החשב הכללי)"),
     ("tables", "טבלאות"),
-    ("procedures", "נוהלי קליטה ושיבוץ (עובדי מדינה)"),
+    ("procedures", "נוהלי משרד החינוך (עובדי מדינה)"),
 ]
 
 # The two labels every finding carries (MMS-415). KIND is what is wrong with

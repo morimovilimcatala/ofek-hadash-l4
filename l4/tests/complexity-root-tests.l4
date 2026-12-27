@@ -1,0 +1,175 @@
+-- Tests of the complexity root (l4/roots/complexity-root.l4). They sit beside
+-- it and not in it (the client, 2026-10-22).
+
+IMPORT prelude
+IMPORT `complexity-root`
+
+§ `בדיקות שורש רמת המורכבות`
+
+§§ `המקרים`
+
+GIVEN classes IS A NUMBER, special IS A NUMBER, junior IS A NUMBER
+GIVETH AN `institution counted for its level`
+DECIDE `an ordinary school of` classes special junior IS
+    `a primary or junior high school counted`
+        (`classes of an ordinary school` WITH
+             `standard classes in all`   IS classes
+             `special-education classes` IS special
+             `classes in grades 7 to 9`  IS junior)
+
+-- תשפ"ו; an academic principal of a primary school at grade ב, three years
+-- in the post, paid for 1.9.2025. What varies is given.
+GIVEN i IS AN `institution counted for its level`
+      year IS A NUMBER
+      given IS A MAYBE NUMBER
+      new IS A BOOLEAN
+      asked IS A `which instruments`
+GIVETH A `complexity case`
+DECIDE `a complexity case for` i year given new asked IS
+    `complexity case` WITH
+        `the institution`                      IS i
+        `the school year opens in`             IS year
+        `the level the Ministry gave`          IS given
+        `new and not computed yet`             IS new
+        `levels in the four years before`      IS EMPTY
+        `consecutive years in the post on the eve` IS 3
+        `the first deputy's institution`       IS JUST `a primary school, or a farm or marine centre serving primary pupils`
+        `heads an adjacent junior high school` IS FALSE
+        `the education`                        IS `with a first degree`
+        `the grade in the tables`              IS 2
+        `the day the pay is for`               IS DATE_FROM_DMY 1 9 year
+        `the instruments asked`                IS asked
+
+GIVEN i IS AN `institution counted for its level`
+GIVETH A `complexity answer`
+DECIDE `the answer in תשפ"ו for` i IS
+    `the level of complexity under the law` (`a complexity case for` i 2025 NOTHING FALSE `every collection, with precedence`)
+
+GIVEN i IS AN `institution counted for its level`
+GIVETH A MAYBE NUMBER
+DECIDE `the level in תשפ"ו of` i IS
+    (`the answer in תשפ"ו for` i)'s `the level`
+
+§§ `בית ספר רגיל`
+
+-- The Ministry's page: 15 classes, 3 of them in special education and 2 in a
+-- junior high: 18.2, level 6. A principal at level 6 teaches 7 hours a week and
+-- a first deputy of a primary school 20.
+`the school of the Ministry's page` MEANS `an ordinary school of` 15 3 2
+#EVAL `the answer in תשפ"ו for` `the school of the Ministry's page`
+#ASSERT (`the answer in תשפ"ו for` `the school of the Ministry's page`)'s `the management index` EQUALS JUST 18.2
+#ASSERT `the level in תשפ"ו of` `the school of the Ministry's page` EQUALS JUST 6
+#ASSERT (`the answer in תשפ"ו for` `the school of the Ministry's page`)'s `the principal's weekly teaching hours` EQUALS JUST 7
+#ASSERT (`the answer in תשפ"ו for` `the school of the Ministry's page`)'s `the first deputy's weekly teaching hours` EQUALS JUST 20
+#ASSERT (`the answer in תשפ"ו for` `the school of the Ministry's page`)'s `the principal's table pay` EQUALS `the managers' table pay on` (DATE_FROM_DMY 1 9 2025) `the academic principals' tables` 6 2
+#ASSERT NOT (`the answer in תשפ"ו for` `the school of the Ministry's page`)'s `the principal's table pay` EQUALS NOTHING
+#ASSERT (`the answer in תשפ"ו for` `the school of the Ministry's page`)'s `the first deputy's table pay` EQUALS `the managers' table pay on` (DATE_FROM_DMY 1 9 2025) `the academic first deputies' tables` 6 2
+
+-- Every row of the table, at its last class and at the first class past it.
+#ASSERT map (GIVEN n YIELD `the level in תשפ"ו of` (`an ordinary school of` n 0 0)) (LIST 1, 6, 7, 9, 10, 12, 13, 14, 15, 17, 18, 20, 21, 24, 25) EQUALS LIST JUST 1, JUST 1, JUST 2, JUST 2, JUST 3, JUST 3, JUST 4, JUST 4, JUST 5, JUST 5, JUST 6, JUST 6, JUST 7, JUST 7, JUST 8
+-- One junior-high class carries a school over a line: 12 classes stand at 12,
+-- and at 12.1 when one of them is in grade ז.
+#ASSERT `the level in תשפ"ו of` (`an ordinary school of` 12 0 1) EQUALS JUST 4
+-- A special-education class of a junior high adds 2.1.
+#ASSERT (`the answer in תשפ"ו for` (`an ordinary school of` 1 1 1))'s `the management index` EQUALS JUST 2.1
+
+-- More classes never lower the level, whatever their kind.
+GIVEN n IS A NUMBER, special IS A NUMBER, junior IS A NUMBER
+GIVETH A NUMBER
+DECIDE `level of the school with` n special junior IS
+    fromMaybe 0 (`the level computed for` (`an ordinary school of` n special junior) 2025)
+
+`one more class never lowers a school's level` MEANS
+    all (GIVEN n YIELD
+            all (GIVEN s YIELD
+                        `level of the school with` (n PLUS 1) s 0 AT LEAST `level of the school with` n s 0
+                    AND `level of the school with` (n PLUS 1) (s PLUS 1) 0 AT LEAST `level of the school with` (n PLUS 1) s 0
+                    AND `level of the school with` (n PLUS 1) s 1 AT LEAST `level of the school with` (n PLUS 1) s 0)
+                (LIST 0, 1, 2, 3))
+        (range 3 26)
+#ASSERT `one more class never lowers a school's level`
+
+§§ `בית ספר לחינוך מיוחד`
+
+GIVEN n IS A NUMBER, stages IS A BOOLEAN, medical IS A BOOLEAN
+GIVETH AN `institution counted for its level`
+DECIDE `a special-education school of ordinary types` n stages medical IS
+    `a special-education school of its own` (`a special-education school with` (LIST `standard classes of type` 99 n) stages medical)
+
+-- Never below 3, and new, 3 as well.
+#ASSERT map (GIVEN n YIELD `the level in תשפ"ו of` (`a special-education school of ordinary types` n FALSE FALSE)) (LIST 1, 6, 7, 8, 10, 12, 13) EQUALS LIST JUST 3, JUST 3, JUST 4, JUST 5, JUST 6, JUST 7, JUST 8
+#ASSERT (`the level of complexity under the law` (`a complexity case for` (`a special-education school of ordinary types` 12 FALSE FALSE) 2025 NOTHING TRUE `every collection, with precedence`))'s `the level` EQUALS JUST 3
+-- Both additions: 11 classes, 22 × 1.1 = 24.2, level 8; with one, 23.1, level 7.
+#ASSERT (`the answer in תשפ"ו for` (`a special-education school of ordinary types` 11 TRUE TRUE))'s `the management index` EQUALS JUST 24.2
+#ASSERT `the level in תשפ"ו of` (`a special-education school of ordinary types` 11 TRUE TRUE) EQUALS JUST 8
+#ASSERT `the level in תשפ"ו of` (`a special-education school of ordinary types` 11 TRUE FALSE) EQUALS JUST 7
+
+§§ `מוסדות אחרים`
+
+#ASSERT `the level in תשפ"ו of` (`a regional support centre counted` 450 5) EQUALS JUST 3
+#ASSERT `the level in תשפ"ו of` (`a hearing-impairment centre counted` 1750) EQUALS JUST 3
+#ASSERT `the level in תשפ"ו of` `another therapeutic centre counted` EQUALS JUST 3
+#ASSERT `the level in תשפ"ו of` (`a Pisga centre counted` 1200) EQUALS JUST 3
+#ASSERT `the level in תשפ"ו of` (`a guidance centre counted` TRUE) EQUALS JUST 5
+#ASSERT `the level in תשפ"ו of` (`an independent Pais cluster counted` 200) EQUALS JUST 5
+#ASSERT `the level in תשפ"ו of` (`a Pais cluster adjacent to a junior high counted` (`classes of an ordinary school` WITH `standard classes in all` IS 18, `special-education classes` IS 0, `classes in grades 7 to 9` IS 18)) EQUALS JUST 6
+#ASSERT `the level in תשפ"ו of` (`a farm or marine centre counted` TRUE 210) EQUALS JUST 4
+#ASSERT `the level in תשפ"ו of` (`a large centre for gifted pupils counted` 600 30) EQUALS JUST 3
+#ASSERT `the level in תשפ"ו of` (`ulpanim under one principal counted` 2 12 TRUE) EQUALS JUST 3
+-- A large support centre: the procedure's six levels until תשפ"ה, the slides'
+-- eight from תשפ"ו.
+#ASSERT map (GIVEN y YIELD `the level computed for` (`a regional support centre counted` 2000 2) y) (LIST 2015, 2024, 2025) EQUALS LIST JUST 6, JUST 6, JUST 8
+
+§§ `השנים, רמה נתונה ומוסד חדש`
+
+-- No level before תשע"ד by this procedure, none for an ulpan principal before
+-- 1.9.2023, and none for a gifted centre before the slides.
+#ASSERT map (GIVEN y YIELD `the level computed for` (`an ordinary school of` 15 3 2) y) (LIST 2012, 2013, 2014, 2026) EQUALS LIST NOTHING, JUST 6, JUST 6, JUST 6
+#ASSERT map (GIVEN y YIELD `the level computed for` (`ulpanim under one principal counted` 2 12 TRUE) y) (LIST 2022, 2023) EQUALS LIST NOTHING, JUST 3
+#ASSERT map (GIVEN y YIELD `the level computed for` (`a large centre for gifted pupils counted` 600 30) y) (LIST 2024, 2025) EQUALS LIST NOTHING, JUST 3
+
+-- A level given is taken as it is, whatever the classes say; one that is not
+-- a level gives nothing.
+#ASSERT map (GIVEN l YIELD (`the level of complexity under the law` (`a complexity case for` (`an ordinary school of` 15 3 2) 2025 (JUST l) FALSE `every collection, with precedence`))'s `the level`) (LIST 1, 4, 8, 9) EQUALS LIST JUST 1, JUST 4, JUST 8, NOTHING
+#ASSERT (`the level of complexity under the law` (`a complexity case for` (`an ordinary school of` 15 3 2) 2025 (JUST 4) FALSE `every collection, with precedence`))'s `the management index` EQUALS NOTHING
+-- A new school is at 1 until December.
+#ASSERT (`the level of complexity under the law` (`a complexity case for` (`an ordinary school of` 15 3 2) 2025 NOTHING TRUE `every collection, with precedence`))'s `the level` EQUALS JUST 1
+-- No teaching hours by §§64–65 before 1.9.2015.
+#ASSERT (`the level of complexity under the law` (`a complexity case for` (`an ordinary school of` 15 3 2) 2014 NOTHING FALSE `every collection, with precedence`))'s `the principal's weekly teaching hours` EQUALS NOTHING
+
+§§ `שמונה שנים בתפקיד`
+
+-- The school falls from 6 to 4 (13 classes): a principal of eight years is
+-- paid by the mean, 6, and teaches by the school's 4; one of seven years is
+-- paid by 4.
+GIVEN years IS A NUMBER, asked IS A `which instruments`
+GIVETH A `complexity answer`
+DECIDE `a principal whose school fell from 6 to 4, after years in the post` years asked IS
+    `the level of complexity under the law`
+        (`complexity case` WITH
+            `the institution`                      IS `an ordinary school of` 13 0 0
+            `the school year opens in`             IS 2025
+            `the level the Ministry gave`          IS IF asked EQUALS `the agreements alone` THEN JUST 4 ELSE NOTHING
+            `new and not computed yet`             IS FALSE
+            `levels in the four years before`      IS map (GIVEN y YIELD `the level opening in` y 6) (range 2021 2024)
+            `consecutive years in the post on the eve` IS years
+            `the first deputy's institution`       IS NOTHING
+            `heads an adjacent junior high school` IS TRUE
+            `the education`                        IS `with a second degree`
+            `the grade in the tables`              IS 3
+            `the day the pay is for`               IS DATE_FROM_DMY 1 9 2025
+            `the instruments asked`                IS asked)
+
+#ASSERT map (GIVEN y YIELD (`a principal whose school fell from 6 to 4, after years in the post` y `every collection, with precedence`)'s `the level the manager is paid by`) (LIST 7, 8, 9) EQUALS LIST JUST 4, JUST 6, JUST 6
+#ASSERT (`a principal whose school fell from 6 to 4, after years in the post` 8 `every collection, with precedence`)'s `the principal's weekly teaching hours` EQUALS JUST 8
+#ASSERT (`a principal whose school fell from 6 to 4, after years in the post` 8 `every collection, with precedence`)'s `the first deputy's weekly teaching hours` EQUALS NOTHING
+#ASSERT (`a principal whose school fell from 6 to 4, after years in the post` 8 `every collection, with precedence`)'s `the principal's table pay` EQUALS `the managers' table pay on` (DATE_FROM_DMY 1 9 2025) `the academic adjacent junior-high principals' tables` 6 3
+
+-- The kinds side by side. The agreements print no formula: with the level
+-- given they give the hours and the pay, and without it nothing. The
+-- Ministry's procedure gives the level and not what follows from it.
+#ASSERT (`a principal whose school fell from 6 to 4, after years in the post` 8 `the agreements alone`)'s `the level the manager is paid by` EQUALS JUST 6
+#ASSERT (`the level of complexity under the law` (`a complexity case for` `the school of the Ministry's page` 2025 NOTHING FALSE `the agreements alone`))'s `the level` EQUALS NOTHING
+#ASSERT (`the level of complexity under the law` (`a complexity case for` `the school of the Ministry's page` 2025 NOTHING FALSE `the staffing procedures alone`))'s `the level` EQUALS JUST 6
+#ASSERT (`the level of complexity under the law` (`a complexity case for` `the school of the Ministry's page` 2025 NOTHING FALSE `the staffing procedures alone`))'s `the principal's weekly teaching hours` EQUALS NOTHING
+#ASSERT (`the level of complexity under the law` (`a complexity case for` `the school of the Ministry's page` 2025 NOTHING FALSE `the takanon alone`))'s `the level` EQUALS NOTHING

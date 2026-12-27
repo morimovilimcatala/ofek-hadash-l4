@@ -127,12 +127,20 @@ ROOTS = [
      "שאלה אחת על פיטורי עובד הוראה: הנוהל ומי חותם, המועד האחרון, ההגבלות, ההודעה המוקדמת "
      "ופיצויי הפיטורים — כל תשובה מהכלל שקובע אותה בתקנון (סעיף 1.28 וסעיף כל שלב), בהסכם עוז "
      "לתמורה (סעיף 49) ובחוקים, ומה שהשורש אינו עונה עליו."),
+    # a question root: an institution's level of complexity, worked out from
+    # its classes, hours or employees, and the hours and pay that follow it
+    ("complexity-root", "complexity-root.html", "",
+     "שורש רמת המורכבות",
+     "שאלה אחת על רמת המורכבות (1 עד 8) של בית ספר או מוסד חינוך: המדד מתוך הכיתות, השעות או "
+     "עובדי ההוראה, הרמה לפי הטבלה, ומה שנגזר ממנה — שעות ההוראה והשכר הטבלאי של המנהל ושל הסגן "
+     "הראשון, וההגנה על מי ששמונה שנים בתפקיד. אפשר גם לתת רמה ידועה, והיא נלקחת כמו שהיא."),
     ("circulars-root", "circulars/root.html", "circulars",
      "שורש החוזרים",
      "כל חוזר שמדבר על פריט באוצר המילים המשותף, רשום פעם אחת כמסמך, ומה הוא אומר לכל "
      "מקרה. השורש מייבא אותו לצד שורשי התקנון וההסכמים, וסדר העדיפות מכריע ביניהם — "
      "ובכלל זה החוזר המאוחר על המוקדם."),
-    # the Ministry's yearly staffing procedures (MMS-947)
+    # the Ministry's yearly staffing procedures (MMS-947), and its procedure
+    # on the level of complexity, which registers nothing
     ("procedures-root", "procedures/root.html", "procedures",
      "שורש נוהלי השיבוץ",
      "נוהלי הקליטה והשיבוץ השנתיים של משרד החינוך לעובדי המדינה, ומה כל מהדורה אומרת על פריט "
@@ -348,6 +356,9 @@ def page_body(module: str, here: str, coll: str, heading: str, about: str, *,
         term = next((h, t) for m, h, _, t, _ in ROOTS if m == "termination-root")
         parts.append(f'<p class="lede">פיטורי עובד הוראה נשאלים מכאן: '
                      f'<a href="{rel(term[0], here)}">{esc(term[1])}</a>.</p>')
+        level = next((h, t) for m, h, _, t, _ in ROOTS if m == "complexity-root")
+        parts.append(f'<p class="lede">רמת המורכבות של בית ספר נשאלת מכאן: '
+                     f'<a href="{rel(level[0], here)}">{esc(level[1])}</a>.</p>')
         rows = []
         for line in strings(evaluated("root", "`the resolutions report`") or ""):
             item, sources, governs, rule, n = (line.split(" | ") + [""] * 5)[:5]
@@ -372,6 +383,12 @@ def page_body(module: str, here: str, coll: str, heading: str, about: str, *,
                      'תקנון 1.28, 3.5 (וגם לגננות, לפי 2.1.5), 5.5, 6.5, 7.3.4 ו־7.6.4, הסכם עוז לתמורה סעיף 49 ונספח ה׳, חוק עבודת נשים סעיף 9, חוק הודעה מוקדמת '
                      'לפיטורים ולהתפטרות וחוק פיצויי פיטורים. הוא אינו שוקל סדר עדיפות בין מסמכים; '
                      'הרצפה של החוק נשקלת בכלל של החוק עצמו (סעיף 31 לחוק פיצויי פיטורים).</p>')
+    elif module == "complexity-root":
+        # a question root too: the documents it calls carry their own text
+        parts.append('<p class="lede">הוא קורא לכללים שבמסמכים האלה, ואינו מעתיק אותם: '
+                     'נוהל משרד החינוך מיום 18.2.2015, מצגת המשרד (למרכז מחוננים גדול, לאולפנים '
+                     'ולמתי״א גדול), הסכם המנהלים מיום 4.3.2015 סעיפים 64, 65, 68 ו־69, וטבלאות השכר '
+                     'שבתוקף ביום שנשאל עליו.</p>')
     else:
         items = []
         for m, t in registered(module):

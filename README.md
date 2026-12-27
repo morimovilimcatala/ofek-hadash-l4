@@ -47,6 +47,7 @@ convention.
 | What is a pay item worth this month? | `pay item amount` in `l4/roots/root.l4` | `teaching case` | `l4/tests/root-tests.l4` |
 | What is the month's salary? | `monthly salary` in `l4/roots/salary-root.l4`; what it cannot say, `what the month leaves unanswered` | `teaching case` | `l4/tests/salary-root-tests.l4` |
 | May this teacher be dismissed, and what is owed? | `the dismissal under the law` in `l4/roots/termination-root.l4` | `termination case` | `l4/tests/termination-root-tests.l4` |
+| What is this school's level of complexity, and what hours and pay follow it? | `the level of complexity under the law` in `l4/roots/complexity-root.l4` | `complexity case` | `l4/tests/complexity-root-tests.l4` |
 
 To ask one, write a file beside the tests, import the root, build the facts
 record and `#EVAL` the rule:

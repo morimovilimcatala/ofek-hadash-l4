@@ -15,7 +15,8 @@ question is asked. This page is the convention every entry point follows.
   floor last. These exist for the items in `l4/lib/vocabulary.l4`.
 - **A question root** (`l4/roots/<topic>-root.l4`) answers a question that
   is not one pay item: the month's salary (`salary-root`), the dismissal of
-  a teacher (`termination-root`). It composes rules; it registers no
+  a teacher (`termination-root`), a school's level of complexity
+  (`complexity-root`). It composes rules; it registers no
   instrument and decides no precedence of its own.
 
 ## What a question root is
@@ -102,3 +103,17 @@ annex ה' for a permanent Oz teacher; §7.3.4 and §7.6.4 for who may remove a
 deputy or a principal. The stages inside Oz annex ה' are encoded in its own
 file and not composed here. A dismissal for misconduct is under the Civil
 Service (Discipline) Law, outside the corpus.
+
+## The second: the level of complexity
+
+`l4/roots/complexity-root.l4` takes a `complexity case` (the institution
+with its counts, the school year, the manager's years in the post, grade and
+education) and answers `the level of complexity under the law`: the
+management index and the level from 1 to 8 by the Ministry's procedure of
+18.2.2015, and what follows from the level: the weekly teaching hours of the
+principal and the first deputy (§§64–65 of the agreement of 4.3.2015), the
+level kept after eight years in the post (§§68–69), and the table pay in
+force on the day. A level already known is given as a fact and nothing is
+computed. The Ministry's slides are asked only for what they alone print: a
+large centre for gifted pupils, the ulpanim, and a large regional support
+centre from תשפ"ו.

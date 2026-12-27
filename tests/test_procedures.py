@@ -18,8 +18,11 @@ ROOT = Path(__file__).resolve().parent.parent
 L4 = ROOT / "l4" / "procedures"
 CORPUS = ROOT / "corpus" / "akn" / "procedures"
 ROOTS = ROOT / "l4" / "roots"
+# The Ministry's procedure on the level of complexity and its slides, which
+# are no yearly edition and set no pay item: l4/roots/complexity-root.l4 asks them
+COMPLEXITY = {"2015-02-18_moe_complexity-levels", "2026-01-22_moe_complexity-levels-slides"}
 # תשע"ו prints no table of allowances, so it makes no claim for a pay item
-NO_TABLE = {"2015-04-29_moe_staffing-placement_tashav"}
+NO_TABLE = {"2015-04-29_moe_staffing-placement_tashav"} | COMPLEXITY
 
 
 def imports(f: Path) -> set[str]:
@@ -53,7 +56,8 @@ class TheStaffingProcedures(unittest.TestCase):
             if root.name == "procedures-root.l4":
                 continue
             with self.subTest(root=root.name):
-                self.assertEqual(imports(root) & editions, set())
+                asks = COMPLEXITY if root.name == "complexity-root.l4" else set()
+                self.assertEqual(imports(root) & editions, asks)
 
     def test_a_procedure_is_its_own_kind_of_instrument(self):
         for f in L4.glob("*.l4"):

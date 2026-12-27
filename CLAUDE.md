@@ -230,7 +230,9 @@ all the files to give one answer", and disagreements raised as errors.
   and a circular never speak to one case, and a difference between them is
   one of population, not a contradiction; it never out-ranks an agreement
   (`precedence.staffing-procedure`, a pick for the lawyer, MMS-948). The nine
-  editions the corpus holds are encoded whole. The agreements' root holds one root
+  editions the corpus holds are encoded whole. The collection also holds the
+  Ministry's procedure of 18.2.2015 on the level of complexity, which the
+  union accepted, and its slides: they set no pay item and register nothing. The agreements' root holds one root
   per family of agreements, as the corpus groups them (MMS-548):
   `ofek-hadash-root.l4`, `oz-latmura-root.l4`, `teachers-general-root.l4`
   and `framework-agreements-root.l4` (the client, 2026-11-15, MMS-538)
@@ -272,8 +274,8 @@ all the files to give one answer", and disagreements raised as errors.
   collection, with precedence` for the law's answer): that collection's ruling by its own rule, with no
   precedence between collections and no statutes' floor, to set the
   collections side by side. The law's published rules are `pay item
-  amount`, `salary component amount`, `monthly salary` and `the dismissal
-  under the law`, beside the
+  amount`, `salary component amount`, `monthly salary`, `the dismissal
+  under the law` and `the level of complexity under the law`, beside the
   ministry simulator's in `l4/reference/educalc/` (the rest are `@desc`,
   not `@export`); a published rule's name is declared nowhere else. It holds no question (the client,
   2026-10-22: "the root shouldn't be asking questions at all, they should
@@ -319,7 +321,9 @@ all the files to give one answer", and disagreements raised as errors.
   calls the rule of the instrument that sets it and never copies it, and a
   field `not answered here` says what it does not compose. The first is
   `termination-root.l4` (the dismissal of a teaching employee); its worked
-  cases are `l4/tests/termination-root-tests.l4`.
+  cases are `l4/tests/termination-root-tests.l4`. The second is
+  `complexity-root.l4` (an institution's level of complexity, from its
+  classes, hours or employees, and the hours and pay that follow it).
 - The site shows each root on its own page (`tools/roots.py`: root.html,
   circulars/root.html, …), read off the module and `make l4`'s results.
   A root imports whole families of instruments, the heaviest check there

@@ -1,0 +1,603 @@
+-- נוהל קביעת מורכבות למוסדות בחינוך הרשמי (18.2.2015): how the Ministry of
+-- Education works out an official institution's level of complexity, 1 to 8,
+-- from the counts the principals' agreement of 4.3.2015 names (its §§9–15)
+-- without printing how they are weighed. The Ministry sent it to the
+-- teachers' union under that agreement, and the union's secretary-general
+-- wrote back that it is accepted; the letter bound with it says so.
+--
+-- An institution's level sets its principal's and first deputy's table pay
+-- and teaching hours. Everywhere else in the encoding the level is given;
+-- here it is computed: §1 for primary, junior high and special-education
+-- schools, §§2–8 for the other institutions, and §9 for the day, the data,
+-- several schools under one manager and the mean of past levels that §68(ב)
+-- of the agreement leaves to it. The question "what is this school's level"
+-- is asked in l4/roots/complexity-root.l4, which calls these rules.
+--
+-- It is not one of the yearly staffing procedures: it is for no one school
+-- year, and it sets no pay item of the shared vocabulary, so it registers no
+-- instrument with the procedures' root.
+
+IMPORT prelude
+IMPORT `complexity-tables`
+IMPORT `2015-03-04_ofek-hadash_principals-pay-changes`
+
+-- not weighed against `the Equal Pay Law`: the word the search found is
+-- ‘בעל’ in the sense of "having" (a school of more than one stage, pupils
+-- with disabilities); an institution's level comes from its counts and
+-- compares no employee's pay with another's.
+
+§ `נוהל קביעת מורכבות למוסדות בחינוך הרשמי`
+
+-- akn:preamble The Ministry's letter and the procedure's opening: a label row with no text of its own.
+-- akn:preamble/p1 The letter's date, written by hand (4.3.15); no rule.
+-- akn:preamble/p2 akn:preamble/p3 akn:preamble/p4 akn:preamble/p5 Whom the letter is to, the union's secretary-general; no rule.
+-- akn:preamble/p6 akn:preamble/p7 The letter's subject and the agreement it answers; no rule.
+-- akn:preamble/p9 akn:preamble/p10 akn:preamble/p11 akn:preamble/p12 The letter's signature; no rule.
+-- akn:preamble/p13 akn:preamble/p14 akn:preamble/p15 akn:preamble/p16 akn:preamble/p17 akn:preamble/p18 akn:preamble/p19 The letter's copies; no rule.
+-- akn:preamble/p20 akn:preamble/p21 The procedure's date, 18 February 2015; no rule.
+-- akn:preamble/p22 The procedure's title; no rule.
+
+§§ `תחולה והגדרות`
+
+-- From 1.3.2014, the day the principals' agreement works back to, in place of
+-- the levels of §66 of the base agreement, which the agreement voids (§70).
+@ref akn:preamble/p8 akn:preamble/p29
+GIVEN d IS A DATE
+GIVETH A BOOLEAN
+DECIDE `the complexity procedure applies on` d IF
+    d `is on or after` `the 2015 principals' changes apply from`
+
+#ASSERT `the complexity procedure applies on` (DATE_FROM_DMY 1 3 2014)
+#ASSERT NOT `the complexity procedure applies on` (DATE_FROM_DMY 28 2 2014)
+-- the levels it replaces stop on the day it starts
+#ASSERT NOT `a base-agreement section the 2015 principals' agreement voids is in force on` "66" (DATE_FROM_DMY 1 3 2014)
+
+-- akn:preamble/p23 The heading of the definitions; no rule.
+-- akn:preamble/p24 akn:preamble/p25 akn:preamble/p26 akn:preamble/p27 A standard class in ordinary and in special education, a standard kindergarten class of a young division and a standard hour: the definitions §8 of the agreement of 4.3.2015 prints, encoded there with its parameters. They are the Ministry's counts, and the inputs here.
+-- akn:preamble/p28 The heading of the computation; no rule.
+
+§§ `טבלאות הרמות`
+
+-- Every table of the procedure is printed the same way: rows of "above x and
+-- up to y", the level rising by one a row, the upper bound inside its row.
+-- The first table says so of every row ("כולל"); §§3, 5, 7 and 8 only of the
+-- first, and their next row opens "above" the same number, so an upper bound
+-- can only belong to the row it closes.
+GIVEN measure IS A NUMBER       @desc the management index, or the hours or employees counted
+      `first level` IS A NUMBER @desc the level of the table's first row
+      `upper bounds` IS A LIST OF NUMBER @desc the "up to" of every row but the last
+GIVETH A NUMBER
+DECIDE `the level of` measure `in the bands from level` `first level` `upper bounds` IS
+    CONSIDER `upper bounds`
+    WHEN EMPTY THEN `first level`
+    WHEN b FOLLOWED BY rest THEN
+        IF measure AT MOST b
+        THEN `first level`
+        ELSE `the level of` measure `in the bands from level` (`first level` PLUS 1) rest
+
+§§ `1 בתי ספר יסודיים, חטיבות ביניים ובתי ספר לחינוך מיוחד`
+
+-- akn:art_1 The heading of §1; its paragraphs follow.
+
+-- 1.א: the table, one for the three kinds of school.
+@ref akn:art_1__para_a akn:art_1__para_a/t1
+GIVEN `management index` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `a school's level for the index` `management index` IS
+    `the level of` `management index` `in the bands from level` 1 (LIST 6, 9, 12, 14, 17, 20, 24)
+
+#ASSERT map `a school's level for the index` (LIST 6, 9, 12, 14, 17, 20, 24, 25) EQUALS LIST 1, 2, 3, 4, 5, 6, 7, 8
+#ASSERT map `a school's level for the index` (LIST 6.1, 9.1, 12.1, 14.1, 17.1, 20.1, 24.1) EQUALS LIST 2, 3, 4, 5, 6, 7, 8
+
+-- 1.ג: what the index counts. The note under it: the kindergarten classes of
+-- a young division count as classes of the school, other kindergarten classes
+-- do not.
+@desc The standard classes of a primary or junior high school that is not a special-education school, as the Ministry counts them.
+DECLARE `classes of an ordinary school` HAS
+    `standard classes in all`             IS A NUMBER @desc ordinary and special-education together, with the kindergarten classes of a young division and without other kindergarten classes
+    `special-education classes`           IS A NUMBER @desc those of them that are special-education classes
+    `classes in grades 7 to 9`            IS A NUMBER @desc those of them in grades ז, ח and ט, special-education ones included
+
+-- 1.ג.1: every standard class once, a special-education class once more, and
+-- 0.1 for a class of grades ז to ט. So a special-education class of a junior
+-- high adds 2.1. ("כל כיתה תקנית בבית הספר בשכבות ז, ח, ט" takes in the
+-- special-education classes too.)
+@ref akn:art_1__para_c akn:art_1__para_c/p2 akn:art_1__para_c__subpara_1 akn:art_1__para_c__subpara_1/p1
+GIVEN s IS A `classes of an ordinary school`
+GIVETH A NUMBER
+DECIDE `the management index of an ordinary school` s IS
+    s's `standard classes in all`
+    PLUS s's `special-education classes`
+    PLUS 0.1 TIMES s's `classes in grades 7 to 9`
+
+GIVEN s IS A `classes of an ordinary school`
+GIVETH A NUMBER
+DECIDE `an ordinary school's level` s IS
+    `a school's level for the index` (`the management index of an ordinary school` s)
+
+-- What one more class adds, by its kind.
+#ASSERT `the management index of an ordinary school` (`classes of an ordinary school` WITH `standard classes in all` IS 1, `special-education classes` IS 0, `classes in grades 7 to 9` IS 0) EQUALS 1
+#ASSERT `the management index of an ordinary school` (`classes of an ordinary school` WITH `standard classes in all` IS 1, `special-education classes` IS 0, `classes in grades 7 to 9` IS 1) EQUALS 1.1
+#ASSERT `the management index of an ordinary school` (`classes of an ordinary school` WITH `standard classes in all` IS 1, `special-education classes` IS 1, `classes in grades 7 to 9` IS 0) EQUALS 2
+#ASSERT `the management index of an ordinary school` (`classes of an ordinary school` WITH `standard classes in all` IS 1, `special-education classes` IS 1, `classes in grades 7 to 9` IS 1) EQUALS 2.1
+
+-- Example ב': a school of grades א to ח with 15 classes, 4 of them in grades
+-- ז and ח and 2 in special education: 17.4, level 6, as printed.
+@ref akn:art_1__para_c__subpara_1/p5 akn:art_1__para_c__subpara_1/p6 akn:art_1__para_c__subpara_1/p7
+`the school of example ב'` MEANS
+    `classes of an ordinary school` WITH `standard classes in all` IS 15, `special-education classes` IS 2, `classes in grades 7 to 9` IS 4
+#ASSERT `the management index of an ordinary school` `the school of example ב'` EQUALS 17.4
+#ASSERT `an ordinary school's level` `the school of example ב'` EQUALS 6
+
+-- Example א': 10 classes, 2 of them in special education, none above grade ו:
+-- 10 + 2 = 12, and the example says level 4.
+-- F-moe-complexity-2015-a: the table puts "above 9 and up to 12 (inclusive)"
+-- at level 3, and example ג' below comes to 9.45 and says 4 as well. The
+-- reading adopted (convention precedence.example): the rule and its table
+-- govern, and both schools are at level 3. The Ministry's later slides give
+-- example א' two classes of grades ז and ח, 12.2, which is level 4.
+@ref akn:art_1__para_c__subpara_1/p2 akn:art_1__para_c__subpara_1/p3 akn:art_1__para_c__subpara_1/p4
+`the school of example א'` MEANS
+    `classes of an ordinary school` WITH `standard classes in all` IS 10, `special-education classes` IS 2, `classes in grades 7 to 9` IS 0
+`the level example א' prints` MEANS 4
+#ASSERT `the management index of an ordinary school` `the school of example א'` EQUALS 12
+
+-- 1.ג.2: a special-education school. A class counts 2.4, 2.2 or 2 by its
+-- type, and the sum is raised by 5% where the school has classes in more than
+-- one stage and by 5% where it is a medical institution, the two added.
+-- akn:art_1__para_c__subpara_2 The heading of 1.ג.2; its rules follow.
+DECLARE `weight group of a special-education class` IS ONE OF
+    `group A, weighed 2.4`
+    `group B, weighed 2.2`
+    `group C, weighed 2`
+
+-- A: autistic pupils (21) and severe mental disorders (28). B: the codes the
+-- table lists. C: every other type.
+@ref akn:art_1__para_c__subpara_2/p4 akn:art_1__para_c__subpara_2/t1
+`the class types of group A` MEANS LIST 21, 28
+
+@ref akn:art_1__para_c__subpara_2/p6 akn:art_1__para_c__subpara_2/t2
+`the class types of group B` MEANS LIST 16, 15, 26, 24, 19, 11, 12
+
+-- A type opened later is placed in a group by the hour its school day ends,
+-- as the director-general's circular נח/8(ב) fixes it for the type, to match
+-- the hour of each group. The Ministry's placing is an input; until it is
+-- made the type is one of "the other types".
+@ref akn:art_1__para_c__subpara_2/p8 akn:art_1__para_c__subpara_2/p16
+GIVEN `type code` IS A NUMBER, `the Ministry's placing of a new type` IS A MAYBE `weight group of a special-education class`
+GIVETH A `weight group of a special-education class`
+DECIDE `the weight group of` `type code` `the Ministry's placing of a new type` IS
+    BRANCH
+        IF elem `type code` `the class types of group A` THEN `group A, weighed 2.4`
+        IF elem `type code` `the class types of group B` THEN `group B, weighed 2.2`
+        OTHERWISE fromMaybe `group C, weighed 2` `the Ministry's placing of a new type`
+
+@ref akn:art_1__para_c__subpara_2/p5 akn:art_1__para_c__subpara_2/p7 akn:art_1__para_c__subpara_2/p9
+GIVEN g IS A `weight group of a special-education class`
+GIVETH A NUMBER
+DECIDE `the weight of a class in` g IS
+    CONSIDER g
+    WHEN `group A, weighed 2.4` THEN 2.4
+    WHEN `group B, weighed 2.2` THEN 2.2
+    WHEN `group C, weighed 2`   THEN 2
+
+@desc The standard classes of a special-education school of one type.
+DECLARE `classes of one type` HAS
+    `the type's code`           IS A NUMBER @desc the Ministry's code of the class type (סוג כיתה)
+    `standard classes of the type` IS A NUMBER
+    `the group the Ministry placed it in` IS A MAYBE `weight group of a special-education class` @desc for a type opened after the procedure; NOTHING otherwise
+
+@desc A special-education school as the procedure counts it.
+DECLARE `special-education school counted` HAS
+    `its classes by type`                  IS A LIST OF `classes of one type`
+    `it has classes in grades 1 to 6`      IS A BOOLEAN
+    `it has classes in grades 7 to 9 too`  IS A BOOLEAN @desc whether it has classes in grades ז to ט, with others or alone
+    `it has classes in grade 10 or above`  IS A BOOLEAN
+    `it is a medical institution`          IS A BOOLEAN @desc מוסד חינוך מסוג רפואי
+
+-- S: 0.05 for classes in two stages or three. For this alone grades א–ו are
+-- one stage, ז–ט the second and י and above the third.
+@ref akn:art_1__para_c__subpara_2/p10
+GIVEN s IS A `special-education school counted`
+GIVETH A BOOLEAN
+DECIDE `it has classes in more than one stage` s IF
+        (s's `it has classes in grades 1 to 6` AND s's `it has classes in grades 7 to 9 too`)
+     OR (s's `it has classes in grades 1 to 6` AND s's `it has classes in grade 10 or above`)
+     OR (s's `it has classes in grades 7 to 9 too` AND s's `it has classes in grade 10 or above`)
+
+-- R: 0.05 for a medical institution. Both together: 0.05 + 0.05, times 1.1,
+-- and not 1.05 twice.
+@ref akn:art_1__para_c__subpara_2/p3 akn:art_1__para_c__subpara_2/p11 akn:art_1__para_c__subpara_2/p15
+GIVEN s IS A `special-education school counted`
+GIVETH A NUMBER
+DECIDE `one plus S and R` s IS
+    1 PLUS (IF `it has classes in more than one stage` s THEN 0.05 ELSE 0)
+      PLUS (IF s's `it is a medical institution` THEN 0.05 ELSE 0)
+
+@ref akn:art_1__para_c__subpara_2/p1 akn:art_1__para_c__subpara_2/p2
+GIVEN s IS A `special-education school counted`
+GIVETH A NUMBER
+DECIDE `the management index of a special-education school` s IS
+    sum (map `the weighed classes of` (s's `its classes by type`)) TIMES `one plus S and R` s
+    WHERE
+        GIVEN t IS A `classes of one type`
+        GIVETH A NUMBER
+        DECIDE `the weighed classes of` t IS
+            t's `standard classes of the type`
+            TIMES `the weight of a class in` (`the weight group of` (t's `the type's code`) (t's `the group the Ministry placed it in`))
+
+-- 1.ב: never below 3.
+@ref akn:art_1__para_b
+`the lowest level of a special-education school` MEANS 3
+
+GIVEN s IS A `special-education school counted`
+GIVETH A NUMBER
+DECIDE `a special-education school's level` s IS
+    max `the lowest level of a special-education school`
+        (`a school's level for the index` (`the management index of a special-education school` s))
+
+GIVEN code IS A NUMBER, n IS A NUMBER
+GIVETH A `classes of one type`
+DECIDE `standard classes of type` code n IS
+    `classes of one type` WITH
+        `the type's code`                     IS code
+        `standard classes of the type`        IS n
+        `the group the Ministry placed it in` IS NOTHING
+
+GIVEN classes IS A LIST OF `classes of one type`
+      `several stages` IS A BOOLEAN
+      medical IS A BOOLEAN
+GIVETH A `special-education school counted`
+DECIDE `a special-education school with` classes `several stages` medical IS
+    `special-education school counted` WITH
+        `its classes by type`                 IS classes
+        `it has classes in grades 1 to 6`     IS TRUE
+        `it has classes in grades 7 to 9 too` IS `several stages`
+        `it has classes in grade 10 or above` IS FALSE
+        `it is a medical institution`         IS medical
+
+-- Ten classes of the type no list names (2 each): 20, with one addition 21,
+-- with both 22 and not 22.05.
+#ASSERT `the management index of a special-education school` (`a special-education school with` (LIST `standard classes of type` 99 10) FALSE FALSE) EQUALS 20
+#ASSERT `the management index of a special-education school` (`a special-education school with` (LIST `standard classes of type` 99 10) TRUE FALSE) EQUALS 21
+#ASSERT `the management index of a special-education school` (`a special-education school with` (LIST `standard classes of type` 99 10) FALSE TRUE) EQUALS 21
+#ASSERT `the management index of a special-education school` (`a special-education school with` (LIST `standard classes of type` 99 10) TRUE TRUE) EQUALS 22
+-- A school of one class is at level 3, not 1; one of seven stands at 14.
+#ASSERT `a special-education school's level` (`a special-education school with` (LIST `standard classes of type` 21 1) FALSE FALSE) EQUALS 3
+#ASSERT `a special-education school's level` (`a special-education school with` (LIST `standard classes of type` 99 7) FALSE FALSE) EQUALS 4
+
+-- Example ג': three classes of type 24 and one of type 21, three of them in
+-- grades א to ו and one in י to י"ב: (2.4 + 3 × 2.2) × 1.05 = 9.45, and the
+-- example says level 4 (F-moe-complexity-2015-a, above: level 3).
+@ref akn:art_1__para_c__subpara_2/p12 akn:art_1__para_c__subpara_2/p13 akn:art_1__para_c__subpara_2/p14
+`the school of example ג'` MEANS
+    `special-education school counted` WITH
+        `its classes by type`                 IS LIST `standard classes of type` 24 3, `standard classes of type` 21 1
+        `it has classes in grades 1 to 6`     IS TRUE
+        `it has classes in grades 7 to 9 too` IS FALSE
+        `it has classes in grade 10 or above` IS TRUE
+        `it is a medical institution`         IS FALSE
+`the level example ג' prints` MEANS 4
+#ASSERT `the management index of a special-education school` `the school of example ג'` EQUALS 9.45
+
+`two worked examples of the complexity procedure say 4 where its table gives 3` MEANS
+        `an ordinary school's level` `the school of example א'` EQUALS 3
+    AND `the level example א' prints` EQUALS 4
+    AND `a special-education school's level` `the school of example ג'` EQUALS 3
+    AND `the level example ג' prints` EQUALS 4
+#ASSERT `two worked examples of the complexity procedure say 4 where its table gives 3`
+
+§§ `2 מתי"א`
+
+-- akn:art_2 The heading of §2; its paragraphs follow.
+
+-- (א): the table of the regional support centres (מתי"א). Its last row is
+-- "above 1,200", level 6.
+@ref akn:art_2__para_a akn:art_2__para_a/t1
+GIVEN `management index` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `a regional support centre's level for the index` `management index` IS
+    `the level of` `management index` `in the bands from level` 1 (LIST 240, 480, 720, 960, 1200)
+
+-- (ב): the standard classes it serves, raised by 5% for every local authority
+-- after the first.
+@ref akn:art_2__para_b akn:art_2__para_b/p2 akn:art_2__para_b/p3 akn:art_2__para_b/p4
+GIVEN `standard classes it serves` IS A NUMBER, `local authorities it serves` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the management index of a regional support centre` `standard classes it serves` `local authorities it serves` IS
+    `standard classes it serves` TIMES (1 PLUS (`local authorities it serves` MINUS 1) TIMES 0.05)
+
+GIVEN `standard classes it serves` IS A NUMBER, `local authorities it serves` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `a regional support centre's level by the complexity procedure` `standard classes it serves` `local authorities it serves` IS
+    `a regional support centre's level for the index` (`the management index of a regional support centre` `standard classes it serves` `local authorities it serves`)
+
+#ASSERT map `a regional support centre's level for the index` (LIST 240, 480, 720, 960, 1200, 1201) EQUALS LIST 1, 2, 3, 4, 5, 6
+#ASSERT map `a regional support centre's level for the index` (LIST 241, 481, 721, 961, 5000) EQUALS LIST 2, 3, 4, 5, 6
+-- Example ד': 450 classes in 5 authorities: 540, level 3, as printed.
+@ref akn:art_2__para_b/p5 akn:art_2__para_b/p6 akn:art_2__para_b/p7
+`the support centre of example ד'` MEANS `the management index of a regional support centre` 450 5
+#ASSERT `the support centre of example ד'` EQUALS 540
+#ASSERT `a regional support centre's level by the complexity procedure` 450 5 EQUALS 3
+
+§§ `3–4 מרכזים טיפוליים`
+
+-- akn:art_3 The heading of §3; its rule follows.
+
+-- §3: a therapeutic centre for hearing impairment, by its standard hours; the
+-- table opens at level 2.
+@ref akn:art_3/p1 akn:art_3/t1
+GIVEN `standard hours` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `a hearing-impairment centre's level` `standard hours` IS
+    `the level of` `standard hours` `in the bands from level` 2 (LIST 750, 1750, 2750)
+
+#ASSERT map `a hearing-impairment centre's level` (LIST 750, 1750, 2750, 2751) EQUALS LIST 2, 3, 4, 5
+#ASSERT map `a hearing-impairment centre's level` (LIST 751, 1751) EQUALS LIST 3, 4
+
+-- §4: any other therapeutic centre is at level 3.
+@ref akn:art_4
+`another therapeutic centre's level` MEANS 3
+
+§§ `5 פסג"ה`
+
+-- akn:art_5 The heading of §5; its rule follows.
+
+-- By the teaching employees the centre serves.
+@ref akn:art_5/p1 akn:art_5/t1
+GIVEN `teaching employees it serves` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `a Pisga centre's level` `teaching employees it serves` IS
+    `the level of` `teaching employees it serves` `in the bands from level` 1 (LIST 500, 1000, 1750, 2500, 3500)
+
+#ASSERT map `a Pisga centre's level` (LIST 500, 1000, 1750, 2500, 3500, 3501) EQUALS LIST 1, 2, 3, 4, 5, 6
+#ASSERT map `a Pisga centre's level` (LIST 501, 1001, 1751, 2501) EQUALS LIST 2, 3, 4, 5
+
+§§ `6 מרכזי הדרכה`
+
+-- akn:art_6 The heading of §6 (the learning centres of the youth and society administration); its rules follow.
+-- akn:art_6/p1 The words that introduce the two sizes; no rule.
+
+-- A small centre has a principal alone, a large one a principal and a deputy.
+@ref akn:art_6/p2 akn:art_6/p3
+GIVEN `it has a deputy principal` IS A BOOLEAN
+GIVETH A NUMBER
+DECIDE `a guidance centre's level` `it has a deputy principal` IS
+    IF `it has a deputy principal` THEN 5 ELSE 2
+
+§§ `7 אשכולות פיס`
+
+-- akn:art_7 The heading of §7; its rules follow.
+-- akn:art_7/p1 The words that introduce them; no rule.
+
+-- An independent cluster, by its standard hours; the table opens at level 4.
+@ref akn:art_7/p2 akn:art_7/t1
+GIVEN `standard hours` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `an independent Pais cluster's level` `standard hours` IS
+    `the level of` `standard hours` `in the bands from level` 4 (LIST 140, 280)
+
+#ASSERT map `an independent Pais cluster's level` (LIST 140, 141, 280, 281) EQUALS LIST 4, 5, 5, 6
+
+-- One adjacent to a junior high, under its institution code, has the junior
+-- high's level.
+@ref akn:art_7/p3
+GIVEN `the junior high school's level` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `an adjacent Pais cluster's level` `the junior high school's level` IS
+    `the junior high school's level`
+
+§§ `8 מרכזים ימיים וחוות חקלאיות`
+
+-- akn:art_8 The heading of §8; its rule follows.
+
+@ref akn:art_8/p1 akn:art_8/t1
+GIVEN `standard hours` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `a farm's or marine centre's level` `standard hours` IS
+    `the level of` `standard hours` `in the bands from level` 1 (LIST 70, 150, 200, 220)
+
+#ASSERT map `a farm's or marine centre's level` (LIST 70, 150, 200, 220, 221) EQUALS LIST 1, 2, 3, 4, 5
+#ASSERT map `a farm's or marine centre's level` (LIST 71, 151, 201) EQUALS LIST 2, 3, 4
+
+§§ `9 הנחיות כלליות`
+
+-- akn:art_9 The heading of §9; its paragraphs follow.
+
+DECLARE `act under the complexity procedure` IS ONE OF
+    `compute the levels for the next school year`
+    `change a formula, a table or a value of the complexity procedure on its own`
+
+-- 9.א: every year, in May of the school year before, on that year's data:
+-- תשע"ו's in May 2015. Time in days from 1 May. 9.ג: the counts are the
+-- Ministry's own, as its computers hold them on the day.
+@ref akn:art_9__para_a akn:art_9__para_c
+GIVEN `the school year opens in` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the last day of May before the school year` `the school year opens in` IS
+    DATE_SERIAL (DATE_FROM_DMY 31 5 `the school year opens in`)
+
+GIVETH A DEONTIC Party `act under the complexity procedure`
+`the yearly computation of the levels` MEANS
+    PARTY `the Ministry of Education`
+    MUST  `compute the levels for the next school year`
+    WITHIN 30
+    LEST BREACH BY `the Ministry of Education` BECAUSE "9.א: the levels are computed in May of the school year before"
+
+#TRACE `the yearly computation of the levels` AT 0 WITH
+    PARTY `the Ministry of Education` DOES `compute the levels for the next school year` AT 20
+
+-- May leaves the Ministry time for the notice to the union by 30 June.
+#ASSERT `the last day of May before the school year` 2015 LESS THAN DATE_SERIAL (DATE_FROM_DMY 30 6 2015)
+
+-- 9.ב: a new institution's level is computed by December of the year itself
+-- and runs from the start of the year; until then it has the lowest level.
+-- §8 of the agreement is the same rule, imported. The lowest level its kind
+-- may have is the first row of its table, or the level set for it.
+@ref akn:art_9__para_b
+GIVEN k IS AN `institution under the 2015 principals' agreement`
+GIVETH A MAYBE NUMBER
+DECIDE `the lowest level of the kind` k IS
+    CONSIDER k
+    WHEN `a primary school of 2015`                    THEN JUST (`a school's level for the index` 0)
+    WHEN `a junior high school of 2015`                THEN JUST (`a school's level for the index` 0)
+    WHEN `a special-education school of 2015, multi-stage ones included` THEN JUST `the lowest level of a special-education school`
+    WHEN `a regional support centre of 2015`           THEN JUST (`a regional support centre's level for the index` 0)
+    WHEN `a therapeutic centre of 2015`                THEN JUST `another therapeutic centre's level`
+    WHEN `a therapeutic centre for hearing impairment of 2015` THEN JUST (`a hearing-impairment centre's level` 0)
+    WHEN `an adjacent Pais cluster of 2015`            THEN JUST (`an adjacent Pais cluster's level` (`a school's level for the index` 0))
+    WHEN `a non-adjacent Pais cluster of 2015`         THEN JUST (`an independent Pais cluster's level` 0)
+    WHEN `a Pisga centre of 2015`                      THEN JUST (`a Pisga centre's level` 0)
+    WHEN `a guidance centre of 2015`                   THEN JUST (`a guidance centre's level` FALSE)
+    WHEN `an agricultural farm of 2015`                THEN JUST (`a farm's or marine centre's level` 0)
+    WHEN `a marine centre of 2015`                     THEN JUST (`a farm's or marine centre's level` 0)
+    WHEN `another institution of 2015`                 THEN NOTHING
+
+GIVEN k IS AN `institution under the 2015 principals' agreement`, `the level computed by December` IS A MAYBE NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `a new institution's level by the complexity procedure` k `the level computed by December` IS
+    CONSIDER `the lowest level of the kind` k
+    WHEN JUST lowest THEN JUST (`a new institution's level for the year` lowest `the level computed by December`)
+    WHEN NOTHING THEN NOTHING
+
+#ASSERT `a new institution's level by the complexity procedure` `a primary school of 2015` NOTHING EQUALS JUST 1
+#ASSERT `a new institution's level by the complexity procedure` `a special-education school of 2015, multi-stage ones included` NOTHING EQUALS JUST 3
+#ASSERT `a new institution's level by the complexity procedure` `a primary school of 2015` (JUST 5) EQUALS JUST 5
+-- Every kind §3 of the agreement covers has a level here.
+#ASSERT `the lowest level of the kind` `a non-adjacent Pais cluster of 2015` EQUALS JUST 4
+
+-- 9.ד: one who heads more than one school (more than one institution code)
+-- has one level, on the data of all of them together: the classes are added
+-- up before the table is read. Two schools of six classes are one of twelve,
+-- level 3, and not two of level 1.
+@ref akn:art_9__para_d
+GIVEN schools IS A LIST OF `classes of an ordinary school`
+GIVETH A `classes of an ordinary school`
+DECIDE `the ordinary schools together` schools IS
+    `classes of an ordinary school` WITH
+        `standard classes in all`   IS sum (map (GIVEN s YIELD s's `standard classes in all`) schools)
+        `special-education classes` IS sum (map (GIVEN s YIELD s's `special-education classes`) schools)
+        `classes in grades 7 to 9`  IS sum (map (GIVEN s YIELD s's `classes in grades 7 to 9`) schools)
+
+GIVEN schools IS A LIST OF `special-education school counted`
+GIVETH A `special-education school counted`
+DECIDE `the special-education schools together` schools IS
+    `special-education school counted` WITH
+        `its classes by type`                 IS concat (map (GIVEN s YIELD s's `its classes by type`) schools)
+        `it has classes in grades 1 to 6`     IS any (GIVEN s YIELD s's `it has classes in grades 1 to 6`) schools
+        `it has classes in grades 7 to 9 too` IS any (GIVEN s YIELD s's `it has classes in grades 7 to 9 too`) schools
+        `it has classes in grade 10 or above` IS any (GIVEN s YIELD s's `it has classes in grade 10 or above`) schools
+        `it is a medical institution`         IS any (GIVEN s YIELD s's `it is a medical institution`) schools
+
+`a school of six classes` MEANS
+    `classes of an ordinary school` WITH `standard classes in all` IS 6, `special-education classes` IS 0, `classes in grades 7 to 9` IS 0
+#ASSERT `an ordinary school's level` `a school of six classes` EQUALS 1
+#ASSERT `an ordinary school's level` (`the ordinary schools together` (LIST `a school of six classes`, `a school of six classes`)) EQUALS 3
+#ASSERT `the management index of a special-education school` (`the special-education schools together` (LIST `the school of example ג'`, `the school of example ג'`)) EQUALS 18.9
+
+-- 9.ה: the level set at the start of a school year stays for that year;
+-- תשע"ד alone changed in the middle, when the new levels came in.
+@ref akn:art_9__para_e
+GIVEN `the school year opens in` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `the level may change within the school year` `the school year opens in` IF
+    `the school year opens in` EQUALS 2013
+
+#ASSERT `the level may change within the school year` 2013 AND NOT `the level may change within the school year` 2014
+
+-- 9.ו: a change to the formulas of 1ג and 2ב, the tables of 1א, 2א, 4, 7 and
+-- 8 or the values of 1ב, 4 and 6 is the Ministry's and the Treasury's to
+-- decide together, in consultation with the union.
+-- F-moe-complexity-2015-b: the list leaves out the tables of §3 (a centre for
+-- hearing impairment) and §5 (פסג"ה), and names §4 among the tables, which
+-- has none. The reading adopted: the list is what it says, and those two
+-- tables are outside the joint decision.
+@ref akn:art_9__para_f
+`the parts changed only by joint decision` MEANS
+    LIST "1א", "1ב", "1ג", "2א", "2ב", "4", "6", "7", "8"
+
+GIVEN part IS A STRING, `the Ministry and the Treasury decided together` IS A BOOLEAN, `the union was consulted` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `a change of the complexity procedure stands under 9.ו` part `the Ministry and the Treasury decided together` `the union was consulted` IF
+        NOT elem part `the parts changed only by joint decision`
+     OR `the Ministry and the Treasury decided together` AND `the union was consulted`
+
+#ASSERT NOT `a change of the complexity procedure stands under 9.ו` "2א" TRUE FALSE
+#ASSERT `a change of the complexity procedure stands under 9.ו` "2א" TRUE TRUE
+
+@ref akn:art_9__para_f
+GIVETH A DEONTIC Party `act under the complexity procedure`
+`the Ministry does not change the procedure alone` MEANS
+    PARTY `the Ministry of Education`
+    SHANT `change a formula, a table or a value of the complexity procedure on its own`
+
+`the joint decision of 9.ו leaves out two of the tables` MEANS
+        NOT elem "3" `the parts changed only by joint decision`
+    AND NOT elem "5" `the parts changed only by joint decision`
+    AND elem "4" `the parts changed only by joint decision`
+#ASSERT `the joint decision of 9.ו leaves out two of the tables`
+
+-- 9.ז–ח: the mean of a manager's last four levels, which §68(ב) of the
+-- agreement leaves to this procedure for תשע"ה to תשע"ז. Before תשע"ד there
+-- were four levels, so for the mean, and for it alone, an old level 1, 2, 3
+-- or 4 counts as 1.5, 3.5, 5.5 or 7.5; the result is rounded to a whole level,
+-- from .5 up. From תשע"ח the last four years are all of the new levels.
+@desc A manager's school's level in one school year.
+DECLARE `the level in a school year` HAS
+    `the year it opens in`   IS A NUMBER
+    `the level in that year` IS A NUMBER @desc 1 to 4 for a year before תשע"ד (2013), 1 to 8 from it on
+
+@ref akn:art_9__para_g akn:art_9__para_g/p2 akn:art_9__para_h__subpara_1 akn:art_9__para_h__subpara_1/t1
+GIVEN y IS A `the level in a school year`
+GIVETH A NUMBER
+DECIDE `the level's value in the mean` y IS
+    IF y's `the year it opens in` LESS THAN 2013
+    THEN fromMaybe 0 (`the figure for level` (y's `the level in that year`) `in the table from level` 1 (LIST 1.5, 3.5, 5.5, 7.5))
+    ELSE y's `the level in that year`
+
+-- akn:art_9__para_h The number 9.ח over its three items; no text of its own.
+
+@ref akn:art_9__para_h__subpara_2 akn:art_9__para_h__subpara_3
+GIVEN `the school year opens in` IS A NUMBER, years IS A LIST OF `the level in a school year`
+GIVETH A MAYBE NUMBER
+DECIDE `the mean level the complexity procedure sets` `the school year opens in` years IS
+    IF `the school year opens in` AT LEAST 2017 OR null years
+    THEN NOTHING
+    ELSE JUST (`to the nearest whole` (sum (map `the level's value in the mean` years) DIVIDED BY count years))
+
+-- The mean §68 of the agreement uses in a school year, with the one this
+-- procedure sets for the years it is asked for.
+GIVEN `the school year opens in` IS A NUMBER, years IS A LIST OF `the level in a school year`
+GIVETH A NUMBER
+DECIDE `the mean level §68 uses with the complexity procedure` `the school year opens in` years IS
+    `the mean level §68 uses` `the school year opens in`
+        (map (GIVEN y YIELD y's `the level in that year`) years)
+        (`the mean level the complexity procedure sets` `the school year opens in` years)
+
+GIVEN year IS A NUMBER, level IS A NUMBER
+GIVETH A `the level in a school year`
+DECIDE `the level opening in` year level IS
+    `the level in a school year` WITH `the year it opens in` IS year, `the level in that year` IS level
+
+-- תשע"ה (2014), after levels 3, 3 and 3 of the old four and 5 of the new:
+-- (5.5 × 3 + 5) / 4 = 5.375, level 5. Read as they stand, the same levels
+-- come to 3.5, level 4.
+#ASSERT `the mean level §68 uses with the complexity procedure` 2014 (LIST `the level opening in` 2010 3, `the level opening in` 2011 3, `the level opening in` 2012 3, `the level opening in` 2013 5) EQUALS 5
+#ASSERT `the mean level of the last four years, rounded` (LIST 3, 3, 3, 5) EQUALS 4
+-- From .5 up: 1.5 four times is 1.5, level 2.
+#ASSERT `the mean level §68 uses with the complexity procedure` 2014 (map (GIVEN y YIELD `the level opening in` y 1) (range 2009 2012)) EQUALS 2
+-- תשע"ח (2017) on: the plain mean of תשע"ד to תשע"ז.
+#ASSERT `the mean level §68 uses with the complexity procedure` 2017 (LIST `the level opening in` 2013 5, `the level opening in` 2014 4, `the level opening in` 2015 4, `the level opening in` 2016 4) EQUALS 4
+
+§§ `אישור ההסתדרות`
+
+-- akn:attachments The heading over the union's reply; a label row with no text of its own.
+-- akn:att_1__hc_1/p1 The corpus's own note that a letter follows; no rule.
+-- akn:att_1__hc_1/p2 akn:att_1__hc_1/p3 akn:att_1__hc_1/p4 akn:att_1__hc_1/p5 akn:att_1__hc_1/p6 akn:att_1__hc_1/p7 akn:att_1__hc_1/p8 The reply's address and subject; its own date is left blank; no rule.
+
+-- The union's secretary-general accepts the procedure.
+@ref akn:att_1__hc_1/p9
+`the union accepted the complexity procedure` MEANS TRUE
+
+-- akn:attachments/p1 akn:attachments/p2 akn:attachments/p3 The reply's signature; no rule.
+-- akn:attachments/p4 akn:attachments/p5 akn:attachments/p6 akn:attachments/p7 akn:attachments/p8 akn:attachments/p9 akn:attachments/p10 The reply's copies; no rule.

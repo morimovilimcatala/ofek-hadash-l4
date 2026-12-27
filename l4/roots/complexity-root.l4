@@ -1,0 +1,268 @@
+-- The complexity root: one place to ask what level of complexity (רמת
+-- מורכבות) an institution has, and what its principal's and first deputy's
+-- teaching hours and table pay are by that level. A question root
+-- (docs/ENTRY-POINTS.md): one facts record in, one answer record out, each
+-- field the answer of a named rule in the instrument that sets it, never a
+-- copy of it. It sits in no collection and registers no instrument.
+--
+-- What it composes: the Ministry's procedure of 18.2.2015, which weighs the
+-- counts the principals' agreement of 4.3.2015 names; the Ministry's slides
+-- for what only they print (a large centre for gifted pupils, the ulpanim, a
+-- large regional support centre); the agreement's §§64–65 (teaching hours)
+-- and §§68–69 (the level kept after eight years); and the managers' tables in
+-- force on the day.
+--
+-- A level the Ministry has already given can be stated, and is then taken as
+-- it is. The pay roots (`salary-root`, `root`) take the level as a fact of the
+-- case, as before: what this root computes is that fact.
+
+IMPORT prelude
+IMPORT vocabulary
+IMPORT `2015-03-04_ofek-hadash_principals-pay-changes`
+IMPORT `2023-08-06_ofek-hadash_ulpan-teachers-application`
+IMPORT `2015-02-18_moe_complexity-levels`
+IMPORT `2026-01-22_moe_complexity-levels-slides`
+IMPORT `procedures-managers-common`
+IMPORT `tables-in-force-common`
+
+§ `שורש רמת המורכבות`
+
+§§ `העובדות`
+
+@desc The institution a principal or first deputy heads, with the counts its level is worked out from.
+DECLARE `institution counted for its level` IS ONE OF
+    `a primary or junior high school counted` HAS `its classes` IS A `classes of an ordinary school`
+    `a special-education school of its own` HAS `its special-education classes` IS A `special-education school counted`
+    `a regional support centre counted` HAS
+        `standard classes the centre serves in all` IS A NUMBER
+        `local authorities the centre serves in all` IS A NUMBER
+    `a hearing-impairment centre counted` HAS `standard hours of the hearing-impairment centre` IS A NUMBER
+    `another therapeutic centre counted`
+    `a Pisga centre counted` HAS `teaching employees the Pisga centre serves` IS A NUMBER
+    `a guidance centre counted` HAS `the guidance centre has a deputy principal` IS A BOOLEAN
+    `an independent Pais cluster counted` HAS `standard hours of the Pais cluster` IS A NUMBER
+    `a Pais cluster adjacent to a junior high counted` HAS `classes of the junior high school` IS A `classes of an ordinary school`
+    `a farm or marine centre counted` HAS
+        `it is a marine centre` IS A BOOLEAN
+        `standard hours of the farm or marine centre` IS A NUMBER
+    `a large centre for gifted pupils counted` HAS
+        `pupils of the gifted centre` IS A NUMBER
+        `schools that feed the gifted centre` IS A NUMBER
+    `ulpanim under one principal counted` HAS
+        `ulpanim of the principal` IS A NUMBER
+        `ulpan classes of the principal` IS A NUMBER
+        `one is an evening ulpan` IS A BOOLEAN
+
+@desc The facts a question on the level of complexity gives: the institution, the school year, and the manager whose hours and pay follow the level.
+DECLARE `complexity case` HAS
+    `the institution`                    IS AN `institution counted for its level` @desc its counts of May of the school year before (the procedure's 9.א)
+    `the school year opens in`           IS A NUMBER  @desc the year of its 1 September: 2025 for תשפ"ו
+    `the level the Ministry gave`        IS A MAYBE NUMBER @desc a level already known; it is taken as it is and nothing is computed. NOTHING to compute it
+    `new and not computed yet`           IS A BOOLEAN @desc not active in May of the year before, and the December computation (9.ב) has not been made
+    `levels in the four years before`    IS A LIST OF `the level in a school year` @desc of the school or schools he headed (§68(א)(2)); EMPTY if not known
+    `consecutive years in the post on the eve` IS A NUMBER @desc as principal, or as first deputy, on the eve of the change of level (§§68–69)
+    `the first deputy's institution`     IS A MAYBE `a first deputy's institution under §65` @desc which of §65's tables a first deputy's hours are read from; NOTHING where the institution is in none
+    `heads an adjacent junior high school` IS A BOOLEAN @desc the principal heads a junior high adjacent to a primary school, or in a six-year school
+    `the education`                      IS A `the education the tables ask`
+    `the grade in the tables`            IS A NUMBER  @desc the grade: א 1, א+ 1.5, ב 2, ב+ 2.5, ג 3, ג+ 3.5, ד 4
+    `the day the pay is for`             IS A DATE
+    `the instruments asked`              IS A `which instruments` @desc every kind of instrument (the law's answer), or one kind alone, to compare what each says
+
+§§ `התשובה`
+
+@desc An institution's level of complexity and what follows from it, each field from the rule named beside it; NOTHING where the instruments asked do not speak to it.
+DECLARE `complexity answer` HAS
+    `the management index`               IS A MAYBE NUMBER @desc the number the table is read by (מדד ניהול מוסד), by the procedure's 1.ג or 2(ב) or the slides; NOTHING where the level is given, or read from hours or employees alone
+    `the level`                          IS A MAYBE NUMBER @desc 1 to 8: as given, or by the procedure's §§1–9 and the slides
+    `the level the manager is paid by`   IS A MAYBE NUMBER @desc the level, or the mean of the last four years where it is higher and he is eight years in the post (§§68–69)
+    `the principal's weekly teaching hours` IS A MAYBE NUMBER @desc §64, from 1.9.2015
+    `the first deputy's weekly teaching hours` IS A MAYBE NUMBER @desc §65, from 1.9.2015
+    `the principal's table pay`          IS A MAYBE NUMBER @desc a full position's, by the tables in force on the day
+    `the first deputy's table pay`       IS A MAYBE NUMBER @desc a full position's, by the tables in force on the day
+    `not answered here`                  IS A LIST OF STRING @desc what the question needs and the instruments asked, as this root composes them, do not answer
+
+§§ `הכללים`
+
+GIVEN c IS A `complexity case`
+GIVETH A BOOLEAN
+DECIDE `the procedure is asked for its level` c IF
+       c's `the instruments asked` EQUALS `every collection, with precedence`
+    OR c's `the instruments asked` EQUALS `the staffing procedures alone`
+
+GIVEN c IS A `complexity case`
+GIVETH A BOOLEAN
+DECIDE `the agreements are asked what follows the level` c IF
+       c's `the instruments asked` EQUALS `every collection, with precedence`
+    OR c's `the instruments asked` EQUALS `the agreements alone`
+
+-- The kind the agreement's §3 calls it, by which a new institution's lowest
+-- level is known. The gifted centres and the ulpanim are not in §3; their
+-- tables open at level 1 (`the lowest level of` below).
+GIVEN i IS AN `institution counted for its level`
+GIVETH AN `institution under the 2015 principals' agreement`
+DECIDE `the kind of §3 of` i IS
+    CONSIDER i
+    WHEN `a primary or junior high school counted` s            THEN `a primary school of 2015`
+    WHEN `a special-education school of its own` s              THEN `a special-education school of 2015, multi-stage ones included`
+    WHEN `a regional support centre counted` m n                THEN `a regional support centre of 2015`
+    WHEN `a hearing-impairment centre counted` h                THEN `a therapeutic centre for hearing impairment of 2015`
+    WHEN `another therapeutic centre counted`                   THEN `a therapeutic centre of 2015`
+    WHEN `a Pisga centre counted` n                             THEN `a Pisga centre of 2015`
+    WHEN `a guidance centre counted` d                          THEN `a guidance centre of 2015`
+    WHEN `an independent Pais cluster counted` h                THEN `a non-adjacent Pais cluster of 2015`
+    WHEN `a Pais cluster adjacent to a junior high counted` s   THEN `an adjacent Pais cluster of 2015`
+    WHEN `a farm or marine centre counted` marine h             THEN IF marine THEN `a marine centre of 2015` ELSE `an agricultural farm of 2015`
+    WHEN `a large centre for gifted pupils counted` p f         THEN `another institution of 2015`
+    WHEN `ulpanim under one principal counted` u k e            THEN `another institution of 2015`
+
+GIVEN i IS AN `institution counted for its level`
+GIVETH A MAYBE NUMBER
+DECIDE `the index of` i IS
+    CONSIDER i
+    WHEN `a primary or junior high school counted` s          THEN JUST (`the management index of an ordinary school` s)
+    WHEN `a special-education school of its own` s            THEN JUST (`the management index of a special-education school` s)
+    WHEN `a regional support centre counted` m n              THEN JUST (`the management index of a regional support centre` m n)
+    WHEN `a Pais cluster adjacent to a junior high counted` s THEN JUST (`the management index of an ordinary school` s)
+    WHEN `a large centre for gifted pupils counted` p f       THEN JUST (`the management index of a large centre for gifted pupils` p f)
+    WHEN `ulpanim under one principal counted` u k e          THEN JUST (`the management index of an ulpan principal` u k e)
+    OTHERWISE NOTHING
+
+-- The school years a computation reaches: the procedure's from תשע"ד (2013),
+-- the year its levels came in; an ulpan principal's from the commencement of
+-- the agreement that gives him one (1.9.2023); a gifted centre's from the
+-- school year the slides that alone print it were made in (convention
+-- instruments.ministry-slides-update).
+GIVEN i IS AN `institution counted for its level`, `the school year opens in` IS A NUMBER
+GIVETH A BOOLEAN
+DECIDE `a level is computed for` i `the school year opens in` IF
+    CONSIDER i
+    WHEN `a large centre for gifted pupils counted` p f THEN `the school year opens in` AT LEAST 2025
+    WHEN `ulpanim under one principal counted` u k e    THEN
+        `the reform agreement applies to an ulpan teacher on` (DATE_FROM_DMY 1 9 `the school year opens in`)
+    OTHERWISE `the level may change within the school year` `the school year opens in`
+           OR `the complexity procedure applies on` (DATE_FROM_DMY 1 9 `the school year opens in`)
+
+GIVEN i IS AN `institution counted for its level`, `the school year opens in` IS A NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `the level computed for` i `the school year opens in` IS
+    IF NOT `a level is computed for` i `the school year opens in`
+    THEN NOTHING
+    ELSE CONSIDER i
+         WHEN `a primary or junior high school counted` s          THEN JUST (`an ordinary school's level` s)
+         WHEN `a special-education school of its own` s            THEN JUST (`a special-education school's level` s)
+         WHEN `a regional support centre counted` m n              THEN
+             JUST (`a regional support centre's level in the school year` `the school year opens in` (`the management index of a regional support centre` m n))
+         WHEN `a hearing-impairment centre counted` h              THEN JUST (`a hearing-impairment centre's level` h)
+         WHEN `another therapeutic centre counted`                 THEN JUST `another therapeutic centre's level`
+         WHEN `a Pisga centre counted` n                           THEN JUST (`a Pisga centre's level` n)
+         WHEN `a guidance centre counted` d                        THEN JUST (`a guidance centre's level` d)
+         WHEN `an independent Pais cluster counted` h              THEN JUST (`an independent Pais cluster's level` h)
+         WHEN `a Pais cluster adjacent to a junior high counted` s THEN JUST (`an adjacent Pais cluster's level` (`an ordinary school's level` s))
+         WHEN `a farm or marine centre counted` marine h           THEN JUST (`a farm's or marine centre's level` h)
+         WHEN `a large centre for gifted pupils counted` p f       THEN JUST (`a large gifted centre's level` p f)
+         WHEN `ulpanim under one principal counted` u k e          THEN `an ulpan principal's level by the slides` u k e
+
+-- A new institution has its kind's lowest level until December (9.ב, §8). The
+-- gifted centres' and the ulpanim's lowest is the first row of their tables.
+GIVEN i IS AN `institution counted for its level`
+GIVETH A MAYBE NUMBER
+DECIDE `the lowest level of` i IS
+    CONSIDER i
+    WHEN `a large centre for gifted pupils counted` p f THEN JUST (`a large gifted centre's level for the index` 0)
+    WHEN `ulpanim under one principal counted` u k e    THEN `an ulpan principal's level by the slides` 1 0 FALSE
+    OTHERWISE `a new institution's level by the complexity procedure` (`the kind of §3 of` i) NOTHING
+
+GIVEN c IS A `complexity case`
+GIVETH A MAYBE NUMBER
+DECIDE `the level of the case` c IS
+    CONSIDER c's `the level the Ministry gave`
+    WHEN JUST l THEN IF `a complexity level of 2015` l THEN JUST l ELSE NOTHING
+    WHEN NOTHING THEN
+        IF NOT `the procedure is asked for its level` c
+        THEN NOTHING
+        ELSE CONSIDER `the level computed for` (c's `the institution`) (c's `the school year opens in`)
+             WHEN NOTHING THEN NOTHING
+             WHEN JUST l THEN IF c's `new and not computed yet` THEN `the lowest level of` (c's `the institution`) ELSE JUST l
+
+-- §§68–69: eight consecutive years in the post keep the higher of the level
+-- and the mean of the last four, with the old levels' values for the years
+-- the procedure's 9.ח asks them.
+GIVEN c IS A `complexity case`
+GIVETH A MAYBE NUMBER
+DECIDE `the level the manager of the case is paid by` c IS
+    CONSIDER `the level of the case` c
+    WHEN NOTHING THEN NOTHING
+    WHEN JUST l THEN
+        IF NOT `the agreements are asked what follows the level` c
+        THEN NOTHING
+        ELSE IF null (c's `levels in the four years before`)
+             THEN JUST l
+             ELSE JUST (`the level a manager is paid by, by the staffing procedures`
+                            (c's `consecutive years in the post on the eve`)
+                            l
+                            (`the mean level §68 uses with the complexity procedure` (c's `the school year opens in`) (c's `levels in the four years before`)))
+
+GIVEN c IS A `complexity case`, p IS A `the post in the reform's tables`
+GIVETH A MAYBE NUMBER
+DECIDE `the table pay of the case in the post` c p IS
+    CONSIDER `the level the manager of the case is paid by` c
+    WHEN NOTHING THEN NOTHING
+    WHEN JUST l THEN
+        CONSIDER `the managers' table family for` p (c's `the education`)
+        WHEN NOTHING THEN NOTHING
+        WHEN JUST f THEN `the managers' table pay on` (c's `the day the pay is for`) f l (c's `the grade in the tables`)
+
+-- The hours follow the school's level and not the level the pay is kept at:
+-- §§64–65 are "by the school's level", and §68 speaks of pay.
+GIVEN c IS A `complexity case`
+      `hours at` IS A FUNCTION FROM NUMBER TO MAYBE NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `the hours of the case` c `hours at` IS
+    IF NOT `the agreements are asked what follows the level` c
+       OR NOT DATE_FROM_DMY 1 9 (c's `the school year opens in`) `is on or after` `the 2015 frontal hours start`
+    THEN NOTHING
+    ELSE CONSIDER `the level of the case` c
+         WHEN JUST l  THEN `hours at` l
+         WHEN NOTHING THEN NOTHING
+
+GIVEN c IS A `complexity case`
+GIVETH A LIST OF STRING
+DECIDE `what the complexity root leaves unanswered for` c IS
+    CONSIDER c's `the instruments asked`
+    WHEN `every collection, with precedence` THEN `the gaps of the law`
+    WHEN `the agreements alone`   THEN LIST "the agreements name what is counted and print no formula: without a level given they give none"
+    WHEN `the staffing procedures alone` THEN `the gaps of the law`
+    OTHERWISE LIST "no rule of this kind of instrument on the level of complexity is composed here"
+    WHERE
+        `the gaps of the law` MEANS
+            LIST "one principal over schools of different kinds: the procedure (9.ד) says to take all their data together and prints no formula for an ordinary and a special-education school in one",
+                 "a kindergarten, a post-primary school's upper division and a small centre for gifted pupils: no document in the corpus prints a level for them",
+                 "a growing school, computed again in December: its December counts are the ones to give"
+
+§§ `השאלה`
+
+@export The level of complexity (1 to 8) of a school or other education institution, worked out from its classes, hours or employees by the Ministry's procedure of 18.2.2015, or as given, and what follows from it: the principal's and first deputy's weekly teaching hours and table pay
+GIVEN c IS A `complexity case`
+GIVETH A `complexity answer`
+DECIDE `the level of complexity under the law` c IS
+    `complexity answer` WITH
+        `the management index`                IS
+            IF `the procedure is asked for its level` c
+               AND isNothing (c's `the level the Ministry gave`)
+               AND `a level is computed for` (c's `the institution`) (c's `the school year opens in`)
+            THEN `the index of` (c's `the institution`)
+            ELSE NOTHING
+        `the level`                           IS `the level of the case` c
+        `the level the manager is paid by`    IS `the level the manager of the case is paid by` c
+        `the principal's weekly teaching hours` IS `the hours of the case` c `a principal's frontal hours from 1.9.2015`
+        `the first deputy's weekly teaching hours` IS
+            CONSIDER c's `the first deputy's institution`
+            WHEN JUST k  THEN `the hours of the case` c (GIVEN l YIELD `a first deputy's frontal hours from 1.9.2015` k l)
+            WHEN NOTHING THEN NOTHING
+        `the principal's table pay`           IS
+            `the table pay of the case in the post` c
+                (IF c's `heads an adjacent junior high school`
+                 THEN `an adjacent junior-high principal in the tables`
+                 ELSE `a principal in the tables`)
+        `the first deputy's table pay`        IS `the table pay of the case in the post` c `a first deputy in the tables`
+        `not answered here`                   IS `what the complexity root leaves unanswered for` c
