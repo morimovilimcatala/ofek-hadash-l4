@@ -863,7 +863,8 @@ DECLARE `resignation case` HAS
     `the findings and conditions gave sufficient cause` IS A BOOLEAN
     `the child's age in months`              IS A NUMBER @desc for a birth, the months since it; for an adoption, the age of the adopted child
     `to care for the child`                  IS A BOOLEAN
-    `adoption order given before or after`   IS A BOOLEAN
+    `the child was adopted`                  IS A BOOLEAN
+    `adoption order given before or after`   IS A BOOLEAN @desc for an adoption only
     `is the father or adoptive father`       IS A BOOLEAN
     `the spouse worked 6 consecutive months just before` IS A BOOLEAN
     `the child is in his sole care for the spouse's disability or illness` IS A BOOLEAN
@@ -927,8 +928,9 @@ GIVEN c IS A `resignation case`
 GIVETH A BOOLEAN
 DECIDE `a parent's resignation counts as dismissal` c IF
         c's `to care for the child`
-    AND c's `the child's age in months` LESS THAN 9
-    AND c's `adoption order given before or after`
+    AND (IF c's `the child was adopted`
+         THEN c's `the child's age in months` LESS THAN 9 AND c's `adoption order given before or after`
+         ELSE c's `the child's age in months` AT MOST 9)
     AND (NOT c's `the other spouse already resigned on this ground`)
     AND ((NOT c's `is the father or adoptive father`)
          -- (1) the father's spouse worked six consecutive months just before his resignation
@@ -938,8 +940,10 @@ DECIDE `a parent's resignation counts as dismissal` c IF
          @ref akn:chp_1ב__sec_1_28__ssec_1_28_2_2/p27
          OR c's `the child is in his sole care for the spouse's disability or illness`)
 
--- `adoption order given before or after` is TRUE for a birth: the order is
--- a condition of the adoption case only.
+-- A birth: "תוך 9 חודשים מיום שילדה", the day nine months after it included
+-- (convention dates.end), as the Severance Pay Law's §7 counts it. An
+-- adoption: "לפני שמלאו לו 9 חודשים", before the child is nine months old,
+-- and an adoption order given.
 
 @ref akn:chp_1ב__sec_1_28__ssec_1_28_2_2/p28
 `only one spouse may resign on the parent ground` MEANS TRUE
@@ -955,13 +959,16 @@ DECIDE `a parent's resignation counts as dismissal` c IF
 -- for him resigns as one dismissed under the law, and not under the
 -- takanon. The law governs (`the ruling under the statutes' floor`;
 -- convention instruments.statute-floor).
-`a mother who adopted a child of three, under resignation 2(א)` MEANS
+GIVEN `months` IS A NUMBER, `adopted` IS A BOOLEAN, `order` IS A BOOLEAN
+GIVETH A `resignation case`
+DECIDE `a mother resigning to care for the child` `months` `adopted` `order` IS
     `resignation case` WITH
         `for the health of the employee or a family member` IS FALSE
         `the findings and conditions gave sufficient cause` IS FALSE
-        `the child's age in months`              IS 41
+        `the child's age in months`              IS `months`
         `to care for the child`                  IS TRUE
-        `adoption order given before or after`   IS TRUE
+        `the child was adopted`                  IS `adopted`
+        `adoption order given before or after`   IS `order`
         `is the father or adoptive father`       IS FALSE
         `the spouse worked 6 consecutive months just before` IS FALSE
         `the child is in his sole care for the spouse's disability or illness` IS FALSE
@@ -983,10 +990,22 @@ DECIDE `a parent's resignation counts as dismissal` c IF
         `that service ended on a severance ground` IS FALSE
         `that service ended as unsuited, in circumstances earning police retirement pay` IS FALSE
 
+`a mother who adopted a child of three, under resignation 2(א)` MEANS
+    `a mother resigning to care for the child` 41 TRUE TRUE
+
 `resignation 2(א) leaves out an adopted child section 7 reaches` MEANS
         (NOT `a parent's resignation counts as dismissal` `a mother who adopted a child of three, under resignation 2(א)`)
     AND `section 7 counts a parent's resignation as a dismissal` `a mother of a child adopted at three, resigning five months after`
 #ASSERT `resignation 2(א) leaves out an adopted child section 7 reaches`
+
+-- Resignation 2(א) at its edge: nine months to the day after a birth it
+-- still counts; a child adopted who is nine months old, or without an
+-- order, is out.
+#ASSERT `a parent's resignation counts as dismissal` (`a mother resigning to care for the child` 9 FALSE FALSE)
+#ASSERT NOT `a parent's resignation counts as dismissal` (`a mother resigning to care for the child` 9.1 FALSE FALSE)
+#ASSERT `a parent's resignation counts as dismissal` (`a mother resigning to care for the child` 8.9 TRUE TRUE)
+#ASSERT NOT `a parent's resignation counts as dismissal` (`a mother resigning to care for the child` 9 TRUE TRUE)
+#ASSERT NOT `a parent's resignation counts as dismissal` (`a mother resigning to care for the child` 8.9 TRUE FALSE)
 
 -- not weighed against `the Equal Opportunities Law`: §1.28.2.2's resignation
 -- on the parent ground restates the Severance Pay Law's §7, whose father
@@ -2307,6 +2326,7 @@ DECIDE `a resignation case for the comparison` `health` `sufficient cause` `wors
         `the findings and conditions gave sufficient cause` IS `sufficient cause`
         `the child's age in months`              IS 0
         `to care for the child`                  IS FALSE
+        `the child was adopted`                  IS FALSE
         `adoption order given before or after`   IS FALSE
         `is the father or adoptive father`       IS FALSE
         `the spouse worked 6 consecutive months just before` IS FALSE
