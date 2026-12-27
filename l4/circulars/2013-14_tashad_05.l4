@@ -4,12 +4,13 @@
 -- retroactive reimbursement of the owners.
 
 IMPORT prelude
+IMPORT daydate
 IMPORT common
 IMPORT property_checks
 
--- Months are numbers YYYYMM.
-`March 2013`     MEANS 201303
-`September 2013` MEANS 201309
+-- A month is the date of its first day.
+`March 2013`     MEANS DATE_FROM_DMY 1 3 2013
+`September 2013` MEANS DATE_FROM_DMY 1 9 2013
 
 -- not weighed against `the Hours of Work and Rest Law`: ‘משרה מלאה’ and
 -- ‘היקף משרה’ here measure the position, as the base of a sum paid pro rata
@@ -28,7 +29,7 @@ DECLARE `drinks month` HAS
     `in the upper division`          IS A BOOLEAN @desc employed in the upper division (only)
     `position at the school`         IS A NUMBER  @desc the share of a position held at the school
     `work month of the school year`  IS A NUMBER  @desc which month of the school year's work this is (1 to 12)
-    `month`                          IS A NUMBER  @desc the calendar month, YYYYMM
+    `month`                          IS A DATE    @desc the calendar month, by its first day
 
 -- ¶14: under the Etzioni agreement teachers have an allowance for drinks
 -- (coffee, tea, milk, sugar) during working hours at school. ¶15: it is
@@ -56,7 +57,7 @@ DECIDE `circular תשע"ד/5 applies to` m IF
 -- working month, by ¶15's ten months). Before 3/2013 this circular states
 -- no rate.
 @ref akn:art_2/p1
-GIVEN `month` IS A NUMBER @desc YYYYMM
+GIVEN `month` IS A DATE @desc by its first day
 GIVETH A MAYBE NUMBER
 DECIDE `the drinks rate` `month` IS
     IF `month` AT LEAST `March 2013` THEN JUST 10.42 ELSE NOTHING
@@ -74,7 +75,7 @@ DECIDE `the drinks allowance for the month` m IS
 -- payments system) in the December 2013 payments, retroactively from
 -- September 2013.
 @ref akn:art_2/p2
-GIVEN `month` IS A NUMBER @desc YYYYMM
+GIVEN `month` IS A DATE @desc by its first day
 GIVETH A BOOLEAN
 DECIDE `the Ministry reimburses the month at the new rate` `month` IF
     `month` AT LEAST `September 2013`
@@ -83,12 +84,12 @@ DECIDE `the Ministry reimburses the month at the new rate` `month` IF
 -- at it from 9/2013; March to June 2013 are working months at the new
 -- rate that the circular reimburses at no rate.
 `a month at the new rate that is not reimbursed at it` MEANS
-        `the drinks rate` 201304 EQUALS JUST 10.42
-    AND NOT `the Ministry reimburses the month at the new rate` 201304
+        `the drinks rate` (DATE_FROM_DMY 1 4 2013) EQUALS JUST 10.42
+    AND NOT `the Ministry reimburses the month at the new rate` (DATE_FROM_DMY 1 4 2013)
 #ASSERT `a month at the new rate that is not reimbursed at it`
 
 DECLARE `drinks action` IS ONE OF
-    `reimburse the owners at the new rate` HAS `reimbursed from month` IS A NUMBER
+    `reimburse the owners at the new rate` HAS `reimbursed from month` IS A DATE
 
 -- The reimbursement as an obligation: subject 11 (דמי שתיה) in the
 -- payments system, in the December 2013 payments, retroactive from
@@ -112,7 +113,7 @@ DECIDE `the December 2013 reimbursement` IS
         `in the upper division`          IS TRUE
         `position at the school`         IS 1
         `work month of the school year`  IS 2
-        `month`                          IS 201310
+        `month`                          IS (DATE_FROM_DMY 1 10 2013)
 
 `a quarter-time teacher in October 2013` MEANS
     `drinks month` WITH
@@ -121,13 +122,13 @@ DECIDE `the December 2013 reimbursement` IS
         `in the upper division`          IS TRUE
         `position at the school`         IS 0.25
         `work month of the school year`  IS 2
-        `month`                          IS 201310
+        `month`                          IS (DATE_FROM_DMY 1 10 2013)
 
 #ASSERT `the drinks allowance for the month` `a full-time teacher in October 2013` EQUALS 10.42
 #ASSERT `the drinks allowance for the month` `a quarter-time teacher in October 2013` EQUALS 0
 
 #TRACE `the December 2013 reimbursement` AT 0 WITH
-    PARTY `the Ministry of Education` DOES `reimburse the owners at the new rate` 201309 AT 3
+    PARTY `the Ministry of Education` DOES `reimburse the owners at the new rate` (DATE_FROM_DMY 1 9 2013) AT 3
 
 §§ `Property checks`
 
@@ -136,9 +137,9 @@ DECIDE `the December 2013 reimbursement` IS
 -- months 0 to 12; calendar months from 1/2013 to 12/2014.
 
 `months checked of circular תשע"ד/5` MEANS
-    append (map (GIVEN k YIELD 201300 PLUS k) (range 1 12)) (map (GIVEN k YIELD 201400 PLUS k) (range 1 12))
+    append (map (GIVEN k YIELD DATE_FROM_DMY 1 k 2013) (range 1 12)) (map (GIVEN k YIELD DATE_FROM_DMY 1 k 2014) (range 1 12))
 
-GIVEN g IS A BOOLEAN, u IS A BOOLEAN, p IS A NUMBER, w IS A NUMBER, c IS A NUMBER
+GIVEN g IS A BOOLEAN, u IS A BOOLEAN, p IS A NUMBER, w IS A NUMBER, c IS A DATE
 GIVETH A `drinks month`
 DECIDE `a checked month of circular תשע"ד/5` g u p w c IS
     `drinks month` WITH
@@ -172,7 +173,7 @@ DECIDE `a checked month of circular תשע"ד/5` g u p w c IS
 
 -- Over a school year at full time from 9/2013, ten months are paid and two
 -- are not.
-#ASSERT count (filter (GIVEN w YIELD `the drinks allowance for the month` (`a checked month of circular תשע"ד/5` TRUE TRUE 1 w 201310) GREATER THAN 0) (range 1 12)) EQUALS 10
+#ASSERT count (filter (GIVEN w YIELD `the drinks allowance for the month` (`a checked month of circular תשע"ד/5` TRUE TRUE 1 w (DATE_FROM_DMY 1 10 2013)) GREATER THAN 0) (range 1 12)) EQUALS 10
 
 -- F-2013-14_tashad_05-a over the calendar months: a month carries the new
 -- rate and is not reimbursed at it exactly from 3/2013 to 8/2013.

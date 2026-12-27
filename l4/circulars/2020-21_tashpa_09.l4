@@ -7,6 +7,7 @@
 -- the pension contributions, and the owners' indemnity.
 
 IMPORT prelude
+IMPORT `school-achievement-circulars-common`
 IMPORT common
 IMPORT `womens-work-law`
 IMPORT property_checks
@@ -34,7 +35,7 @@ DECLARE `achievement year of circular תשפ"א/9` HAS
     `graded in the teaching-employees grading`     IS A BOOLEAN
     `employed by a post-primary owner the Ministry supervises` IS A BOOLEAN
     `teaching in upper secondary`                  IS A BOOLEAN @desc employed in the upper grades: 9-12/14 in a four-year school, 10-12/14 in a three- or six-year school
-    `school ranking`                               IS A `school grade of circular תשפ"א/9`
+    `school ranking`                               IS A `school rank for the achievement reward`
     `upper-secondary position fraction`            IS A NUMBER  @desc the share of a full position held in upper secondary (1 = 100%)
     `months employed at the school`                IS A NUMBER  @desc months of school year 2020-21 employed at the excelling school, unpaid leave and sabbatical excluded
     `months of maternity leave`                    IS A NUMBER  @desc months of maternity leave under the Women's Employment Law, 1954, not counting unpaid leave or absence treated as such after it
@@ -61,34 +62,29 @@ DECIDE `circular תשפ"א/9 applies to` a IF
 -- (א): the programme runs from תשע"ג under the format and rules of the
 -- pedagogical administration's letter of 21.10.2012 (an input: which
 -- schools rank where, published by the link of section 3).
-DECLARE `school grade of circular תשפ"א/9` IS ONE OF
-    `grade 1, the top 10%`
-    `grade 2, the next 10%`
-    `grade 3, the next 10% after that`
-    `grade 4, the next 10% after that`
-    `not ranked for a grant`
+-- The five ranks are declared once, in school-achievement-circulars-common.
 
 @ref akn:art_2__para_a akn:art_3
 GIVEN a IS AN `achievement year of circular תשפ"א/9`
 GIVETH A BOOLEAN
 DECIDE `the school ranks for a grant` a IF
-    NOT (a's `school ranking` EQUALS `not ranked for a grant`)
+    NOT (a's `school ranking` EQUALS `a school not ranked for the reward`)
 
 -- (ב): the grant for a teacher at 100%, updated to May 2021, by the
 -- school's grade — one row per printed line. The asterisk: updated by the
 -- consumer price index of May 2021 against that of May 2020.
 @ref akn:art_2__para_b akn:art_2__para_b/t1 akn:art_2__para_b/p2
 DECLARE `grant row of circular תשפ"א/9` HAS
-    `grade of the row`  IS A `school grade of circular תשפ"א/9`
+    `grade of the row`  IS A `school rank for the achievement reward`
     `full-time grant`   IS A NUMBER
 
 `the grant table of circular תשפ"א/9` MEANS
-    LIST `grant row of circular תשפ"א/9` `grade 1, the top 10%`               8443.19,
-         `grant row of circular תשפ"א/9` `grade 2, the next 10%`              6332.39,
-         `grant row of circular תשפ"א/9` `grade 3, the next 10% after that`   4221.6,
-         `grant row of circular תשפ"א/9` `grade 4, the next 10% after that`   3166.19
+    LIST `grant row of circular תשפ"א/9` `rank 1, the highest 10% of schools`               8443.19,
+         `grant row of circular תשפ"א/9` `rank 2, the next 10% of schools`              6332.39,
+         `grant row of circular תשפ"א/9` `rank 3, the next 10% of schools`   4221.6,
+         `grant row of circular תשפ"א/9` `rank 4, the next 10% of schools`   3166.19
 
-GIVEN g IS A `school grade of circular תשפ"א/9`
+GIVEN g IS A `school rank for the achievement reward`
 GIVETH A NUMBER
 DECIDE `full-time grant for` g IS
     sum (map (GIVEN r YIELD r's `full-time grant`)
@@ -96,9 +92,9 @@ DECIDE `full-time grant for` g IS
 
 -- The grant falls with the grade, and each grade has one row.
 `the grant falls with the grade` MEANS
-        `full-time grant for` `grade 1, the top 10%` GREATER THAN `full-time grant for` `grade 2, the next 10%`
-    AND `full-time grant for` `grade 2, the next 10%` GREATER THAN `full-time grant for` `grade 3, the next 10% after that`
-    AND `full-time grant for` `grade 3, the next 10% after that` GREATER THAN `full-time grant for` `grade 4, the next 10% after that`
+        `full-time grant for` `rank 1, the highest 10% of schools` GREATER THAN `full-time grant for` `rank 2, the next 10% of schools`
+    AND `full-time grant for` `rank 2, the next 10% of schools` GREATER THAN `full-time grant for` `rank 3, the next 10% of schools`
+    AND `full-time grant for` `rank 3, the next 10% of schools` GREATER THAN `full-time grant for` `rank 4, the next 10% of schools`
 #ASSERT `the grant falls with the grade`
 #ASSERT count `the grant table of circular תשפ"א/9` EQUALS 4
 
@@ -217,7 +213,7 @@ DECIDE `indemnifying the owners of circular תשפ"א/9` IS
         `graded in the teaching-employees grading`     IS TRUE
         `employed by a post-primary owner the Ministry supervises` IS TRUE
         `teaching in upper secondary`                  IS TRUE
-        `school ranking`                               IS `grade 2, the next 10%`
+        `school ranking`                               IS `rank 2, the next 10% of schools`
         `upper-secondary position fraction`            IS 1.2
         `months employed at the school`                IS 12
         `months of maternity leave`                    IS 0
@@ -228,7 +224,7 @@ DECIDE `indemnifying the owners of circular תשפ"א/9` IS
         `graded in the teaching-employees grading`     IS TRUE
         `employed by a post-primary owner the Ministry supervises` IS TRUE
         `teaching in upper secondary`                  IS TRUE
-        `school ranking`                               IS `grade 1, the top 10%`
+        `school ranking`                               IS `rank 1, the highest 10% of schools`
         `upper-secondary position fraction`            IS 0.5
         `months employed at the school`                IS 9
         `months of maternity leave`                    IS 3
@@ -258,9 +254,9 @@ DECIDE `indemnifying the owners of circular תשפ"א/9` IS
 -- upper-secondary positions in tenths from 0 to 1.5; 0 to 12 months at the
 -- school with 0 to 3 of maternity leave; on a full year's leave or not.
 
-`every school grade of circular תשפ"א/9` MEANS LIST `grade 1, the top 10%`, `grade 2, the next 10%`, `grade 3, the next 10% after that`, `grade 4, the next 10% after that`, `not ranked for a grant`
+`every school grade of circular תשפ"א/9` MEANS LIST `rank 1, the highest 10% of schools`, `rank 2, the next 10% of schools`, `rank 3, the next 10% of schools`, `rank 4, the next 10% of schools`, `a school not ranked for the reward`
 
-GIVEN c IS A BOOLEAN, g IS A `school grade of circular תשפ"א/9`, p IS A NUMBER, m IS A NUMBER, ml IS A NUMBER, s IS A BOOLEAN
+GIVEN c IS A BOOLEAN, g IS A `school rank for the achievement reward`, p IS A NUMBER, m IS A NUMBER, ml IS A NUMBER, s IS A BOOLEAN
 GIVETH AN `achievement year of circular תשפ"א/9`
 DECIDE `a checked year of circular תשפ"א/9` c g p m ml s IS
     `achievement year of circular תשפ"א/9` WITH
@@ -287,7 +283,7 @@ DECIDE `a checked year of circular תשפ"א/9` c g p m ml s IS
                                                         LET a MEANS `achievement grant of circular תשפ"א/9` (`a checked year of circular תשפ"א/9` c g p m ml s)
                                                         IN      a AT LEAST 0
                                                             AND a AT MOST `full-time grant for` g
-                                                            AND (a GREATER THAN 0) EQUALS (c AND (NOT (g EQUALS `not ranked for a grant`)) AND p GREATER THAN 0 AND m PLUS ml GREATER THAN 0 AND NOT s)
+                                                            AND (a GREATER THAN 0) EQUALS (c AND (NOT (g EQUALS `a school not ranked for the reward`)) AND p GREATER THAN 0 AND m PLUS ml GREATER THAN 0 AND NOT s)
                                                             AND a AT MOST `achievement grant of circular תשפ"א/9` (`a checked year of circular תשפ"א/9` c g (p PLUS 0.1) m ml s)
                                                             AND a AT MOST `achievement grant of circular תשפ"א/9` (`a checked year of circular תשפ"א/9` c g p (m PLUS 1) ml s)
                                                             AND ((NOT (p AT LEAST 1 AND m PLUS ml AT LEAST 12 AND c AND NOT s)) OR a EQUALS `full-time grant for` g))

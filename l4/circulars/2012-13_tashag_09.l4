@@ -7,15 +7,15 @@
 -- pension-related payments computed on the unreduced amount.
 
 IMPORT prelude
+IMPORT daydate
 IMPORT `takanon-1-1`
 IMPORT vocabulary
 IMPORT property_checks
 IMPORT `circulars-common`
 IMPORT conventions
 
--- Dates are numbers YYYYMMDD.
-`1 July 2013 of circular תשע"ג/9`      MEANS 20130701
-`1 January 2015`   MEANS 20150101
+`1 July 2013 of circular תשע"ג/9`      MEANS DATE_FROM_DMY 1 7 2013
+`1 January 2015`   MEANS DATE_FROM_DMY 1 1 2015
 
 -- not weighed against `the Hours of Work and Rest Law`: the clothing
 -- allowance is paid pro rata to the position, up to one full position, and
@@ -75,7 +75,7 @@ DECIDE `the share of the salary the circular covers` t IS
 -- tables, due on 1.7.2013 (section 155 of the Ofek Hadash agreement,
 -- section 92(ג) of the agreement of 29.2.2012), are postponed to 1.1.2015.
 @ref akn:art_a/p1
-GIVEN `date` IS A NUMBER @desc YYYYMMDD
+GIVEN `date` IS A DATE
 GIVETH A NUMBER
 DECIDE `the 2011 supplement rate paid in salary` `date` IS
     IF `date` AT LEAST `1 January 2015` THEN 6.35% ELSE 5.75%
@@ -83,7 +83,7 @@ DECIDE `the 2011 supplement rate paid in salary` `date` IS
 @ref akn:art_a/p1
 `the Ofek Hadash table update postponed` MEANS 0.567%
 
-GIVEN `date` IS A NUMBER
+GIVEN `date` IS A DATE
 GIVETH A NUMBER
 DECIDE `the Ofek Hadash table factor paid in salary` `date` IS
     IF `date` AT LEAST `1 January 2015` THEN 1 PLUS `the Ofek Hadash table update postponed` ELSE 1
@@ -91,7 +91,7 @@ DECIDE `the Ofek Hadash table factor paid in salary` `date` IS
 -- א ¶2-¶6: for 1.7.2013 to 31.12.2014 the four kinds of payment listed
 -- (א.1-א.4) are computed as if the raise had been made on time.
 @ref akn:art_a/p2
-GIVEN k IS A `kind of payment of circular תשע"ג/9`, `date` IS A NUMBER @desc YYYYMMDD
+GIVEN k IS A `kind of payment of circular תשע"ג/9`, `date` IS A DATE
 GIVETH A NUMBER
 DECIDE `the 2011 supplement rate for the payment` k `date` IS
     IF     `computed as if the raise were on time` k
@@ -100,7 +100,7 @@ DECIDE `the 2011 supplement rate for the payment` k `date` IS
     THEN 6.35%
     ELSE `the 2011 supplement rate paid in salary` `date`
 
-GIVEN k IS A `kind of payment of circular תשע"ג/9`, `date` IS A NUMBER @desc YYYYMMDD
+GIVEN k IS A `kind of payment of circular תשע"ג/9`, `date` IS A DATE
 GIVETH A NUMBER
 DECIDE `the Ofek Hadash table factor for the payment` k `date` IS
     IF     `computed as if the raise were on time` k
@@ -160,18 +160,13 @@ DECIDE `an owner's teacher circular תשע"ג/9 reaches` c IF
     AND ((NOT c's `in the upper division`) OR c's `paid by the Ofek Hadash tables`)
     AND `the salary month is at least` c 2013 7
 
-GIVEN d IS A DATE
-GIVETH A NUMBER
-DECIDE `the date as this circular writes it` d IS
-    DATE_YEAR d TIMES 10000 PLUS DATE_MONTH d TIMES 100 PLUS DATE_DAY d
-
 GIVEN c IS A `teaching case`
 GIVETH A MAYBE NUMBER
 DECIDE `the 2011 supplement according to circular תשע"ג/9` c IS
     BRANCH
         IF NOT `an owner's teacher circular תשע"ג/9 reaches` c THEN NOTHING
         IF c's `paid by the Ofek Hadash tables` THEN JUST 0
-        OTHERWISE JUST (`the 2011 supplement rate paid in salary` (`the date as this circular writes it` (c's `the salary month`))
+        OTHERWISE JUST (`the 2011 supplement rate paid in salary` (c's `the salary month`)
                             TIMES (c's `combined salary today` PLUS c's `supplement 2001 today` PLUS c's `supplement 2008 today`))
 
 GIVEN c IS A `teaching case`
@@ -219,8 +214,6 @@ DECIDE `the 1994 supplement according to circular תשע"ג/9` c IS
         `in a supervision or headquarters role` IS FALSE
         `the instruments asked`            IS `every collection, with precedence`
 #ASSERT `the 2011 supplement according to circular תשע"ג/9` `an owner's teacher paid by the Ofek Hadash tables, flagged upper division, in March 2018 of circular תשע"ג/9` EQUALS JUST 0
-
-#ASSERT `the date as this circular writes it` (DATE_FROM_DMY 1 1 2015) EQUALS `1 January 2015`
 
 -- How the circular describes itself as an instrument (MMS-521), for the root.
 `circular תשע"ג/9` MEANS
@@ -487,10 +480,10 @@ DECIDE `both grants added of circular תשע"ג/9` t IS
 -- takanon's §1.1ד still pays the 2011 supplement at 4% (its last update,
 -- 2.2.2010), and this circular at 6.35%. True while the two disagree.
 `the takanon's 2011 rate is not this circular's from 2015` MEANS
-    NOT (`2011 supplement rate` (DATE_FROM_DMY 1 1 2015) EQUALS `the 2011 supplement rate paid in salary` 20150101)
+    NOT (`2011 supplement rate` (DATE_FROM_DMY 1 1 2015) EQUALS `the 2011 supplement rate paid in salary` (DATE_FROM_DMY 1 1 2015))
 #ASSERT `the takanon's 2011 rate is not this circular's from 2015`
 #ASSERT `2011 supplement rate` (DATE_FROM_DMY 1 1 2015) EQUALS 4%
-#ASSERT `the 2011 supplement rate paid in salary` 20150101 EQUALS 6.35%
+#ASSERT `the 2011 supplement rate paid in salary` (DATE_FROM_DMY 1 1 2015) EQUALS 6.35%
 
 -- The employee is an illustration.
 `a full-time primary teacher` MEANS
@@ -508,11 +501,11 @@ DECIDE `both grants added of circular תשע"ג/9` t IS
 
 #ASSERT `general clothing allowance of circular תשע"ג/9` `a full-time primary teacher` EQUALS 1877
 #ASSERT `the clothing amount the payment is computed of circular תשע"ג/9 on` `budgetary pension in circular תשע"ג/9` EQUALS 2095
-#ASSERT `the 2011 supplement rate for the payment` `bridging pension in circular תשע"ג/9` 20140101 EQUALS 6.35%
-#ASSERT `the 2011 supplement rate for the payment` `salary or any other payment` 20140101 EQUALS 5.75%
-#ASSERT `the 2011 supplement rate paid in salary` 20150101 EQUALS 6.35%
-#ASSERT `the Ofek Hadash table factor for the payment` `budgetary pension in circular תשע"ג/9` 20140101 EQUALS 1.00567
-#ASSERT `the Ofek Hadash table factor for the payment` `salary or any other payment` 20140101 EQUALS 1
+#ASSERT `the 2011 supplement rate for the payment` `bridging pension in circular תשע"ג/9` (DATE_FROM_DMY 1 1 2014) EQUALS 6.35%
+#ASSERT `the 2011 supplement rate for the payment` `salary or any other payment` (DATE_FROM_DMY 1 1 2014) EQUALS 5.75%
+#ASSERT `the 2011 supplement rate paid in salary` (DATE_FROM_DMY 1 1 2015) EQUALS 6.35%
+#ASSERT `the Ofek Hadash table factor for the payment` `budgetary pension in circular תשע"ג/9` (DATE_FROM_DMY 1 1 2014) EQUALS 1.00567
+#ASSERT `the Ofek Hadash table factor for the payment` `salary or any other payment` (DATE_FROM_DMY 1 1 2014) EQUALS 1
 
 #TRACE `the clothing allowance paid with July's salary of circular תשע"ג/9` `a full-time primary teacher` AT 0 WITH
     PARTY `the employer` DOES `pay the clothing allowance in circular תשע"ג/9` 1877 AT 11
@@ -540,7 +533,7 @@ DECIDE `both grants added of circular תשע"ג/9` t IS
 `every kind of payment` MEANS
     LIST `salary or any other payment`, `contribution to a pension provident fund in circular תשע"ג/9`, `budgetary pension in circular תשע"ג/9`,
          `one-time payment by the State on termination`, `bridging pension in circular תשע"ג/9`
-`dates checked of circular תשע"ג/9` MEANS LIST 20130630, `1 July 2013 of circular תשע"ג/9`, 20140101, `31 December 2014`, `1 January 2015`, 20160101
+`dates checked of circular תשע"ג/9` MEANS LIST (DATE_FROM_DMY 30 6 2013), `1 July 2013 of circular תשע"ג/9`, (DATE_FROM_DMY 1 1 2014), `31 December 2014`, `1 January 2015`, (DATE_FROM_DMY 1 1 2016)
 `every subject list checked of circular תשע"ג/9` MEANS
     append (LIST EMPTY, (LIST "מכטרוניקה", "מערכות אלקטרוניות"), (LIST "נושא אחר"))
            (map (GIVEN s YIELD LIST s) (append `the shoes-and-coats subjects of circular תשע"ג/9` `the two-coats subjects of circular תשע"ג/9`))
