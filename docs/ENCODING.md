@@ -21,6 +21,39 @@ https://legalese.com/l4/.
 4. `python3 tools/rows.py <num> --todo` prints nothing: every paragraph is
    cited.
 5. Findings, if any, in `findings/takanon/takanon-sherut-ovdei-horaa/<num>.toml`.
+6. Read it back against the Hebrew, before it goes on main ("Reading back",
+   below).
+
+## Reading back
+
+`ok: True`, a clean `l4 verify` and quiet fuzzers say the rules are
+consistent. None of them says a rule means what its paragraph says, and
+documents that agree with each other can all carry one mistake. So every
+new or changed rule is read back before the push (the client, 2026-12-28):
+
+1. `JL4_LIBRARY_PATH=l4/modules l4 render --format text <file>`, run from
+   the repository's root, writes the rules as English.
+2. Set each rule's English beside the Hebrew of the paragraphs its `@ref`
+   cites, and read the Hebrew first, not the comments' summary of it. Best
+   done by a reader who did not write the rule.
+3. Ask of each pair:
+   - Whom does the duty bind? A duty on both sides ("הצדדים") is not one
+     side's.
+   - Is every time limit, start date and end date in the rule?
+   - Is every condition and exception ("אלא אם", "לרבות", "בכפוף ל") in the
+     rule, and not only in a comment?
+   - Does the rule say anything the Hebrew does not? A condition the text
+     does not print is a reading: record it as one, or take it out.
+4. Where they differ, fix the L4. Where the difference is a reading we
+   chose, say so in a finding, a convention or a comment beside the rule.
+   Where only the English is off, the rule stands.
+
+A rule carried to sibling documents is read back in each of them, against
+that document's own words.
+
+Why: in December 2026 a read of 13,119 rules against the Hebrew confirmed
+over 500 encoding errors, in files that had passed every check, and twenty
+jubilee circulars shared a once-only condition none of them prints.
 
 ## What a file looks like
 
