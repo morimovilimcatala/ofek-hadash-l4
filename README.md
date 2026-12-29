@@ -457,6 +457,14 @@ definition, then click a condition to answer it.
   teacher convicted "על מעשה פלילי" may be dismissed at once (§6.5.23(ב)),
   where the law waives notice only for a conviction that takes severance
   away.
+- **The law that reduced public salaries in 2025 and 2026**
+  (`laws/wage-reduction-law.html`) — §§1–3, 8, 9, 14 and 15: 3.307% of the
+  determining base from April to December 2025 and 1.2% in 2026, unless an
+  approved collective agreement says otherwise (MMS-970). It is no floor
+  and is not in the statutes' root: the salary root reduces the month by it
+  for every teacher the approved agreement of 29.6.2025 does not cover
+  (convention `instruments.approved-agreement-owners`, a pick for the
+  lawyer).
 - **The statutes the corpus cites** (`laws/index.html`) — every act the
   corpus links to, how many documents cite it, the sections it cites by
   number, and which of them the L4 pins (MMS-601). The protective statutes'

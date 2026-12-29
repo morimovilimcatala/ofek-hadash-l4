@@ -1,0 +1,307 @@
+-- חוק להשתתפותם של העובדים ובעלי תפקיד בשירות הציבורי, בצעדים לייצוב המצב
+-- הפיסקלי במדינה במהלך השנים 2025 ו־2026 (הוראת שעה), התשפ"ה-2025 — sections
+-- 1 (the definitions the rules read), 2, 3, 8, 9, 14 and 15: an employee of
+-- the public service, a teacher at a school the Government budgets among
+-- them, has his pay reduced in 2025 and 2026, as an approved collective
+-- agreement says where one covers him and by the law's own rates where none
+-- does. The text is laws/wage-reduction-law.toml, pinned from the live page
+-- of ספר החוקים הפתוח; the corpus holds no copy (MMS-970).
+--
+-- Why it is here: the agreement of 29.6.2025 is the approved agreement of
+-- the State's teachers on Ofek Hadash terms alone (its §§6–7). Every other
+-- teacher, and those for April 2025 (its §13), is under §3 of this law,
+-- whose rates circular תשפ"ה/9 tells the owning bodies.
+
+IMPORT prelude
+IMPORT conventions
+IMPORT parties
+
+§ `חוק הפחתת השכר בשירות הציבורי, 2025–2026`
+
+§§ `1`
+
+-- "מעסיק": the State; a budgeted body; a supported body; a health
+-- corporation; and a school whose budget the Government takes part in, at
+-- 40% of it or more in 2024. A local authority is a budgeted body (Budget
+-- Foundations Law, §21).
+DECLARE `employer under the Wage Reduction Law` IS ONE OF
+    `the State under the Wage Reduction Law`
+    `a budgeted body, a supported body or a health corporation`
+    `a school` HAS `the Government's share of its 2024 budget` IS A NUMBER
+
+@ref law:1
+GIVEN e IS AN `employer under the Wage Reduction Law`
+GIVETH A BOOLEAN
+DECIDE `is an employer the Wage Reduction Law names` e IS
+    CONSIDER e
+    WHEN `a school` share THEN share AT LEAST 40%
+    OTHERWISE TRUE
+
+-- "עובד": one who has turned 18 and is employed by such an employer; at a
+-- school that is one by its budget alone, an education or service employee,
+-- and a teacher is an education employee.
+@ref law:1
+GIVEN age IS A NUMBER, e IS AN `employer under the Wage Reduction Law`, `an education or service employee` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `is an employee under the Wage Reduction Law` age e `an education or service employee` IS
+        age AT LEAST 18
+    AND `is an employer the Wage Reduction Law names` e
+    AND CONSIDER e
+        WHEN `a school` share THEN `an education or service employee`
+        OTHERWISE TRUE
+
+-- "הבסיס הקובע": the pay (income from work, given in money), less payments
+-- that are not by the month, week or day and are not computed on other
+-- components; recuperation, clothing and payments like them, whatever they
+-- are called; the refund of expenses; and the employer's gross-up of tax.
+DECLARE `payment under the Wage Reduction Law` HAS
+    `the sum paid`                               IS A NUMBER
+    `is income from work given in money`         IS A BOOLEAN
+    `is paid by the month, the week or the day`  IS A BOOLEAN
+    `is computed on other pay components`        IS A BOOLEAN
+    `is recuperation, clothing or the like`      IS A BOOLEAN
+    `is a refund of expenses`                    IS A BOOLEAN
+    `is a gross-up of the employee's tax`        IS A BOOLEAN
+
+@ref law:1
+GIVEN p IS A `payment under the Wage Reduction Law`
+GIVETH A BOOLEAN
+DECIDE `is in the Wage Reduction Law's base` p IF
+        p's `is income from work given in money`
+    AND (p's `is paid by the month, the week or the day` OR p's `is computed on other pay components`)
+    AND NOT p's `is recuperation, clothing or the like`
+    AND NOT p's `is a refund of expenses`
+    AND NOT p's `is a gross-up of the employee's tax`
+
+GIVEN ps IS A LIST OF `payment under the Wage Reduction Law`
+GIVETH A NUMBER
+DECIDE `the Wage Reduction Law's base` ps IS
+    sum (map (GIVEN p YIELD p's `the sum paid`) (filter `is in the Wage Reduction Law's base` ps))
+
+-- The two periods: 1.4.2025 to 31.12.2025, and 1.1.2026 to 31.12.2026. The
+-- law reduces a pay "בתקופה … או בעדה", paid in the period or for it; a
+-- salary is the month it is for (convention dates.salary-month), as the
+-- agreement of 29.6.2025 is read and as circular תשפ"ה/9 says ("במשכורת
+-- אפריל 2025").
+@ref law:1
+GIVEN `the salary month` IS A DATE
+GIVETH A BOOLEAN
+DECIDE `is in the Wage Reduction Law's first period` `the salary month` IF
+        `the salary month` `is on or after` (DATE_FROM_DMY 1 4 2025)
+    AND `the salary month` `is on or before` (DATE_FROM_DMY 31 12 2025)
+
+@ref law:1
+GIVEN `the salary month` IS A DATE
+GIVETH A BOOLEAN
+DECIDE `is in the Wage Reduction Law's second period` `the salary month` IF
+        `the salary month` `is on or after` (DATE_FROM_DMY 1 1 2026)
+    AND `the salary month` `is on or before` (DATE_FROM_DMY 31 12 2026)
+
+#ASSERT `is an employee under the Wage Reduction Law` 40 (`a school` (75%)) TRUE
+#ASSERT NOT `is an employee under the Wage Reduction Law` 40 (`a school` (39%)) TRUE
+
+-- Monthly pay; a clothing payment; a grant paid once; and a one-off payment
+-- computed on the pay, which is in the base.
+`the payments of a month under the Wage Reduction Law` MEANS
+    LIST `payment under the Wage Reduction Law` 10000 TRUE TRUE FALSE FALSE FALSE FALSE,
+         `payment under the Wage Reduction Law` 500 TRUE TRUE FALSE TRUE FALSE FALSE,
+         `payment under the Wage Reduction Law` 300 TRUE FALSE FALSE FALSE FALSE FALSE,
+         `payment under the Wage Reduction Law` 200 TRUE FALSE TRUE FALSE FALSE FALSE
+#ASSERT `the Wage Reduction Law's base` `the payments of a month under the Wage Reduction Law` EQUALS 10200
+
+§§ `2`
+
+-- An approved collective agreement: one that covers the employee, or by
+-- which his pay is set, signed by 30.6.2025 (the day as the law's amendment
+-- of 2025 put it) and approved for this law by the Finance Minister or the
+-- wages commissioner. Where there is one, the pay is reduced as it says and
+-- §3 does not reach him.
+@ref law:2
+GIVEN `covers the employee` IS A BOOLEAN
+      `his pay is set by it` IS A BOOLEAN
+      `signed on` IS A DATE
+      `approved for the law by the Finance Minister or the wages commissioner` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `is his approved collective agreement` `covers the employee` `his pay is set by it` `signed on` `approved for the law by the Finance Minister or the wages commissioner` IF
+        (`covers the employee` OR `his pay is set by it`)
+    AND `signed on` `is on or before` (DATE_FROM_DMY 30 6 2025)
+    AND `approved for the law by the Finance Minister or the wages commissioner`
+
+#ASSERT `is his approved collective agreement` TRUE FALSE (DATE_FROM_DMY 29 6 2025) TRUE
+#ASSERT NOT `is his approved collective agreement` TRUE FALSE (DATE_FROM_DMY 1 7 2025) TRUE
+
+§§ `3`
+
+-- (א) An employee no approved collective agreement covers: 3.307% of the
+-- base in the first period and 1.2% in the second.
+@ref law:3
+GIVEN `the salary month` IS A DATE
+GIVETH A NUMBER
+DECIDE `the Wage Reduction Law's rate` `the salary month` IS
+    BRANCH IF `is in the Wage Reduction Law's first period` `the salary month`  THEN 3.307%
+           IF `is in the Wage Reduction Law's second period` `the salary month` THEN 1.2%
+           OTHERWISE 0
+
+@ref law:3
+GIVEN base IS A NUMBER, `the salary month` IS A DATE
+GIVETH A NUMBER
+DECIDE `the Wage Reduction Law's reduction` base `the salary month` IS
+    base TIMES `the Wage Reduction Law's rate` `the salary month`
+
+-- The base of what is paid for him to a training fund, where he is owed
+-- it, is reduced at the same rate.
+@ref law:3
+GIVEN `training fund base` IS A NUMBER, `the salary month` IS A DATE
+GIVETH A NUMBER
+DECIDE `the training fund base after the Wage Reduction Law` `training fund base` `the salary month` IS
+    `training fund base` MINUS `the Wage Reduction Law's reduction` `training fund base` `the salary month`
+
+#ASSERT `the Wage Reduction Law's reduction` 10000 (DATE_FROM_DMY 1 3 2025) EQUALS 0
+#ASSERT `the Wage Reduction Law's reduction` 10000 (DATE_FROM_DMY 1 4 2025) EQUALS 330.7
+#ASSERT `the Wage Reduction Law's reduction` 10000 (DATE_FROM_DMY 1 12 2025) EQUALS 330.7
+#ASSERT `the Wage Reduction Law's reduction` 10000 (DATE_FROM_DMY 1 1 2026) EQUALS 120
+#ASSERT `the Wage Reduction Law's reduction` 10000 (DATE_FROM_DMY 1 1 2027) EQUALS 0
+
+-- (ב) An employer other than the State, where no representative
+-- organisation represents the employee, may in the first period reduce his
+-- pay by an arrangement of its own: from the payments the base leaves out
+-- (definition (1)(א)–(ב)) too, and at another rate in a month. It has to be
+-- approved by 30.6.2025 (§2's day): by the wages commissioner for a
+-- budgeted or supported body or a health corporation, by the Accountant
+-- General and the budget commissioner for a school.
+@ref law:3
+GIVEN e IS AN `employer under the Wage Reduction Law`
+      `an approved agreement covers him` IS A BOOLEAN
+      `a representative organisation represents him` IS A BOOLEAN
+      `approved on` IS A DATE @desc the day those section 3(ב)(2) names approved the arrangement
+GIVETH A BOOLEAN
+DECIDE `may reduce by an arrangement` e `an approved agreement covers him` `a representative organisation represents him` `approved on` IF
+        NOT `an approved agreement covers him`
+    AND NOT `a representative organisation represents him`
+    AND NOT e EQUALS `the State under the Wage Reduction Law`
+    AND `approved on` `is on or before` (DATE_FROM_DMY 30 6 2025)
+
+-- (1)(ב)–(ג): the first period's reductions together come to what (א)(1)
+-- would have taken. By 1.6.2026 the employer works out the difference:
+-- above 0 it was reduced too much and is returned, below 0 too little and
+-- is taken, with the next month's pay.
+@ref law:3
+GIVEN `reduced by the arrangement` IS A LIST OF NUMBER
+      `the bases of those months` IS A LIST OF NUMBER
+GIVETH A NUMBER
+DECIDE `what an arrangement took beyond section 3(א)` `reduced by the arrangement` `the bases of those months` IS
+    sum `reduced by the arrangement` MINUS (sum `the bases of those months` TIMES 3.307%)
+
+-- (1)(ה): in a month, the arrangement's reduction and the deductions of
+-- the Wage Protection Law's §25(א)(6) together are at most a quarter of the
+-- pay; the rest of that debt is deducted in another month.
+@ref law:3
+GIVEN `the arrangement's reduction` IS A NUMBER, `the debt due under section 25(א)(6)` IS A NUMBER, `the month's pay` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the debt deducted beside an arrangement` `the arrangement's reduction` `the debt due under section 25(א)(6)` `the month's pay` IS
+    min `the debt due under section 25(א)(6)`
+        (max 0 ((`the month's pay` DIVIDED BY 4) MINUS `the arrangement's reduction`))
+
+DECLARE `wage reduction law action` IS ONE OF
+    `work out the arrangement's difference`
+    `return what the arrangement took beyond the law` HAS `returned` IS A NUMBER
+    `take what the arrangement left` HAS `taken` IS A NUMBER
+    `tell the employees what the arrangement says`
+    `pay later what the law reduced`
+
+-- (1)(ג) as a duty; time is in days, as the calendar counts them. The return or the further
+-- reduction comes "במועד שבו יש לשלם משכורת של החודש העוקב", when the
+-- following month's pay is due, a day this law does not set.
+@ref law:3
+GIVEN difference IS A NUMBER
+GIVETH A DEONTIC Party `wage reduction law action`
+DECIDE `settling an arrangement` difference IS
+    PARTY `the employer`
+    MUST  `work out the arrangement's difference`
+    WITHIN 0 OF (DATE_SERIAL (DATE_FROM_DMY 1 6 2026))
+    HENCE (BRANCH IF difference GREATER THAN 0
+                  THEN PARTY `the employer`
+                       MUST  `return what the arrangement took beyond the law` r PROVIDED r EQUALS difference
+                  IF difference LESS THAN 0
+                  THEN PARTY `the employer`
+                       MUST  `take what the arrangement left` t PROVIDED t EQUALS 0 MINUS difference
+                  OTHERWISE FULFILLED)
+    LEST  BREACH BY `the employer` BECAUSE "section 3(ב)(1)(ג): the difference is worked out by 1.6.2026"
+
+-- (3): the employer tells its employees what an approved arrangement says,
+-- "מייד", with no time stated. (4), its publication on the Finance
+-- Ministry's site, names no one who has to publish it.
+@ref law:3
+GIVETH A DEONTIC Party `wage reduction law action`
+DECIDE `telling the employees of an arrangement` IS
+    PARTY `the employer`
+    MUST  `tell the employees what the arrangement says`
+
+#ASSERT `may reduce by an arrangement` (`a school` (75%)) FALSE FALSE (DATE_FROM_DMY 1 6 2025)
+#ASSERT NOT `may reduce by an arrangement` (`a school` (75%)) FALSE TRUE (DATE_FROM_DMY 1 6 2025)
+#ASSERT `what an arrangement took beyond section 3(א)` (LIST 500, 300) (LIST 10000, 10000) EQUALS 138.6
+#ASSERT `the debt deducted beside an arrangement` 1000 3000 10000 EQUALS 1500
+#TRACE `settling an arrangement` 138.6 AT (DATE_SERIAL (DATE_FROM_DMY 1 1 2026)) WITH
+    PARTY `the employer` DOES `work out the arrangement's difference` AT (DATE_SERIAL (DATE_FROM_DMY 1 6 2026))
+    PARTY `the employer` DOES `return what the arrangement took beyond the law` 138.6 AT (DATE_SERIAL (DATE_FROM_DMY 1 7 2026))
+
+§§ `8`
+
+-- What is computed as though the pay had not been reduced.
+@ref law:8
+DECLARE `computed without the Wage Reduction Law` IS ONE OF
+    `the payment to a pension provident fund for him`
+    `the determining salary for the budgetary-pension deduction`
+    `the income for the tax on provident-fund payments`
+    `a budgetary pension under the Wage Reduction Law`
+    `a one-off payment on the end of the work`
+    `the premium of a disability insurance`
+    `bridging payments or an employer-funded addition to a pension`
+    `a benefit under parts ה and ח of chapter ה of the National Insurance Law`
+
+@ref law:8
+GIVEN what IS A `computed without the Wage Reduction Law`, `the pay before the reduction` IS A NUMBER, `the pay after it` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the pay it is computed on` what `the pay before the reduction` `the pay after it` IS
+    `the pay before the reduction`
+
+#ASSERT `the pay it is computed on` `the payment to a pension provident fund for him` 10000 9669.3 EQUALS 10000
+
+§§ `9`
+
+-- What was not paid because of the law is not paid after the period either.
+@ref law:9
+GIVETH A DEONTIC Party `wage reduction law action`
+DECIDE `what the law reduced stays unpaid` IS
+    PARTY `the employer`
+    SHANT `pay later what the law reduced`
+
+§§ `14`
+
+-- The law prevails over any law, agreement or practice, the Collective
+-- Agreements Law and its extension orders among them.
+@ref law:14
+GIVEN `a law, an agreement or a practice says otherwise` IS A BOOLEAN
+GIVETH A BOOLEAN
+DECIDE `the Wage Reduction Law applies` `a law, an agreement or a practice says otherwise` IS
+    TRUE
+
+§§ `15`
+
+-- (1) The law takes nothing from the Minimum Wage Law; but for the
+-- reduction, a component of that law's §3(ב)(1)–(3) or (ד) that an
+-- agreement leaves out of the minimum wage counts. So the reduction stops
+-- where the pay so counted would fall below the minimum. (2) Nor does it
+-- take from the Budget Foundations Law's approval of a change in pay: that
+-- is that law's own rule.
+@ref law:15
+GIVEN `the reduction` IS A NUMBER
+      `the pay that counts, with what an agreement leaves out` IS A NUMBER
+      `the minimum wage for his position` IS A NUMBER
+GIVETH A NUMBER
+DECIDE `the reduction the Minimum Wage Law leaves` `the reduction` `the pay that counts, with what an agreement leaves out` `the minimum wage for his position` IS
+    min `the reduction`
+        (max 0 (`the pay that counts, with what an agreement leaves out` MINUS `the minimum wage for his position`))
+
+#ASSERT `the reduction the Minimum Wage Law leaves` 200 6300 6200 EQUALS 100
+#ASSERT `the reduction the Minimum Wage Law leaves` 200 9000 6200 EQUALS 200
