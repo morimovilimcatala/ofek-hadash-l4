@@ -308,8 +308,9 @@ all the files to give one answer", and disagreements raised as errors.
   other: subject and qualifications not beside class education or
   management (takanon §1.12, MMS-777), and class education, a grade coordinator's, a deputy's
   and a kindergarten head's allowance never below the shekel minimum of the
-  agreement of 19.10.2022 (§10, MMS-779); the case says which roles it
-  holds.
+  agreement of 19.10.2022 (§10, MMS-779), nor in the Oz LaTmura reform class
+  education and a grade coordinator's below that of the agreement of
+  23.9.2024 (§10(ד), (ו)); the case says which roles it holds.
   A new pay item for a §1.1 component is one line in `the pay item of`. Its
   tests, `l4/tests/salary-root-tests.l4`, hold §1.1's worked example and a
   case the agreement of 24.1.2008 governs. Where the table in force prints
