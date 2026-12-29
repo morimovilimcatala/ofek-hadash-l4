@@ -30,6 +30,14 @@ from pages.model import *  # noqa: E402,F401,F403
 from pages.layout import *  # noqa: E402,F401,F403
 from pages.documents import *  # noqa: E402,F401,F403
 
+# what each question root answers, as a visitor would ask it
+QUESTIONS = {
+    "salary-root": "מה השכר החודשי של עובד הוראה?",
+    "termination-root": "איך מפטרים עובד הוראה, ומה מגיע לו?",
+    "complexity-root": "מה רמת המורכבות של בית הספר?",
+}
+
+
 def index_page(all_views: dict[str, list[SectionView]], findings: list[dict]) -> str:
     flat = [v for vs in all_views.values() for v in vs]
     done = sum(v.status == "done" for v in flat)
@@ -67,6 +75,13 @@ def index_page(all_views: dict[str, list[SectionView]], findings: list[dict]) ->
     root_card = (f'<li class="coll live wide root"><a href="{roots.ROOTS[0][1]}"><span class="cname">שורש</span>'
                  f'<span class="ctitle" lang="he" dir="rtl">{esc(roots.ROOTS[0][3])}</span>'
                  f'<span class="cstate">מקור אחד לכל שאלה</span></a></li>')
+    # the roots that answer one question each, beside the root that links
+    # them: a visitor looks for the question, not for the word שורש (MMS-969)
+    root_card += "".join(
+        f'<li class="coll live"><a href="{h}"><span class="cname">שאלה</span>'
+        f'<span class="ctitle" lang="he" dir="rtl">{esc(QUESTIONS[m])}</span>'
+        f'<span class="cstate">{esc(t)}</span></a></li>'
+        for m, h, _, t, _ in roots.ROOTS if m in QUESTIONS)
     law_cards = []
     for name in laws.all_laws():
         law = laws.load(name)

@@ -50,6 +50,10 @@ class Roots(unittest.TestCase):
                 with self.subTest(root=module, instrument=m):
                     self.assertIn(m, names)
                     self.assertTrue(title.strip())
+                    # the page lists it by a name a reader knows, never by
+                    # the file that encodes it (MMS-969)
+                    self.assertNotIn(title.strip(), names)
+                    self.assertRegex(title, "[א-ת]")
 
     def test_the_gate_is_empty_and_the_report_is_whole(self):
         self.assertEqual(roots.evaluated("root", "`unresolved contradictions`"), "EMPTY")
@@ -75,6 +79,17 @@ class Roots(unittest.TestCase):
             rule = line.split(" | ")[3]
             with self.subTest(rule=rule):
                 self.assertIn(rule, page)
+
+
+class TheHomePageLinksTheQuestions(unittest.TestCase):
+    @unittest.skipUnless((SITE / "index.html").exists(), "run `make site` first")
+    def test_every_question_root_is_linked(self):
+        home = (SITE / "index.html").read_text(encoding="utf-8")
+        questions = [h for m, h, coll, *_ in roots.ROOTS if not coll and m != "statutes-root"]
+        self.assertGreater(len(questions), 1)
+        for h in questions:
+            with self.subTest(page=h):
+                self.assertIn(f'href="{h}"', home)
 
 
 class TheCircularsRootIsTheCollection(unittest.TestCase):
