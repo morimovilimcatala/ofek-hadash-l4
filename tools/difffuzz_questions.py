@@ -273,6 +273,10 @@ PAY_ITEMS = [
     ("the Ofek 2022 supplement of a full position", "תוספת אופק 2022"),
     ("the 2022 shekel supplement of a full position", "תוספת שקלית 2022"),
     ("the 2016 shekel supplement of a full position", "תוספת שקלית 2016"),
+    ("the Oz LaTmura supplement in the case", "תוספת עוז לתמורה"),
+    ("the promotion-grade supplement in the case", "תוספת דרגות קידום"),
+    ("the components merger supplement in the case", "תוספת איחוד רכיבים"),
+    ("the 2023 shekel supplement of a full position", "תוספת שקלית 2023"),
     ("the combined salary of a full position", "השכר המשולב למשרה מלאה"),
     ("the pedagogical coordinator's allowance rate", "גמול רכז פדגוגי"),
     ("the mentor's allowance rate", "גמול חונך"),
@@ -335,6 +339,11 @@ SALARY_FIELDS = [
     Field("the grade in the tables", "num", lambda r: r.choice([1, 2, 3, 4, 5, 6, 7, 8, 9, 1.5, 2.5]), 5,
           show="grade"),
     i("the school's complexity level", 1, 8, 1, show="complexity"),
+    # an upper-division teacher's (MMS-975); no rule reads them elsewhere
+    e("the Oz reform of the case", ["the Oz reform in full", "off the Oz reform", "the Oz reform in part"],
+      simplest="off the Oz reform", weights=[5, 4, 1], show="Oz LaTmura"),
+    b("an upper-division principal in the case", False, 0.1, show="upper-div. principal"),
+    i("the promotion grades of the case", 0, 4, 0, show="promotion grades"),
 ]
 
 ROLE_FLAGS = ["holds the pedagogical coordinator's role", "heads the junior division",
@@ -382,6 +391,9 @@ def case_facts(c: dict, view: str) -> list[tuple[str, Any, str]]:
         "the grade on 31.8.2016": (0, "num"),
         "the seniority the tables counted on 1.9.2016": (0, "int"),
         "in a supervision or headquarters role": (False, "bool"),
+        "the Oz reform of the case": (c["the Oz reform of the case"], "enum"),
+        "an upper-division principal in the case": (c["an upper-division principal in the case"], "bool"),
+        "the promotion grades of the case": (c["the promotion grades of the case"], "int"),
         "the instruments asked": (view, "enum"),
     }
     return [(k, x, kind) for k, (x, kind) in v.items()]

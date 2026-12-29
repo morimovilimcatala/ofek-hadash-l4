@@ -446,6 +446,10 @@ CIRCULAR_ANSWER_ITEMS = {
     "the Ofek 2022 supplement of a full position": "the Ofek 2022 supplement of a full position",
     "the 2022 shekel supplement": "the 2022 shekel supplement of a full position",
     "the 2016 shekel supplement": "the 2016 shekel supplement of a full position",
+    "the combined salary": "the combined salary of a full position",
+    "the promotion-grade supplement": "the promotion-grade supplement in the case",
+    "the merger supplement": "the components merger supplement in the case",
+    "the 2023 shekel supplement": "the 2023 shekel supplement of a full position",
 }
 # a note said above an item's claims
 CIRCULAR_ITEM_NOTES = {

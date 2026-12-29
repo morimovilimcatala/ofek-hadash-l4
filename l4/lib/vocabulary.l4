@@ -96,6 +96,14 @@ DECLARE `pay item` IS ONE OF
     `the 2016 shekel supplement of a full position`
     @desc "תוספת שמירת שכר 2016": the salary-protection supplement of the agreement of 30.9.2016 (§5(ב)), as the agreement of 19.3.2017 amended it, for one full position
     `the 2016 salary-protection supplement of a full position`
+    @desc "תוספת עוז לתמורה": the Oz LaTmura reform's percentage supplement on the combined salary and the 2001 and 2008 supplements (the agreement of 14.8.2011, §§16 and 28), at the teacher's position
+    `the Oz LaTmura supplement in the case`
+    @desc "תוספת דרגת קידום": the supplement of the promotion grades an Oz LaTmura teacher has earned, on the combined salary (the agreement of 14.8.2011, §20), at the teacher's position
+    `the promotion-grade supplement in the case`
+    @desc "תוספת מיזוג רכיבים": the merger supplement of an upper-division teacher outside the Oz LaTmura reform and of a principal, on the combined salary (the agreement of 14.3.2018, §6), at the teacher's position
+    `the components merger supplement in the case`
+    @desc "תוספת עוז שקלית 2023" or "תוספת שקלית 2023": the shekel supplement of the upper divisions from 1.9.2024 (the agreement of 23.9.2024, §§7 and 24), for one full position
+    `the 2023 shekel supplement of a full position`
 
 GIVEN i IS A `pay item`
 GIVETH A STRING
@@ -114,6 +122,10 @@ DECIDE `the name of the item` i IS
     WHEN `the 2022 shekel supplement of a full position` THEN "תוספת שקלית 2022 למשרה מלאה"
     WHEN `the 2016 shekel supplement of a full position` THEN "תוספת שקלית 2016 למשרה מלאה"
     WHEN `the 2016 salary-protection supplement of a full position` THEN "תוספת שמירת שכר 2016 למשרה מלאה"
+    WHEN `the Oz LaTmura supplement in the case` THEN "תוספת עוז לתמורה"
+    WHEN `the promotion-grade supplement in the case` THEN "תוספת דרגת קידום"
+    WHEN `the components merger supplement in the case` THEN "תוספת מיזוג רכיבים"
+    WHEN `the 2023 shekel supplement of a full position` THEN "תוספת שקלית 2023 בחטיבה העליונה למשרה מלאה"
 
 §§ `כשאין תשובה`
 
@@ -186,6 +198,17 @@ DECLARE `teachers' table family` IS ONE OF
     `the certified-rank tables (rating 105)`
     `the uncertified-rank tables (rating 106)`
 
+§§ `רפורמת עוז לתמורה בחטיבה העליונה`
+
+-- How far the Oz LaTmura reform of the upper divisions reaches a teaching
+-- employee (the agreement of 14.8.2011, §§5–8): in full, in part (its part
+-- ז, in the school years תשע"ב–תשע"ד alone), or not at all. The agreement's
+-- own sections ask it, and so does a case (MMS-975).
+DECLARE `extent of the Oz reform` IS ONE OF
+    `the Oz reform in full`
+    `the Oz reform in part`
+    `off the Oz reform`
+
 §§ `בית הספר`
 
 -- The schools the owners' employment circulars are addressed to, one
@@ -244,13 +267,16 @@ DECLARE `teaching case` HAS
     `a further role approved by the district manager` IS A BOOLEAN @desc the district manager approved paying a role allowance beyond the second
     `paid by the Ofek Hadash tables`  IS A BOOLEAN @desc employed under the Ofek Hadash reform, paid by its salary tables
     `the post in the reform`          IS A `the post in the reform's tables` @desc for a teacher of the reform: the post whose tables pay him
-    `the education`                   IS A `the education the tables ask` @desc for a teacher of the reform: the degree, or the rank of a teacher without one
-    `the seniority the tables count`  IS A NUMBER @desc for a teacher of the reform: the seniority for pay, a new teacher's being 1 (the completion agreement of 29.2.2012, §23(א))
+    `the education`                   IS A `the education the tables ask` @desc for a teacher of the reform or of an upper division: the degree, or the rank of a teacher without one
+    `the seniority the tables count`  IS A NUMBER @desc for a teacher of the reform: the seniority for pay, a new teacher's being 1 (the completion agreement of 29.2.2012, §23(א)); for an upper-division teacher, the year of seniority of the upper division's tables, from 1; 0 if not known
     `the grade in the tables`         IS A NUMBER @desc for a teacher of the reform: the grade, 1 to 9 or an intermediate one (a principal's or deputy's א 1, א+ 1.5 … ד 4)
     `the school's complexity level`   IS A NUMBER @desc for a principal or first deputy of the reform: the school's complexity level, 1 to 8
     `the grade on 31.8.2016`          IS A NUMBER @desc for a teacher of the reform at work on 31.8.2016: the grade in the tables that day; 0 if not known or not then on the tables
     `the seniority the tables counted on 1.9.2016` IS A NUMBER @desc for that teacher: the seniority for pay on 1.9.2016; 0 if not known
     `in a supervision or headquarters role` IS A BOOLEAN @desc employed in a supervision or headquarters role (תפקידי פיקוח ומטה) under the agreement of 5.7.2010, paid by that agreement's own salary tables
+    `the Oz reform of the case`       IS A `extent of the Oz reform` @desc for an upper-division teacher: employed on the terms of the Oz LaTmura reform in full, in part, or not on them
+    `an upper-division principal in the case` IS A BOOLEAN @desc a school principal in the upper division (מנהל), on the terms of the Oz LaTmura reform or not
+    `the promotion grades of the case` IS A NUMBER @desc for a teacher of the Oz LaTmura reform: the promotion grades (דרגות קידום) earned, 0 to 4
     `the instruments asked`           IS A `which instruments` @desc which instruments the root asks: every collection with the precedence between them (the law's answer), or one collection alone by its own rule, to compare the collections
 
 -- Whether the case's salary month is month m of year y or later: any day
@@ -279,6 +305,26 @@ DECIDE `an owner's teacher in` c k y IF
     AND c's `paid by the Ofek Hadash tables`
     AND c's `the kind of school` EQUALS k
     AND `the salary month is in the school year from` c y
+
+-- Whether the case is an owner's upper-division teaching employee on the
+-- upper division's own terms, whom the owners' circulars on the upper
+-- divisions speak of, in the Oz LaTmura reform or not: a teacher paid by the
+-- Ofek Hadash tables is on that reform's (MMS-908).
+GIVEN c IS A `teaching case`
+GIVETH A BOOLEAN
+DECIDE `an owner's employee of the upper division` c IF
+        `is an owning body` (c's `employer`)
+    AND c's `in the upper division`
+    AND NOT c's `paid by the Ofek Hadash tables`
+
+-- Two of the upper division's groups (the agreement of 14.3.2018, §3):
+-- teachers of the Oz LaTmura reform; and teachers outside it with every
+-- principal, in the reform or not.
+GIVEN c IS A `teaching case`
+GIVETH A BOOLEAN
+DECIDE `a teacher of the Oz reform and no principal` c IF
+        NOT c's `the Oz reform of the case` EQUALS `off the Oz reform`
+    AND NOT c's `an upper-division principal in the case`
 
 §§ `התפקידים שהמקרה מחזיק`
 
