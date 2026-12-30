@@ -118,11 +118,16 @@ DECIDE `presence on school days` `a permit was granted` IS
 -- §1.25.1 general 4 and §1.25.3.1(11)(a), the same rule twice: illness in the
 -- summer, Sukkot, Hanukkah or Passover vacation, with a medical certificate,
 -- is not charged to the sick-leave quota.
+-- F-1.25-ap: the paragraphs name the Jewish schools' vacations alone. The long
+-- vacations kept in non-Jewish schools, which §1.25.9.3 names for reserve
+-- duty, are read into them; no paragraph says so, it is our reading
+-- (convention reading.other-schools-long-vacations).
 DECLARE `kind of vacation` IS ONE OF
     `the summer vacation`
     `the Sukkot vacation`
     `the Hanukkah vacation`
     `the Passover vacation`
+    `a long vacation kept in non-Jewish schools` -- "החופשות הארוכות הנהוגות בבתי-ספר לא-יהודיים" (§1.25.9.3)
     `another vacation`
 
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_1__hc_1__para_4 akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p98
@@ -185,7 +190,7 @@ DECIDE `counts as a day of work for the holiday` k IF
 DECLARE `holiday case` HAS
     `status for the holiday`                       IS A `staff status`
     `last day before the holiday`                  IS A `kind of day before the holiday`
-    `on unpaid leave after the holiday`            IS A BOOLEAN @desc includes additional leave after a birth
+    `on unpaid leave after the holiday`            IS A BOOLEAN @desc the leave goes on, or starts, after the holiday; includes additional leave after a birth
     `the unpaid leave before was approved by the Ministry` IS A BOOLEAN
     `days of substitution`                         IS A NUMBER
     `workdays before the vacation`                 IS A NUMBER
@@ -211,6 +216,11 @@ DECIDE `the permanent staff rule pays the holiday` h IF
 -- the holiday; leave without its consent costs the salary, and the employee
 -- is treated as one who stopped work without leave (return needs approval).
 -- Being an exception to entitlement 1, it is read for the permanent staff.
+-- F-1.25-ao: it speaks of leave BEFORE the holiday, and entitlement 1's note
+-- of leave "before and/or after" it. Leave that goes on after the holiday is
+-- left to the note, so a year's approved leave is not paid for the holidays
+-- in it; entitlement 2 does not say so, it is our reading (convention
+-- reading.approved-leave-before-the-holiday).
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_1__hc_2__para_2
 GIVEN h IS A `holiday case`
 GIVETH A BOOLEAN
@@ -218,6 +228,7 @@ DECIDE `approved unpaid leave before the holiday keeps the holiday pay` h IF
         h's `status for the holiday` EQUALS `on the permanent staff`
     AND h's `last day before the holiday` EQUALS `unpaid leave in takanon §1.25`
     AND h's `the unpaid leave before was approved by the Ministry`
+    AND NOT h's `on unpaid leave after the holiday`
 
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_1__hc_2__para_2/p2
 GIVEN h IS A `holiday case`
@@ -287,11 +298,22 @@ DECIDE `is Sukkot, Hanukkah or Passover` v IF
     OR v's `which vacation` EQUALS `the Hanukkah vacation`
     OR v's `which vacation` EQUALS `the Passover vacation`
 
+-- F-1.25-ap: the vacations in which the pay on top of maternity pay
+-- (entitlement 4) and of injury pay (entitlement 6) is read to be owed: the
+-- three the paragraphs name, and the long vacations kept in non-Jewish
+-- schools. Reserve duty in those has a paragraph of its own (§1.25.9.3), so
+-- entitlement 5 keeps the three.
+GIVEN v IS A `long holiday vacation`
+GIVETH A BOOLEAN
+DECIDE `is a long vacation of a Jewish or a non-Jewish school` v IF
+       `is Sukkot, Hanukkah or Passover` v
+    OR v's `which vacation` EQUALS `a long vacation kept in non-Jewish schools`
+
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_1__hc_2__para_4 akn:chp_1ב__sec_1_25__ssec_1_25_5/p29
 GIVEN v IS A `long holiday vacation`, `daily salary` IS A NUMBER
 GIVETH A NUMBER
 DECIDE `salary for a vacation on maternity leave` v `daily salary` IS
-    IF `is Sukkot, Hanukkah or Passover` v
+    IF `is a long vacation of a Jewish or a non-Jewish school` v
     THEN `daily salary` TIMES (v's `days of the vacation` MINUS v's `intermediate festival days and Saturdays in it`)
     ELSE 0
 
@@ -330,7 +352,7 @@ DECIDE `reserve days paid from the equalisation fund` v `days of reserve duty in
 GIVEN v IS A `long holiday vacation`, `the 27 weeks of injury pay fall in the vacation` IS A BOOLEAN, `date` IS A DATE
 GIVETH A NUMBER
 DECIDE `vacation days the employer pays an injured employee` v `the 27 weeks of injury pay fall in the vacation` `date` IS
-    IF `is Sukkot, Hanukkah or Passover` v AND `the 27 weeks of injury pay fall in the vacation` AND `date` AT LEAST (DATE_FROM_DMY 1 9 1993)
+    IF `is a long vacation of a Jewish or a non-Jewish school` v AND `the 27 weeks of injury pay fall in the vacation` AND `date` AT LEAST (DATE_FROM_DMY 1 9 1993)
     THEN v's `days of the vacation` MINUS v's `Saturdays and festival days in it`
     ELSE 0
 
@@ -486,18 +508,55 @@ DECIDE `an instructing teacher's leave days` `leave days customary for inspector
     `holiday case` `on the permanent staff` `unpaid leave in takanon §1.25` FALSE FALSE 0 0 0 TRUE 0 FALSE FALSE
 `a permanent teacher on approved unpaid leave` MEANS
     `holiday case` `on the permanent staff` `unpaid leave in takanon §1.25` FALSE TRUE 0 0 0 TRUE 0 FALSE FALSE
+`a permanent teacher on approved unpaid leave all year` MEANS
+    `holiday case` `on the permanent staff` `unpaid leave in takanon §1.25` TRUE TRUE 0 0 0 FALSE 0 FALSE FALSE
 `a 60-day substitute` MEANS
     `holiday case` `a substitute` `a day of work` FALSE FALSE 60 40 10 TRUE 3 FALSE FALSE
 #ASSERT `paid for the holiday vacation` `a permanent teacher who worked before Passover`
 #ASSERT NOT `paid for the holiday vacation` `a permanent teacher on unapproved unpaid leave`
 #ASSERT `return to work needs the Ministry's approval` `a permanent teacher on unapproved unpaid leave`
 #ASSERT `paid for the holiday vacation` `a permanent teacher on approved unpaid leave`
+#ASSERT NOT `paid for the holiday vacation` `a permanent teacher on approved unpaid leave all year`
 #ASSERT `paid for the holiday vacation` `a 60-day substitute`
 
 `a ten-day Passover vacation` MEANS
     `long holiday vacation` `the Passover vacation` 10 6 3
 #ASSERT `salary for a vacation on maternity leave` `a ten-day Passover vacation` 100 EQUALS 400
 #ASSERT `sick days charged for illness in a vacation` `the Passover vacation` TRUE 3 EQUALS 0
+
+-- F-1.25-ao's evidence: entitlement 1's note takes the holiday from one on
+-- unpaid leave before and after it, and entitlement 2, as printed, gives it
+-- to whoever went on approved leave before it: the year's leave is in both.
+GIVEN h IS A `holiday case`
+GIVETH A BOOLEAN
+DECIDE `entitlement 2 pays, as printed` h IF
+        h's `last day before the holiday` EQUALS `unpaid leave in takanon §1.25`
+    AND h's `the unpaid leave before was approved by the Ministry`
+GIVEN h IS A `holiday case`
+GIVETH A BOOLEAN
+DECIDE `entitlement 1's note takes the holiday away, as printed` h IF
+       h's `last day before the holiday` EQUALS `unpaid leave in takanon §1.25`
+    OR h's `on unpaid leave after the holiday`
+`entitlement 2 and the note both speak of a year's approved leave` MEANS
+        `entitlement 2 pays, as printed` `a permanent teacher on approved unpaid leave all year`
+    AND `entitlement 1's note takes the holiday away, as printed` `a permanent teacher on approved unpaid leave all year`
+#ASSERT `entitlement 2 and the note both speak of a year's approved leave`
+
+-- F-1.25-ap's evidence: the pay on top is given in a vacation the paragraphs
+-- do not name, and the reserve paragraph is the only one that names it.
+`a ten-day long vacation of a non-Jewish school` MEANS
+    `long holiday vacation` `a long vacation kept in non-Jewish schools` 10 3 3
+`the vacations entitlements 4 and 6 name leave out the non-Jewish schools' own` MEANS
+        (NOT `is Sukkot, Hanukkah or Passover` `a ten-day long vacation of a non-Jewish school`)
+    AND `days paid twice to a non-Jewish school's teacher` 10 (DATE_FROM_DMY 1 4 2026) EQUALS 10
+#ASSERT `the vacations entitlements 4 and 6 name leave out the non-Jewish schools' own`
+#ASSERT `salary for a vacation on maternity leave` `a ten-day long vacation of a non-Jewish school` 100 EQUALS 700
+#ASSERT `vacation days the employer pays an injured employee` `a ten-day long vacation of a non-Jewish school` TRUE (DATE_FROM_DMY 1 4 2026) EQUALS 7
+#ASSERT `sick days charged for illness in a vacation` `a long vacation kept in non-Jewish schools` TRUE 3 EQUALS 0
+#ASSERT `sick days charged for illness in a vacation` `a long vacation kept in non-Jewish schools` FALSE 3 EQUALS 3
+#ASSERT `sick days charged for illness in a vacation` `another vacation` TRUE 3 EQUALS 3
+-- Reserve duty there is §1.25.9.3's, not the equalisation fund's.
+#ASSERT `reserve days paid from the equalisation fund` `a ten-day long vacation of a non-Jewish school` 5 0 EQUALS 0
 
 #TRACE `presence on school days` FALSE AT 0 WITH
     PARTY `the teaching employee` DOES `request a permit to be absent` AT 1
