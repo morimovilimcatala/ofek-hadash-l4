@@ -20,7 +20,10 @@ import statute_citations   # noqa: E402
 # number that are not pinned, as "<law>:<section>". A ratchet, held exactly:
 # pinning one removes it here, and nothing is added to it but a new
 # citation the corpus makes of a law already pinned.
-CITED_NOT_PINNED: set[str] = set()
+# §108, on applying the law's chapter ב by a government decision, came with
+# the amendment of 3.11.2011 and the interim pension agreement of 1.12.2013,
+# which nobody has encoded.
+CITED_NOT_PINNED: set[str] = {"state-service-pensions-law:108"}
 
 # The laws the L4 pins though no document of the corpus links to their live
 # page, held exactly. A protective statute is compared with every
