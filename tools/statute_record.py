@@ -298,9 +298,10 @@ def section_of_key(doc: str, key: str) -> str:
 def term_re(term: str) -> re.Pattern:
     """A term the batch searched for, as a word of the text: Hebrew prefixes
     (ו, ה, ב, ל, מ, ש, כ) may stand before it; a term ending in * may run on,
-    any other ends where the word ends."""
+    any other ends where the word ends. A figure is not the tail of a longer
+    one: "125%" is not in "12.6125%"."""
     run_on = term.endswith("*")
-    body = re.escape(term.rstrip("*"))
+    body = (r"(?<!\d)(?<!\d\.)" if term[0].isdigit() else "") + re.escape(term.rstrip("*"))
     return re.compile(r"(?<![א-ת])[ובלמשהכ]{0,3}" + body + (r"" if run_on else r"(?![א-ת])"))
 
 

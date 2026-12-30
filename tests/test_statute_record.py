@@ -187,6 +187,19 @@ class EverySetAsideSaysWhy(unittest.TestCase):
                 self.assertTrue(a["why"].strip())
 
 
+class ATermIsAWord(unittest.TestCase):
+
+    def test_a_figure_is_not_the_tail_of_a_longer_one(self):
+        """Annex ז prints S as "12.6125%": no overtime rate."""
+        p = R.term_re("125%")
+        for text in ("12.6125%", "0.125%", "1125%"):
+            with self.subTest(text=text):
+                self.assertIsNone(p.search(text))
+        for text in ("גמול של 125%", "ב125% לשעה"):
+            with self.subTest(text=text):
+                self.assertIsNotNone(p.search(text))
+
+
 class TheSiteShowsIt(unittest.TestCase):
 
     @unittest.skipUnless((ROOT / "build/site/statute-record.json").exists(), "run `make site` first")
