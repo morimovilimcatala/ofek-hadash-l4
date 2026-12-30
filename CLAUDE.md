@@ -229,8 +229,9 @@ all the files to give one answer", and disagreements raised as errors.
   employees and owners' employees on loan to an official junior high, so it
   and a circular never speak to one case, and a difference between them is
   one of population, not a contradiction; it never out-ranks an agreement
-  (`precedence.staffing-procedure`, a pick for the lawyer, MMS-948). The nine
-  editions the corpus holds are encoded whole. The collection also holds the
+  (`precedence.staffing-procedure`, a pick for the lawyer, MMS-948). Nine of the
+  editions the corpus holds are encoded whole; the tenth, תשע"ח (7.5.2017),
+  is held and not encoded yet (`NOT_ENCODED` in `tests/test_procedures.py`). The collection also holds the
   Ministry's procedure of 18.2.2015 on the level of complexity, which the
   union accepted, and its slides: they set no pay item and register nothing. The agreements' root holds one root
   per family of agreements, as the corpus groups them (MMS-548):
