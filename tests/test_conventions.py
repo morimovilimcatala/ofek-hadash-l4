@@ -199,6 +199,19 @@ class ConventionsModule(unittest.TestCase):
                     self.assertTrue(any(self.calls(a["l4"], a["rule"], code) for a in st.get("applies", [])),
                                     f"no rule it names calls {code}")
 
+    def test_the_page_finds_the_asserts_that_pin_each_definition(self):
+        """The page tallies the #ASSERTs in the blocks definition_block returns
+        for a convention's definitions, and says in red that none ran where
+        it finds none: so each convention with `code` has at least one."""
+        from pages.conventions import definition_block
+        lines = self.MODULE.read_text(encoding="utf-8").split("\n")
+        for st in self.reg.get("convention", []):
+            code = st.get("code", [])
+            if code:
+                with self.subTest(convention=st["id"]):
+                    blocks = [definition_block(lines, n) for n in code]
+                    self.assertTrue(any(l.startswith("#ASSERT") for s, e in blocks for l in lines[s - 1:e]))
+
 
 if __name__ == "__main__":
     unittest.main()

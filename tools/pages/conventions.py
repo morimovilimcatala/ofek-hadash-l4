@@ -75,7 +75,7 @@ def module_names(text: str) -> list[str]:
 def definition_block(lines: list[str], name: str) -> tuple[int, int]:
     """The 1-based lines (first, last) of `name`'s definition in a module:
     its paragraph (the comment, GIVEN and GIVETH above it included) and the
-    paragraphs of #ASSERTs right after it."""
+    paragraphs of #ASSERTs right after it, with the comments among them."""
     n = re.escape(name)
     pat = re.compile(rf"^(?:DECIDE\s+(?:\w+\s+)?`{n}`|`{n}`\s+MEANS)")
     i = next(i for i, l in enumerate(lines) if pat.match(l))
@@ -92,7 +92,8 @@ def definition_block(lines: list[str], name: str) -> tuple[int, int]:
         b = a
         while b < len(lines) and lines[b].strip():
             b += 1
-        if a < b and all(l.startswith(("#ASSERT", "#EVAL")) for l in lines[a:b]):
+        para = [l for l in lines[a:b] if not l.startswith("--")]
+        if para and all(l.startswith(("#ASSERT", "#EVAL")) for l in para):
             k = b - 1
         else:
             break
