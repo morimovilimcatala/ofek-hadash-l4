@@ -1388,13 +1388,19 @@ DECIDE `a qualifying partner's-pregnancy absence` r `documents delivered` IF
 -- names a 100% disability "and entitled to a pension", 7ב runs from 51% to
 -- 99%, so a 100% disability without a pension is in no paragraph; read as
 -- 7א's case, the pension words describing it rather than adding a condition.
+-- The clause is headed "לעובד הוראה בחינוך הרשמי": for an employee of any
+-- other institution it says nothing, and the answer is NOTHING.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p64 akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p65 akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p67
-GIVEN `disability percent` IS A NUMBER, `accumulated sick days` IS A NUMBER, `the division allowed days under paragraph (d)` IS A NUMBER
-GIVETH A NUMBER
-DECIDE `sick days a disqualified employee may use` `disability percent` `accumulated sick days` `the division allowed days under paragraph (d)` IS
-    BRANCH IF `disability percent` AT LEAST 100 THEN `accumulated sick days`
-           IF `disability percent` AT LEAST 51 THEN `disability percent` DIVIDED BY 100 TIMES `accumulated sick days`
-           OTHERWISE `the division allowed days under paragraph (d)`
+GIVEN `in official education` IS A BOOLEAN, `disability percent` IS A NUMBER, `accumulated sick days` IS A NUMBER, `the division allowed days under paragraph (d)` IS A NUMBER
+GIVETH A MAYBE NUMBER
+DECIDE `sick days a disqualified employee may use` `in official education` `disability percent` `accumulated sick days` `the division allowed days under paragraph (d)` IS
+    BRANCH IF NOT `in official education` THEN NOTHING
+           IF `disability percent` AT LEAST 100 THEN JUST `accumulated sick days`
+           IF `disability percent` AT LEAST 51 THEN JUST (`disability percent` DIVIDED BY 100 TIMES `accumulated sick days`)
+           OTHERWISE JUST `the division allowed days under paragraph (d)`
+
+#ASSERT `sick days a disqualified employee may use` TRUE 60 100 0 EQUALS JUST 60
+#ASSERT `sick days a disqualified employee may use` FALSE 60 100 0 EQUALS NOTHING
 
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p64 akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p65
 GIVEN `days the employee may use` IS A NUMBER, `days until the employee is 65` IS A NUMBER
@@ -1405,7 +1411,7 @@ DECIDE `days of salary before retirement` `days the employee may use` `days unti
 -- The worked example of clause 7ב: 60% disability, 100 days, age 58 — 60 days.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p66
 `the clause 7b example's days` MEANS
-    `days of salary before retirement` (`sick days a disqualified employee may use` 60 100 0) (7 TIMES 365)
+    `days of salary before retirement` (fromMaybe 0 (`sick days a disqualified employee may use` TRUE 60 100 0)) (7 TIMES 365)
 #ASSERT `the clause 7b example's days` EQUALS 60
 
 -- F-1.25-ak: the Sick Pay Law (imported), §4א — which reaches a teacher
@@ -1430,8 +1436,8 @@ DECIDE `the retirement is a dismissal section 4א bars` `days of salary he uses 
 
 `clause 7 ends the service inside the days section 4א protects` MEANS
         `the retirement is a dismissal section 4א bars` `the clause 7b example's days` 100 240
-    AND `the retirement is a dismissal section 4א bars` (`sick days a disqualified employee may use` 40 100 0) 100 240
-    AND NOT `the retirement is a dismissal section 4א bars` (`sick days a disqualified employee may use` 100 100 0) 100 240
+    AND `the retirement is a dismissal section 4א bars` (fromMaybe 0 (`sick days a disqualified employee may use` TRUE 40 100 0)) 100 240
+    AND NOT `the retirement is a dismissal section 4א bars` (fromMaybe 0 (`sick days a disqualified employee may use` TRUE 100 100 0)) 100 240
 #ASSERT `clause 7 ends the service inside the days section 4א protects`
 
 -- F-1.25-y's evidence: the paragraph of clause 7 whose words reach a case.
@@ -1451,11 +1457,12 @@ DECIDE `the paragraph of clause 7 whose words reach it` `disability percent` `en
 -- work and confined to home or bed may ask the division, "שיחליט": on her
 -- application, it must decide.
 @ref akn:chp_1ב__sec_1_25__ssec_1_25_3_1/p68
-GIVEN `disability percent` IS A NUMBER, `wholly unable to work and confined, on medical confirmation` IS A BOOLEAN
+GIVEN `in official education` IS A BOOLEAN
+      `disability percent` IS A NUMBER, `wholly unable to work and confined, on medical confirmation` IS A BOOLEAN
       `applied to the division` IS A BOOLEAN
 GIVETH A DEONTIC Party `sick-leave action`
-DECIDE `the division's decision on a disqualified employee's days` `disability percent` `wholly unable to work and confined, on medical confirmation` `applied to the division` IS
-    IF `disability percent` AT MOST 50 AND `wholly unable to work and confined, on medical confirmation` AND `applied to the division`
+DECIDE `the division's decision on a disqualified employee's days` `in official education` `disability percent` `wholly unable to work and confined, on medical confirmation` `applied to the division` IS
+    IF `in official education` AND `disability percent` AT MOST 50 AND `wholly unable to work and confined, on medical confirmation` AND `applied to the division`
     THEN PARTY `the teaching personnel division`
          MUST  `decide whether the disqualified employee may use the sick days, wholly or in part`
          -- no deadline, so no LEST (MMS-810); the text's breach:
