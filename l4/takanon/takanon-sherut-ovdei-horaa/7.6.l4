@@ -1652,7 +1652,8 @@ DECLARE `probation year` HAS
     `started before 1 January`         IS A BOOLEAN @desc began managing in this school year before 1 January
     `worked continuously to the year's end` IS A BOOLEAN
     `the school year ended`            IS A BOOLEAN
-    `as acting principal just before appointment` IS A BOOLEAN
+    `as acting principal`              IS A BOOLEAN @desc the year was served as an acting principal (ממלא מקום מנהל)
+    `just before the appointment as principal` IS A BOOLEAN @desc for an acting year: it was adjacent to the appointment ("סמוך למינוי העובד למנהל")
     `as a school coordinator`          IS A BOOLEAN @desc the year was served as a school coordinator (מרכז), not as principal
 
 @ref akn:chp_7__sec_7_6__ssec_7_6_4__para_1
@@ -1666,6 +1667,7 @@ DECIDE `the year counts toward probation` y `toward a principal's probation` IF
         y's `the school year ended`
     AND (y's `started before 1 January` AND y's `worked continuously to the year's end`)
     AND NOT (`toward a principal's probation` AND y's `as a school coordinator`)
+    AND (y's `as acting principal` IMPLIES (`toward a principal's probation` AND y's `just before the appointment as principal`))
 
 -- (3): lists to the general supervisors by 1 October (school month 2) and
 -- kept current all year; (4): also to a local education authority in whose
@@ -2354,14 +2356,15 @@ GIVETH A LIST OF LIST OF NUMBER
 DECIDE `every later three years after` a IS
     concat (map (GIVEN b YIELD `every third and fourth year after` a b) (range 8 11))
 
-GIVEN a IS A BOOLEAN, b IS A BOOLEAN, c IS A BOOLEAN, d IS A BOOLEAN, e IS A BOOLEAN
+GIVEN a IS A BOOLEAN, b IS A BOOLEAN, c IS A BOOLEAN, d IS A BOOLEAN, j IS A BOOLEAN, e IS A BOOLEAN
 GIVETH A `probation year`
-DECIDE `a checked probation year` a b c d e IS
+DECIDE `a checked probation year` a b c d j e IS
     `probation year` WITH
         `started before 1 January`                    IS a
         `worked continuously to the year's end`       IS b
         `the school year ended`                       IS c
-        `as acting principal just before appointment` IS d
+        `as acting principal`                         IS d
+        `just before the appointment as principal`    IS j
         `as a school coordinator`                     IS e
 
 GIVEN x IS A NUMBER, y IS A NUMBER, p IS A NUMBER
@@ -2424,15 +2427,18 @@ DECIDE `the checked rate` x y p IS
 
 -- 7.6.4(1)-(2) over every probation year: it counts exactly when it ended,
 -- began before 1 January and ran on to the year's end, save a coordinator's
--- year toward a principal's probation.
+-- year toward a principal's probation, and an acting principal's year that
+-- was not just before the appointment as principal.
 #ASSERT all (GIVEN a YIELD
                 all (GIVEN b YIELD
                         all (GIVEN c YIELD
                                 all (GIVEN d YIELD
                                         all (GIVEN e YIELD
                                                 all (GIVEN t YIELD
-                                                        `the year counts toward probation` (`a checked probation year` a b c d e) t
-                                                        EQUALS (a AND b AND c AND NOT (t AND e)))
+                                                        all (GIVEN j YIELD
+                                                                `the year counts toward probation` (`a checked probation year` a b c d j e) t
+                                                                EQUALS (a AND b AND c AND (NOT (t AND e)) AND ((NOT d) OR (t AND j))))
+                                                            `both booleans`)
                                                     `both booleans`)
                                             `both booleans`)
                                     `both booleans`)
