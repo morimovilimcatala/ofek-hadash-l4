@@ -76,13 +76,15 @@ DECIDE `units for` k IS
 -- governs it, as F-1.7-a reads the same shape of table.
 -- F-1.10-b: "one (only) of these" leaves out an outing that starts after
 -- the morning but before 16:00, and one from the morning that ends after
--- midnight without lodging; read by the letter, neither earns units.
+-- midnight without lodging. The first is read by the letter and earns no
+-- units. The second is read with the nearest row, 21:00 to 24:00
+-- (convention reading.analogy), as the two agreements of 8.9.1998 this
+-- table comes from and §21(א) of the Oz agreement are read.
 GIVEN `starts in the morning` IS A BOOLEAN, `start hour` IS A NUMBER, `end hour` IS A NUMBER
 GIVETH A NUMBER
 DECIDE `units for a day without lodging` `starts in the morning` `start hour` `end hour` IS
     IF `starts in the morning`
-    THEN BRANCH IF `end hour` GREATER THAN 24 THEN 0
-                IF `end hour` AT LEAST 21 THEN 5
+    THEN BRANCH IF `end hour` AT LEAST 21 THEN 5
                 IF `end hour` AT LEAST 18 THEN 3.5
                 IF `end hour` AT LEAST 15 THEN 2
                 IF `end hour` AT LEAST 14 THEN 0.5
@@ -1111,12 +1113,13 @@ DECIDE `a day outing` morning start end IS
 
 -- Table א against table ג: wherever an outing fits one row, its units are
 -- that row's; where it fits two, the larger (the row that opens at the
--- hour, F-1.10-a's reading); where none, nothing. Never negative, never
--- more than the 5 units of the longest day without lodging.
+-- hour, F-1.10-a's reading); where none, nothing, but for a morning outing
+-- that ends past midnight, which has the last row's 5 (F-1.10-b). Never
+-- negative, never more than the 5 units of the longest day without lodging.
 #ASSERT all (GIVEN o YIELD
                     `activity units` o
                     EQUALS (IF null (`the kinds the outing fits as printed` o)
-                            THEN 0
+                            THEN (IF o's `starts in the morning` AND o's `end hour` GREATER THAN 24 THEN 5 ELSE 0)
                             ELSE maximum (map `units for` (`the kinds the outing fits as printed` o)))
                 AND `activity units` o AT LEAST 0
                 AND `activity units` o AT MOST 5)
@@ -1140,13 +1143,13 @@ DECIDE `a day outing` morning start end IS
                         ELSE o's `start hour` LESS THAN 16 OR o's `end hour` GREATER THAN 24))
             `every day outing checked`
 
--- From the morning, a later return never earns fewer units up to midnight;
--- the one step down is past it, where F-1.10-b leaves the outing unpaid.
+-- From the morning, a later return never earns fewer units, past midnight
+-- too (F-1.10-b).
 `the morning hours to midnight` MEANS filter (GIVEN e YIELD e AT MOST 24) `the half hours checked`
 #ASSERT and (zipWith (GIVEN e, f YIELD
                         `activity units` (`a day outing` TRUE 8 e) AT MOST `activity units` (`a day outing` TRUE 8 f))
                      `the morning hours to midnight` (drop 1 `the morning hours to midnight`))
-#ASSERT `activity units` (`a day outing` TRUE 8 24.5) LESS THAN `activity units` (`a day outing` TRUE 8 24)
+#ASSERT `activity units` (`a day outing` TRUE 8 24.5) EQUALS `activity units` (`a day outing` TRUE 8 24)
 
 -- Outings with lodging (ד, with F-1.10-d's reading): never fewer units for
 -- one more night, nor for a later return on the last day, and always at
