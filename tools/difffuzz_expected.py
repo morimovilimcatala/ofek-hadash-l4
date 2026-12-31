@@ -18,6 +18,10 @@ the expected list and the entry passes two separate checks:
 One pair left unexplained, or one check failed, keeps the whole case a
 disagreement; `diagnose` says which.
 
+A difference that turns on a reading the lawyer is to review is not expected.
+data/fuzz-waiting.toml lists it with its issue (`waits_on`): the fuzz still
+shows a disagreement, and only tools/fuzz_gate.py reads that it is known.
+
 A formula is arithmetic over the case's facts, each named in braces as the
 question's field or the salary root's `teaching case` field
 (`{combined salary today}`), with numbers read exactly, `//` rounding down,
@@ -41,6 +45,7 @@ import difffuzz_questions as Q
 PATH = Path(__file__).resolve().parent.parent / "data" / "difffuzz-expected.toml"
 TYPES = ("agreement", "takanon", "circular", "statute")
 GOVERNS = TYPES + ("higher", "weighed")
+WAITING = PATH.with_name("fuzz-waiting.toml")
 
 
 class _NoRoot:
@@ -62,6 +67,7 @@ class Entry:
     weighed: str | None = None
     cites: tuple[str, ...] = ()
     findings: tuple[str, ...] = ()
+    issue: str = ""  # a waiting difference's (data/fuzz-waiting.toml): who settles it, so `governs` is empty
 
     def holds_for(self, case: dict) -> bool:
         return all(_inside(case.get(name), spec) for name, spec in self.when.items())
@@ -218,11 +224,12 @@ def _inside(value: Any, spec: list[Any]) -> bool:
 
 # ------------------------------------------------------------ the list
 
-def load(path: Path = PATH) -> list[Entry]:
+def load(path: Path = PATH, table: str = "expected") -> list[Entry]:
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     out = []
-    for e in data.get("expected", []):
-        out.append(Entry(question=e["question"], between=frozenset(e["between"]), governs=e["governs"],
+    for e in data.get(table, []):
+        out.append(Entry(question=e["question"], between=frozenset(e["between"]),
+                         governs=e["governs"] if table == "expected" else "", issue=e.get("issue", ""),
                          reason=e["reason"], when=dict(e.get("when", {})),
                          amounts={k: str(v) for k, v in e.get("amounts", {}).items()},
                          weighed=None if e.get("weighed") is None else str(e["weighed"]),
@@ -233,6 +240,30 @@ def load(path: Path = PATH) -> list[Entry]:
 @lru_cache(maxsize=1)
 def entries() -> tuple[Entry, ...]:
     return tuple(load()) if PATH.exists() else ()
+
+
+@lru_cache(maxsize=1)
+def waiting() -> tuple[Entry, ...]:
+    return tuple(load(WAITING, "waiting")) if WAITING.exists() else ()
+
+
+def waits_on(question: str, case: dict, by_type: dict[str, Any], weighed: Any = NO_ROOT,
+             table: tuple[Entry, ...] | None = None) -> list[Entry] | None:
+    """The entries of data/fuzz-waiting.toml that hold every pair of types
+    whose answers differ, each side at its known amount; None where a pair is
+    left over. A case the root weighs is never held here: which side stands
+    is open, so nothing could be said of the root's choice."""
+    pairs = _pairs(by_type)
+    if not pairs or weighed is not NO_ROOT:
+        return None
+    mine = [e for e in (waiting() if table is None else table) if e.question == question and e.holds_for(case)]
+    used: list[Entry] = []
+    for a, b in pairs:
+        hit = next((e for e in mine if e.between == {a, b} and e.source_problem(case, by_type) is None), None)
+        if hit is None:
+            return None
+        used.append(hit)
+    return used
 
 
 def _pairs(by_type: dict[str, Any]) -> list[tuple[str, str]]:

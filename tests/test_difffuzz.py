@@ -538,6 +538,50 @@ class ExpectedList(unittest.TestCase):
         self.assertEqual(row.verdict(q), "disagree")
         self.assertTrue(row.why_not_expected(q))
 
+    def waiting_row(self, year, **answers):
+        """Recuperation days: every source of a type gives its type's answer."""
+        q = self.qs["recuperation-days"]
+        r = D.Row("#0", {"year of seniority": year})
+        for s in q.asked():
+            r.answers[s.key] = D.Answer(answers.get(s.collection, "NOTHING"))
+        D.by_type(q, r.answers, r.chosen)
+        return q, r
+
+    def test_every_waiting_entry_is_well_formed(self):
+        waiting = E.load(E.WAITING, "waiting")
+        self.assertTrue(waiting)
+        for e in waiting:
+            q = self.qs[e.question]
+            self.assertRegex(e.issue, r"^MMS-\d+$")
+            self.assertLessEqual(e.between, {s.collection for s in q.sources if not s.governs}, e)
+            self.assertEqual(set(e.amounts), set(e.between), e)  # both sides pinned: which stands is open
+            self.assertTrue(e.when and e.reason and e.cites, e)
+            for name, spec in e.when.items():
+                self.assertIn(name, {f.name for f in q.fields})
+            for formula in e.amounts.values():
+                E.evaluate(formula, E.facts(q.simplest()))
+
+    def test_a_waiting_difference_stays_a_disagreement(self):
+        """The 25th year's recuperation days (MMS-486), as the L4 answers them."""
+        q, r = self.waiting_row(25, agreement="JUST OF 12", takanon="13", circular="13")
+        self.assertEqual(r.verdict(q), "disagree")
+        self.assertEqual({e.issue for e in r.waits_on(q)}, {"MMS-486"})
+
+    def test_nothing_wider_than_it_waits(self):
+        for year, answers in ((24, dict(agreement="12", takanon="13", circular="13")),
+                              (26, dict(agreement="12", takanon="13", circular="13")),
+                              (25, dict(agreement="11", takanon="13", circular="13")),
+                              (25, dict(agreement="12", takanon="13", circular="14")),
+                              (25, dict(agreement="13", takanon="12", circular="13"))):
+            q, r = self.waiting_row(year, **answers)
+            with self.subTest(year=year, answers=answers):
+                self.assertEqual(r.verdict(q), "disagree")
+                self.assertIsNone(r.waits_on(q))
+        by_type = {"agreement": Fraction(12), "takanon": Fraction(13)}
+        case = {"year of seniority": 25}
+        self.assertTrue(E.waits_on("recuperation-days", case, by_type))
+        self.assertIsNone(E.waits_on("recuperation-days", case, by_type, Fraction(12)))  # the root weighs it
+
     def test_formulas(self):
         env = {"a": Fraction(3), "b": True, "m": datetime.date(2015, 1, 1)}
         self.assertEqual(E.evaluate("max(0.07 * {a}, 1) if {b} else 0", env), Fraction(1))

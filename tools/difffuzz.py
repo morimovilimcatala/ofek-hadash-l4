@@ -461,6 +461,11 @@ class Row:
         or None where one is left unexplained."""
         return E.explain(q.key, self.case, *self._typed(q))
 
+    def waits_on(self, q: Q.Question) -> list[E.Entry] | None:
+        """The entries of data/fuzz-waiting.toml that hold this case's
+        differences until the lawyer settles a reading, or None."""
+        return E.waits_on(q.key, self.case, *self._typed(q))
+
     def why_not_expected(self, q: Q.Question) -> list[str]:
         """For a disagreement the expected list names: whether the sources'
         amounts drifted from their known rule or the calculator chose

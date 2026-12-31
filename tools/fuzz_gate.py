@@ -28,6 +28,10 @@ longer found is printed as gone, and `--write` drops it. The record is
 written by `--write` and read here, never edited by hand: a new entry in it
 is a decision that the finding is known, made in the commit that writes it.
 
+A disagreement that turns on a reading the lawyer is to review is held in
+data/fuzz-waiting.toml instead, with the issue that asks him: it is printed as
+waiting and is never new, on any seed, and nothing wider than it is held.
+
 The random draw never writes and never reads "gone". Its cases are not the
 record's, so a known difference comes back there on other facts: what it
 finds is new only where the record holds nothing of the same kind, meaning
@@ -69,7 +73,11 @@ def findings(only: str = "all", workers: int = 3, seed: int = SEED, diff_n: int 
             if v in ("disagree", "error"):
                 answers = ", ".join(f"{s.label} {r.answers[s.key].show()}" for s in q.sources
                                     if s.key in r.answers and not s.governs)
-                out[f"diff {q.key} {I.digest(r.case)}"] = f"diff fuzz, {q.title}: {v} ({answers}){at}"
+                held = r.waits_on(q) if v == "disagree" else None
+                what = f"diff fuzz, {q.title}: {v} ({answers}){at}"
+                if held:
+                    what = f"{', '.join(sorted({e.issue for e in held}))}: {what}"
+                out[f"{'waiting' if held else 'diff'} {q.key} {I.digest(r.case)}"] = what
             for w in W.bad(q, r.case, r.answers):
                 out[f"within {q.key} {w.member.key} {I.digest(r.case)}"] = (
                     f"within the {w.side.label}, {q.title}: {w.detail}{at}")
@@ -91,6 +99,12 @@ def kind(key: str) -> str:
     return " ".join(parts[:2] if parts[0] == "diff" else parts[:3])
 
 
+def waiting(found: dict[str, str]) -> dict[str, str]:
+    """The findings data/fuzz-waiting.toml holds: disagreements a reading the
+    lawyer is to review makes. Printed with their issue, never new."""
+    return {k: v for k, v in found.items() if k.startswith("waiting ")}
+
+
 def random_draw(only: str, workers: int, seed: int | None) -> int:
     """One draw nobody has checked: exit 1 on a kind of finding the record
     does not hold. The rights take many more cases than the salary, whose
@@ -104,9 +118,10 @@ def random_draw(only: str, workers: int, seed: int | None) -> int:
     if only in ("all", "salary"):
         found |= findings("salary", workers, seed)
     known = {kind(k) for k in read_known()}
-    new = {k: v for k, v in found.items() if kind(k) not in known}
+    held = waiting(found)
+    new = {k: v for k, v in found.items() if k not in held and kind(k) not in known}
     for k in sorted(found):
-        print(f"{'NEW' if k in new else 'known kind'}: {found[k]}")
+        print(f"{'NEW' if k in new else 'waiting' if k in held else 'known kind'}: {found[k]}")
     print(f"seed {seed}: {len(found)} found, {len(new)} of a kind the record does not hold")
     if new:
         print(f"draw it again with: {again}")
@@ -132,6 +147,9 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("a random draw is never the record")
         return random_draw(args.only, args.workers, args.seed)
     now = findings(args.only, args.workers)
+    for k, v in sorted(waiting(now).items()):
+        print(f"waiting: {v}")
+        del now[k]
     known = read_known()
     others: dict[str, str] = {}
     if args.only != "all":

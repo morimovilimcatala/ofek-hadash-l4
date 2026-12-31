@@ -747,6 +747,11 @@ record. The fuzz workflow
 by `python3 tools/fuzz_gate.py --write`, never by hand, so a finding becomes
 known in the commit that writes it.
 
+A disagreement that turns on a reading the lawyer is to review is not expected
+and not news: `data/fuzz-waiting.toml` holds it with both sides' known answers
+and the issue that asks him. The fuzz still shows it as a disagreement, and the
+gate, on any seed, prints it as waiting and does not fail on it.
+
 Seed 7 draws the same cases every time, so every night
 `.github/workflows/fuzz-nightly.yml` runs `make fuzz-nightly`: a random
 seed, with many more cases of each right. It prints the seed first and last;

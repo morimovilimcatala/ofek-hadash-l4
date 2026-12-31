@@ -46,6 +46,13 @@ class Gate(unittest.TestCase):
 
         self.assertEqual(G._area("within daycare oz47 abc"), "rights")
 
+    def test_what_waits_for_the_lawyer_is_neither_new_nor_recorded(self):
+        found = {"waiting notice b": "MMS-1: x"}
+        self.assertEqual(self.run_gate(dict(found), {}), (0, {}))
+        self.assertEqual(self.run_gate(dict(found), {}, "--write")[1], {})
+        self.assertEqual(self.run_gate({**found, "diff notice c": "y"}, {})[0], 1)
+        self.assertEqual(G._area("waiting notice b"), "rights")
+
     def test_a_kind_leaves_the_case_out(self):
         self.assertEqual(G.kind("diff notice abc"), "diff notice")
         self.assertEqual(G.kind("within daycare oz47 abc"), "within daycare oz47")
@@ -88,6 +95,12 @@ class Random(unittest.TestCase):
         self.assertEqual(seen, [("rights", 4711), ("salary", 4711)])
         self.assertTrue(out.startswith("seed 4711; draw it again with: python3 tools/fuzz_gate.py --random --seed 4711"))
         self.assertEqual(out.count("--random --seed 4711"), 2)
+
+    def test_what_waits_for_the_lawyer_passes_and_the_rest_of_its_question_does_not(self):
+        code, out, _ = self.draw({"waiting notice b": "MMS-1: x"}, {})
+        self.assertEqual(code, 0)
+        self.assertIn("waiting: MMS-1: x", out)
+        self.assertEqual(self.draw({"waiting notice b": "x", "diff notice c": "y"}, {})[0], 1)
 
     def test_two_nights_draw_two_seeds(self):
         self.assertNotEqual(self.draw({}, {})[2][0][1], self.draw({}, {})[2][0][1])
