@@ -27,7 +27,7 @@ NO_TABLE = {"2015-04-29_moe_staffing-placement_tashav"} | COMPLEXITY
 # Editions the corpus holds and nobody has encoded yet, by name: an edition
 # leaves this set in the commit that encodes it, and a new one the corpus
 # gains is red until it is encoded or named here.
-NOT_ENCODED = {"2017-05-07_moe_staffing-placement_tashah"}
+NOT_ENCODED: set[str] = set()
 
 
 def imports(f: Path) -> set[str]:

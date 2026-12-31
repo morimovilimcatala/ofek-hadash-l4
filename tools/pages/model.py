@@ -238,7 +238,7 @@ def citations(sec: akn.Section) -> dict[str, str]:
 COUNTER = re.compile(r" (?:¶|table )\d+$")
 HEB_YEARS = {"tashsaz": 'תשס"ז', "tashsach": 'תשס"ח', "tashsat": 'תשס"ט', "tasha": 'תש"ע',
              "tashaa": 'תשע"א', "tashab": 'תשע"ב', "tashag": 'תשע"ג', "tashad": 'תשע"ד',
-             "tashae": 'תשע"ה', "tashav": 'תשע"ו', "tashaz": 'תשע"ז', "tashach": 'תשע"ח',
+             "tashae": 'תשע"ה', "tashav": 'תשע"ו', "tashaz": 'תשע"ז', "tashach": 'תשע"ח', "tashah": 'תשע"ח',
              "tashat": 'תשע"ט', "tashaf": 'תש"פ', "tashpa": 'תשפ"א', "tashpab": 'תשפ"ב',
              "tashpag": 'תשפ"ג', "tashpad": 'תשפ"ד', "tashpah": 'תשפ"ה', "tashpo": 'תשפ"ו', "tashpaz": 'תשפ"ז',
              "tashsa": 'תשס"א'}
