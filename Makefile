@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: all l4 roots wasm site hunt tla test test-serial serve fuzz invfuzz mutfuzz fuzz-within fuzz-gate fuzz-nightly clean
+.PHONY: all l4 roots wasm site hunt graphs tla test test-serial serve fuzz invfuzz mutfuzz fuzz-within fuzz-gate fuzz-nightly clean
 all: l4 site hunt test
 
 l4:
@@ -28,6 +28,12 @@ tla:
 # findings to data/hunt-record.json (`python3 tools/hunt.py --record` writes it)
 hunt: tla
 	$(PY) tools/hunt.py
+
+# every collection's rules as one graph, and the rules two collections share
+# compared with data/graph-pairs.json (tools/graphs.py); red on a difference
+# nobody has read. The page is build/graphs/index.html
+graphs:
+	$(PY) tools/graphs.py
 
 # the suite, a test class per process, as many at once as there are cores
 # (MMS-617); test-serial is the same suite in one process

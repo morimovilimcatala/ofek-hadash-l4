@@ -1,0 +1,91 @@
+# `make graphs` (tools/graphs.py): every collection's rules as one graph from
+# `l4 explore`, and the rules two collections share compared with
+# data/graph-pairs.json. Red only on something nobody has read: a pair that
+# differs with no verdict, a recorded difference that changed or went away,
+# or a pair whose rule is gone. Its own workflow, not a step of site.yml: a
+# deploy does not wait on it, and a pair to read does not hold the site.
+name: graphs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "l4/**"
+      - "corpus/**"
+      - "laws/**"
+      - "data/graph-pairs.json"
+      - "tools/graph*"
+      - "tools/l4run.py"
+      - "tools/modules.py"
+      - "toolchain/**"
+      - ".github/workflows/graphs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: graphs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  graphs:
+    # the runner site.yml uses, for the reason it gives (glibc 2.43)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read the toolchain pin
+        id: pin
+        run: echo "l4=$(cat toolchain/L4_COMMIT)" >> "$GITHUB_OUTPUT"
+
+      # the shelf archive, kept by L4_SHELF's hash (MMS-918)
+      - name: Restore the l4 archive
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/l4-shelf
+          key: l4-shelf-${{ hashFiles('toolchain/L4_SHELF') }}
+
+      - name: Install l4 at the pin
+        run: toolchain/fetch-l4.sh ~/.local/bin/l4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # each module's graphs and each pair's result are kept under the key
+      # make l4 uses for the module, so a push explores only what it touched.
+      # Saved even when the check is red or the job is cut short: the next
+      # run goes on from there
+      - name: Restore the previous run's graphs
+        id: graphs-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/graphs/rules
+            build/graphs/pairs
+          key: graphs-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: graphs-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-
+
+      - name: Explore, compare and check
+        timeout-minutes: 150
+        run: L4=~/.local/bin/l4 make graphs
+
+      - name: Keep the graphs
+        if: always() && steps.graphs-cache.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/graphs/rules
+            build/graphs/pairs
+          key: graphs-${{ runner.os }}-${{ steps.pin.outputs.l4 }}-${{ github.sha }}-${{ github.run_attempt }}
+
+      # the page: any two collections side by side
+      - name: Keep the page
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: graphs
+          path: build/graphs/index.html
+          if-no-files-found: ignore

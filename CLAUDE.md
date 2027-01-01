@@ -498,6 +498,9 @@ make site      # tools/build_site.py (its pages: tools/pages/) → build/site/
 make hunt      # tools/hunt.py: lts, explore, verify, prove (z3), coverage and
                # TLC over every file; tests/test_hunt.py holds what each
                # file finds to data/hunt-record.json (MMS-807)
+make graphs    # tools/graphs.py: every collection's rules as one graph, and
+               # the rules two collections share compared with
+               # data/graph-pairs.json (below)
 make test      # tools/run_tests.py: the suite, a test class per process
                # (make test-serial: python3 -m unittest discover -s tests)
 make roots     # only the roots and their tests
@@ -513,6 +516,22 @@ against l4/, so a failure reads as the real tree has it; `L4_LEAN=off`
 turns it off. A module checked through its tests file (`tested_through`)
 carries no directive of its own: its tests file's run would evaluate it
 and report nothing, a FALSE one included, so `make l4` refuses one.
+
+`make graphs` explores every rule (an obligation, a permission or a
+prohibition) of every collection with `l4 explore`, joins each collection's
+rules in one graph (build/graphs/index.html shows any two side by side), and
+compares the rules two documents share, from one state, position by position
+(the client, 2027-01-01). Which rules are the same rule is a reading, and is
+data: `data/graph-pairs.json` holds each pair, the words the two share, the
+verdict on a difference and why, and the difference itself as `python3
+tools/graphs.py --record` writes it. It is red only on something nobody has
+read: a pair that differs with no verdict, a recorded difference that
+changed or went away, a pair whose rule is gone. Answer it by reading both
+texts: correct the L4 where it is wrong, or set the verdict and its `why`;
+then `--record`, in the commit that changed the rule. A pair whose verdict is
+`our L4 is wrong` is a bug waiting for its fix, never a finding. Its workflow
+(`.github/workflows/graphs.yml`) keeps each module's graphs, so a push
+explores only what it touched; no deploy waits on it.
 
 `make l4` and the deploy check the roots and their tests with every other
 file (since the pin moved to l4-ide unstable, 2026-10-22; they were checked

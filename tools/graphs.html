@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Every collection as a graph</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;color:#1c1c1c;background:#fff;height:100vh;display:flex;flex-direction:column}
+header{padding:10px 14px;border-bottom:1px solid #ddd}h1{font-size:17px;margin:0 0 4px}.leg span{display:inline-block;margin-right:16px}.leg i,.d{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+#w{flex:1;display:flex;min-height:0}.p{flex:1;position:relative;min-width:0;border-right:1px solid #ddd}.p canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.h{position:absolute;left:10px;right:6px;top:8px;font-size:13px;z-index:2;background:#ffffffe0;padding:2px 6px}select{font:inherit;font-weight:600}#i{width:380px;overflow:auto;padding:12px 14px}#i h2{font-size:15px;margin:0 0 6px}#i pre{white-space:pre-wrap;background:#f5f5f5;padding:8px;font-size:12.5px;unicode-bidi:plaintext}
+#i button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #eee;padding:6px 0;font:inherit;cursor:pointer}
+@media(max-width:800px){#w{flex-direction:column}.p{border-right:0;border-bottom:1px solid #ddd;min-height:26vh}#i{width:auto;max-height:34vh}.p canvas{top:46px;height:calc(100% - 46px)}}
+</style></head><body><header><h1>Every collection’s rules as one graph: choose two to set side by side</h1><div class="leg" id="leg"></div></header>
+<div id="w"><div class="p"><div class="h"><select id="sa"></select> <span id="ta"></span></div><canvas id="ca"></canvas></div><div class="p"><div class="h"><select id="sb"></select> <span id="tb"></span></div><canvas id="cb"></canvas></div><div id="i"></div></div>
+<script>const X=/*DATA*/;
+// a dot is a position a rule can reach, an arrow what leads to it; a rule is an obligation, a permission or a prohibition
+const NAMES={'the same':'the same rule, the same graph','the texts differ':'the texts differ','a reason':'they differ for a reason','our L4 is wrong':'our L4 is wrong, not the texts','the same meaning':'the same meaning, written in two ways in our L4','not read yet':'they differ, not read yet'};
+const COLOURS={'the same':'#1a9850','the texts differ':'#d7191c','a reason':'#f4a100','our L4 is wrong':'#8e44ad','the same meaning':'#c39bd3','not read yet':'#111',printed:'#e7298a',third:'#8c8c8c',circulars:'#9ecae1',agreements:'#bcbddc',takanon:'#a6d9b0',takam:'#f2c6a0',laws:'#d8c48a',procedures:'#9fd6d2',letters:'#c9c9c9'};
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),dot=c=>`<i class="d" style="background:${c}"></i>`;
+const V={x:0,y:0,s:0},PANES=[[$('sa'),$('ca'),$('ta')],[$('sb'),$('cb'),$('tb')]],SHARED=Object.fromEntries(X.shared.map(s=>[s.id,s]));let chosen=null;
+for(const [q] of PANES)q.innerHTML=X.order.map(k=>`<option value="${k}">${esc(X.graphs[k].title)}</option>`).join('');$('sa').value='circulars';$('sb').value='agreements';
+const pairs=()=>{const a=$('sa').value,b=$('sb').value;return X.shared.filter(s=>s.a==a&&s.b==b||s.a==b&&s.b==a)};
+const other=k=>$('sa').value==k&&$('sb').value!=k?$('sb').value:$('sb').value==k&&$('sa').value!=k?$('sa').value:null;
+function colour(b,k,o,i){if(b.id){const s=SHARED[b.id];return s.a==o||s.b==o?COLOURS[b.n[i][2]]:COLOURS.third}return b.p.includes(o)?COLOURS.printed:COLOURS[k]}
+function legend(){const a=$('sa').value,b=$('sb').value,n={};for(const s of pairs())n[s.verdict]=(n[s.verdict]||0)+1;
+ $('leg').innerHTML=Object.keys(NAMES).filter(k=>n[k]).map(k=>`<span>${dot(COLOURS[k])}${NAMES[k]} (${n[k]})</span>`).join('')+`<span>${dot(COLOURS.printed)}its words are in both, a rule in our L4 of one</span><span>${dot(COLOURS.third)}shared with a third collection</span>`+[a,b].filter((k,i)=>!i||k!=a).map(k=>`<span>${dot(COLOURS[k])}only in ${esc(X.graphs[k].title)}</span>`).join('')}
+function draw(){for(const [q,c,t] of PANES){const k=q.value,o=other(k),g=X.graphs[k],r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!=w*r)c.width=w*r;if(c.height!=h*r)c.height=h*r;
+ const d=c.getContext('2d'),labels=[];d.setTransform(r,0,0,r,0,0);d.clearRect(0,0,w,h);if(!V.s)V.s=Math.min(w,h)/6400;const s=V.s,ox=w/2+V.x,oy=h/2+V.y;
+ for(const l of g.lines){const a=ox+l[0]*s,b=oy+l[1]*s,e=ox+l[2]*s,f=oy+l[3]*s;if(Math.max(a,e)<0||Math.min(a,e)>w||Math.max(b,f)<0||Math.min(b,f)>h)continue;const z=l[4]<0?null:g.rules[l[4]];d.strokeStyle=z?colour(z,k,o,l[5]):'#d9d9d9';d.lineWidth=Math.max(.35,(z&&z.id?1.6:1)*s*1.6);d.beginPath();d.moveTo(a,b);d.lineTo(e,f);d.stroke()}
+ for(const q of g.dots){const x=ox+q[0]*s,y=oy+q[1]*s;if(x<-9||x>w+9||y<-9||y>h+9)continue;const R=Math.max(1,q[2]*s*1.3),b=typeof q[3]=='number'?g.rules[q[3]]:null;d.fillStyle=b?colour(b,k,o,q[4]):'#969696';d.beginPath();d.arc(x,y,R,0,7);d.fill();
+  const mine=b&&chosen&&(chosen.id?b.id==chosen.id:b===chosen.b);if(mine){d.strokeStyle='#000';d.lineWidth=1.5;d.stroke()}
+  if(b&&b.n[q[4]][0]=='b'&&R>3){d.fillStyle='#fff';d.beginPath();d.arc(x,y,R*.45,0,7);d.fill()}
+  if(s>.45&&b&&q[4]===0)labels.push([mine?0:1,x+R+4,y,b.t.slice(0,60)])}
+ d.font='12px system-ui';const taken=[];for(const [f,x,y,z] of labels.sort((a,b)=>a[0]-b[0])){const m=d.measureText(z).width;if(taken.some(u=>x<u[0]+u[2]+6&&x+m+6>u[0]&&Math.abs(y-u[1])<15))continue;taken.push([x,y,m]);d.fillStyle='#ffffffd0';d.fillRect(x-2,y-8,m+4,16);d.fillStyle='#222';if(!f)d.font='bold 12px system-ui';d.fillText(z,x,y+4);d.font='12px system-ui'}
+ t.textContent=`${g.counts.rules.toLocaleString()} rules, ${g.counts.states.toLocaleString()} positions, ${g.counts.arrows.toLocaleString()} arrows`}}
+function show(b,i,k){let h=`<h2>${esc(b.t)}</h2>`;const s=b.id&&SHARED[b.id];if(s)h+=`<p>${dot(COLOURS[s.verdict])} ${NAMES[s.verdict]}${s.why?': '+esc(s.why):''}</p>`;
+ const part=(title,z,j)=>{h+=`<p><strong>${esc(title)}</strong><br>${esc(z.m)}, line ${z.l||'?'}</p><pre>${esc((z.n[j]||z.n[0])[1])}</pre>`;const o=z.e.filter(e=>e[0]==j).slice(0,14);if(o.length)h+='<p>'+o.map(e=>'→ '+esc(e[2])+'<br>&nbsp;&nbsp;<em>'+esc(z.n[e[1]][1].slice(0,120))+'</em>').join('<br>')+'</p>'};
+ if(s)for(const c of [s.a,s.b]){const z=X.graphs[c].rules.find(z=>z.id==b.id);if(z)part(X.graphs[c].title,z,i)}else{if(b.p.length)h+=`<p>${dot(COLOURS.printed)} Its words are also printed in: ${b.p.map(x=>esc(X.graphs[x].title)).join(', ')}</p>`;part(X.graphs[k].title,b,i)}
+ $('i').innerHTML='<button onclick="list()">‹ All the rules found in both</button>'+h}
+function list(){chosen=null;const p=pairs();$('i').innerHTML=p.length?'<h2>Rules found in both</h2>'+p.sort((a,b)=>(a.verdict=='the same')-(b.verdict=='the same')).map(s=>`<button data-id="${esc(s.id)}">${dot(COLOURS[s.verdict])}${esc(s.topic)}</button>`).join(''):'<h2>No rule was found in both of these</h2><p>Tap a dot to read its rule.</p>';for(const b of $('i').querySelectorAll('[data-id]'))b.onclick=()=>go(b.dataset.id);draw()}
+function go(id){const k=$('sa').value,g=X.graphs[k],n=g.rules.findIndex(b=>b.id==id),q=g.dots.find(q=>q[3]===n&&q[4]===0);V.s=.6;V.x=-q[0]*V.s;V.y=-q[1]*V.s;chosen={id};show(g.rules[n],0,k);draw()}
+function pick(){legend();list()}
+for(const [q,c] of PANES){q.onchange=()=>{V.s=V.x=V.y=0;pick()};let D=null,pts=new Map(),pd=0;
+ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY]);D=[e.clientX,e.clientY,V.x,V.y,0]};
+ c.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.offsetX,e.offsetY]);if(pts.size==2){const [a,b]=[...pts.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)zoom(n/pd,(a[0]+b[0])/2,(a[1]+b[1])/2,c);pd=n;D[4]=99;return}D[4]+=Math.abs(e.movementX)+Math.abs(e.movementY);V.x=D[2]+e.clientX-D[0];V.y=D[3]+e.clientY-D[1];draw()};
+ c.onpointerup=c.onpointercancel=e=>{pts.delete(e.pointerId);pd=0;if(D&&D[4]<5){const k=q.value,g=X.graphs[k],w=c.clientWidth,h=c.clientHeight;let m=18,f=null;for(const z of g.dots){const n=Math.hypot(w/2+V.x+z[0]*V.s-e.offsetX,h/2+V.y+z[1]*V.s-e.offsetY);if(n<m&&typeof z[3]=='number'){m=n;f=z}}if(f){const b=g.rules[f[3]];chosen={id:b.id,b};show(b,f[4],k);draw()}}};
+ c.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY,c)}}
+function zoom(f,x,y,c){const w=c.clientWidth/2,h=c.clientHeight/2;V.x=x-w-(x-w-V.x)*f;V.y=y-h-(y-h-V.y)*f;V.s*=f;draw()}
+onresize=draw;pick()</script></body></html>
