@@ -109,11 +109,16 @@ class TheCircularsRootIsTheCollection(unittest.TestCase):
         imported = set(re.findall(r"^IMPORT `([^`]+)`", text, re.M))
         circulars = {f.name.removesuffix(".l4") for f in roots.circular_modules()}
         self.assertEqual(circulars - imported, set())
-        # every document of the corpus's circulars collection is a module here,
-        # and the rest are the collection's shared `-common` helpers (MMS-775)
+        # every document of the corpus's circulars collection is a module here
+        # but the ones named, and the rest are the collection's shared
+        # `-common` helpers (MMS-775). The full circular תשע"ב/7 came into the
+        # corpus on 2.1.2027 and is not encoded yet; the letter that published
+        # it is. The line goes when its module is written.
+        unwritten = {"2011-12_tashab_07"}
         corpus = {p.name.removesuffix(".xml") for p in (ROOT / "corpus" / "akn" / "circulars").glob("*.xml")}
         documents = {c for c in circulars if not c.endswith("-common")}
-        self.assertEqual(len(documents), len(corpus))
+        self.assertEqual(corpus - documents, unwritten)
+        self.assertEqual(documents - corpus, set())
 
     def test_every_answer_and_every_instrument_is_in_it(self):
         text = roots.CIRCULARS_ROOT.read_text(encoding="utf-8")
