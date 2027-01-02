@@ -447,6 +447,7 @@ CIRCULAR_ANSWER_ITEMS = {
     "the 2022 shekel supplement": "the 2022 shekel supplement of a full position",
     "the 2016 shekel supplement": "the 2016 shekel supplement of a full position",
     "the combined salary": "the combined salary of a full position",
+    "the Oz supplement": "the Oz LaTmura supplement in the case",
     "the promotion-grade supplement": "the promotion-grade supplement in the case",
     "the merger supplement": "the components merger supplement in the case",
     "the 2023 shekel supplement": "the 2023 shekel supplement of a full position",
